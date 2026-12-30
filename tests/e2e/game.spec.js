@@ -28,8 +28,10 @@ async function boot(page, url = GAME_URL) {
   await page.waitForFunction(() => window.__reefborn.state().screen === 'start');
 }
 
+const startButton = (page) => page.locator('[data-action="start"]:visible').first();
+
 async function startRun(page) {
-  const btn = page.locator('[data-action="start"]');
+  const btn = startButton(page);
   await btn.scrollIntoViewIfNeeded();
   await btn.click();
   await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
@@ -91,11 +93,16 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
   });
   expect(painted).toBe(true);
   await shot(page, testInfo, 'start');
-  // the primary button is reachable (possibly after scrolling) and starts the game
-  const btn = page.locator('[data-action="start"]');
-  await expect(btn).toHaveText(/Dive in/i);
-  await btn.scrollIntoViewIfNeeded();
-  await expect(btn).toBeInViewport();
+  // a Dive in! button is visible straight away on touch/small screens (the bottom one on desktop)
+  const quickVisible = await page.locator('.quick-start').isVisible();
+  if (quickVisible) {
+    await expect(startButton(page)).toBeInViewport();
+  } else {
+    // desktop: the primary button under the rules is visible without scrolling
+    await expect(startButton(page)).toBeInViewport();
+  }
+  await expect(startButton(page)).toHaveText(/Dive in/i);
+  await expect(startButton(page)).toBeEnabled();
   // no horizontal overflow
   const overflow = await page.evaluate(() => ({
     doc: document.documentElement.scrollWidth, win: window.innerWidth,
@@ -114,7 +121,7 @@ test('Dive in: HUD is on screen, readable and correctly sized on this viewport',
   await expect(page.locator('#hud')).not.toHaveClass(/is-hidden/);
   await expect(page.locator('#overlay')).toHaveClass(/is-hidden/);
   await expect(page.locator('#stageName')).toHaveText('Clownfish');
-  await expect(page.locator('#stageStep')).toHaveText('Stage 1/13');
+  await expect(page.locator('#stageStep')).toHaveText(/^(Stage )?1\/13$/);
   await expect(page.locator('#hpText')).toHaveText('34 / 34');
   await expect(page.locator('#xpText')).toHaveText('0 / 26');
   await expect(page.locator('#schoolText')).toHaveText('School 1/9');
@@ -140,7 +147,6 @@ test('Dive in: HUD is on screen, readable and correctly sized on this viewport',
 });
 
 test('movement: keyboard on desktop, drag joystick on touch', async ({ page, context }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop' && testInfo.project.name !== 'mobile');
   await boot(page);
   await startRun(page);
   await page.evaluate(() => window.__reefborn.clearBots());
@@ -243,7 +249,7 @@ test('clownfish, drumsticks and the Blood Moon', async ({ page }, testInfo) => {
   await expect(page.locator('#moonChip')).toHaveClass(/is-on/);
   await expect(page.locator('#moonChip')).toBeVisible();
   await expect(page.locator('#moonTime')).toHaveText(/3:5\d/);
-  await expect(page.locator('#moonChip')).toContainText('×2 drumstick XP');
+  await expect(page.locator('#moonChip')).toContainText('×2 meat XP');
   const xpBeforeMoonMeat = await page.evaluate(() => window.__reefborn.state().totalXp);
   await page.evaluate(() => window.__reefborn.dropMeat(24, 0));
   await page.waitForFunction((b) => window.__reefborn.state().totalXp > b, xpBeforeMoonMeat, { timeout: 4000 });

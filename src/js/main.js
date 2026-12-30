@@ -163,7 +163,11 @@
     els.overlay.classList.remove('is-hidden');
     drawOverlayCanvases();
     els.overlay.scrollTop = 0;
-    const primary = els.overlayPanel.querySelector('[data-primary]');
+    // focus the first primary control that is actually visible (the quick-start button is hidden on desktop)
+    let primary = null;
+    for (const el of els.overlayPanel.querySelectorAll('[data-primary], .quick-start [data-action]')) {
+      if (el.offsetParent !== null) { primary = el; break; }
+    }
     if (primary) { try { primary.focus({ preventScroll: true }); } catch (e) { primary.focus(); } }
   }
   function hideOverlay() {
@@ -199,6 +203,7 @@
       <h1 class="title" id="overlayTitle" aria-label="Reefborn"><span class="title-under" aria-hidden="true">REEFBORN</span><span class="title-fill" aria-hidden="true">REEFBORN</span></h1>
       <p class="tagline">${esc(R.TAGLINE)}</p>
       <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
+      <div class="btn-row quick-start"><button class="btn" type="button" data-action="start">Dive in!</button></div>
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by clownfish!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
@@ -547,7 +552,7 @@
     const next = g.stage < MAX_STAGE ? STAGES[g.stage + 1] : null;
 
     setText(els.stageName, 'stageName', st.name);
-    setText(els.stageStep, 'stageStep', 'Stage ' + (g.stage + 1) + '/' + STAGES.length);
+    setText(els.stageStep, 'stageStep', (typeof window !== 'undefined' && window.innerWidth < 430 ? '' : 'Stage ') + (g.stage + 1) + '/' + STAGES.length);
     if (hudCache.dot !== g.stage) {
       hudCache.dot = g.stage;
       const col = R.Render.STAGE_COLORS[g.stage];

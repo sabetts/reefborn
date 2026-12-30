@@ -154,9 +154,9 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   text-shadow: 0 2px 0 rgba(3, 26, 46, 0.85);
 }
 .stage-step {
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #b8e3f6;
   white-space: nowrap;
@@ -205,6 +205,17 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   overflow: hidden;
 }
 .bar.is-hidden { display: none; }
+.bar::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 46%;
+  background: linear-gradient(90deg, rgba(3, 20, 36, 0) 0%, rgba(3, 20, 36, 0.44) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
 .bar-fill {
   position: absolute;
   inset: 0;
@@ -239,10 +250,11 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 }
 .bar-label {
   position: absolute;
+  z-index: 2;
   left: 8px;
   top: 0;
   line-height: 14px;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.95);
@@ -250,6 +262,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 }
 .bar-value {
   position: absolute;
+  z-index: 2;
   right: 8px;
   top: 0;
   line-height: 14px;
@@ -301,6 +314,8 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 .school-chip {
   display: inline-flex;
@@ -337,6 +352,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   animation: chipWiggle 1.6s ease-in-out infinite;
 }
 .stealth-chip.is-on { display: inline-flex; }
+.stealth-short { display: none; }
 
 .moon-chip {
   display: none;
@@ -344,7 +360,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   gap: 7px;
   padding: 5px 12px 5px 8px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #ffb96f 0%, #ff7f55 55%, #e84a42 100%);
+  background: linear-gradient(180deg, #ee8648 0%, #d8523e 55%, #b2343a 100%);
   border: 3px solid var(--ink);
   box-shadow: 0 4px 0 var(--ink-deep), 0 0 16px rgba(255, 120, 80, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.42);
   color: #fff8ec;
@@ -355,7 +371,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 .moon-chip svg { width: 23px; height: 23px; color: #fff0c2; flex: 0 0 auto; filter: drop-shadow(0 2px 0 rgba(90, 20, 16, 0.7)); }
 .moon-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.12; }
 .moon-title { font-size: 12px; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.moon-sub { font-size: 9.5px; font-weight: 800; opacity: 0.96; white-space: nowrap; }
+.moon-sub { font-size: 10px; font-weight: 800; opacity: 0.98; white-space: nowrap; }
 @keyframes moonGlow {
   0%, 100% { box-shadow: 0 4px 0 var(--ink-deep), 0 0 10px rgba(255, 120, 80, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.42); }
   50% { box-shadow: 0 4px 0 var(--ink-deep), 0 0 24px rgba(255, 130, 80, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.42); }
@@ -401,8 +417,8 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 .action-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink-deep), 0 4px 8px rgba(0, 12, 24, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.5); }
 .action-btn:disabled {
   cursor: default;
-  filter: grayscale(0.6) saturate(0.7);
-  opacity: 0.6;
+  filter: grayscale(0.45) saturate(0.72) brightness(0.8);
+  opacity: 1;
   transform: translateY(2px);
   box-shadow: 0 3px 0 var(--ink-deep), inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
@@ -613,8 +629,8 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 
 .kicker {
   position: relative;
-  display: inline-block;
-  margin-bottom: 10px;
+  display: table;
+  margin: 0 auto 11px;
   padding: 4px 13px 5px;
   border-radius: 999px;
   background: linear-gradient(180deg, #fff6b8, #ffd257);
@@ -731,9 +747,10 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   padding: 2px 0 3px;
   border-radius: 12px;
   border: 2px solid transparent;
+  min-width: 0;
 }
-.path-item canvas { width: 54px; height: 42px; display: block; }
-.path-name { font-size: 8.7px; font-weight: 900; color: #c3e8f6; letter-spacing: 0; white-space: nowrap; }
+.path-item canvas { width: 50px; height: 40px; display: block; max-width: 100%; }
+.path-name { font-size: 9px; font-weight: 900; color: #c3e8f6; letter-spacing: 0; white-space: nowrap; }
 
 @media (min-width: 800px) {
   .panel-wide .rules { grid-template-columns: 1fr 1fr; max-width: none; gap: 7px 10px; }
@@ -808,6 +825,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 }
 .controls.flush { margin: 16px auto 0; margin-bottom: 0; }
 .controls span { white-space: nowrap; }
+.controls > span + span::before { content: "·"; margin-right: 7px; color: #8cc3dc; }
 kbd {
   display: inline-block;
   padding: 1px 6px 2px;
@@ -857,6 +875,10 @@ kbd {
   animation: sparkPop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
+.quick-start { display: none; margin: 0 0 12px; }
+@media (max-width: 799px) {
+  .quick-start { display: flex; }
+}
 .btn-row {
   position: relative;
   display: flex;
@@ -920,7 +942,7 @@ kbd {
 }
 .stat-label {
   margin-top: 3px;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -942,10 +964,11 @@ kbd {
 
 @media (max-width: 560px) {
   .status-card { width: clamp(216px, 62vw, 310px); padding: 8px 10px 10px; border-radius: 17px; }
-  .stage-name { font-size: 16px; }
-  .stage-step { font-size: 8.5px; }
-  .spark-badge { font-size: 13px; padding: 3px 8px 4px 5px; }
-  .icon-btn { width: 42px; height: 42px; border-radius: 14px; }
+  .stage-name { font-size: 15.5px; }
+  .stage-step { font-size: 9px; letter-spacing: 0.02em; }
+  .spark-badge { font-size: 12.5px; padding: 2px 6px 3px 5px; gap: 3px; }
+  .spark-badge svg { width: 13px; height: 13px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 14px; }
   .action-btn { min-width: 166px; min-height: 51px; padding: 6px 10px 6px 8px; gap: 8px; border-radius: 17px; }
   .action-icon { width: 32px; height: 32px; border-radius: 11px; }
   .action-title { font-size: 15px; }
@@ -953,24 +976,37 @@ kbd {
   .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
-  .moon-sub { font-size: 8.5px; }
+  .moon-sub { font-size: 9.5px; }
   .panel { border-radius: 26px; }
   .path-item { flex: 0 0 calc(20% - 3px); }
-  .path-item canvas { width: 56px; height: 44px; }
-  .path-name { font-size: 8.8px; }
-  .stats { gap: 6px; }
+  .path-item canvas { width: 50px; height: 40px; }
+  .path-name { font-size: 9px; }
+  .stats { gap: 6px; margin: 10px 0 12px; }
   .stat { padding: 8px 4px 7px; border-radius: 13px; }
-  .stat-label { font-size: 8px; letter-spacing: 0.05em; }
-  .btn { padding: 12px 26px 13px; font-size: 16px; }
+  .stat-label { font-size: 9px; letter-spacing: 0.04em; }
+  .hero-canvas { width: 124px; height: 90px; }
+  .btn { padding: 12px 22px 13px; font-size: 15.5px; }
+  .btn-row { gap: 8px; }
   .toast { font-size: 12px; padding: 7px 13px 8px; margin-top: 9px; }
 }
 
+@media (max-width: 480px) {
+  .stealth-long { display: none; }
+  .stealth-short { display: inline; }
+}
+
+@media (max-width: 400px) {
+  .status-card { width: clamp(208px, 62vw, 260px); padding: 7px 9px 9px; }
+  .stage-name { font-size: 15px; }
+  .moon-sub { display: none; }
+  .path-item { flex: 0 0 calc(20% - 2px); padding: 2px 0 3px; }
+  .path-item canvas { width: 46px; height: 36px; }
+  .path-name { font-size: 8.4px; }
+}
+
 @media (max-width: 380px) {
-  .status-card { width: 63vw; }
-  .stage-step { display: none; }
-  .action-btn { min-width: 148px; }
-  .action-sub { max-width: 118px; }
-  .stealth-chip span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  .action-btn { min-width: 146px; }
+  .action-sub { max-width: 116px; }
 }
 
 @media (max-height: 520px) {
@@ -980,9 +1016,9 @@ kbd {
   .stage-name { font-size: 15px; }
   .bar { height: 16px; margin-top: 4px; border-width: 2px; }
   .bar-label, .bar-value { line-height: 12px; }
-  .bar-label { font-size: 8px; left: 7px; }
+  .bar-label { font-size: 9px; left: 7px; }
   .bar-value { font-size: 9.5px; right: 7px; }
-  .icon-btn { width: 40px; height: 40px; border-radius: 13px; }
+  .icon-btn { width: 42px; height: 42px; border-radius: 13px; }
   .hud-bottom { align-items: flex-end; }
   .actions { flex-direction: row; align-items: flex-end; gap: 7px; }
   .action-btn { min-width: 0; min-height: 44px; padding: 5px 11px 5px 8px; border-radius: 15px; gap: 7px; }
@@ -991,31 +1027,47 @@ kbd {
   .action-title { font-size: 13.5px; }
   .action-sub, .action-key { display: none; }
   .school-chip, .stealth-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
-  .toast { margin-top: 6px; }
+  /* dock the toast between the status card and the buttons so it never covers the fish */
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: calc(8px + var(--safe-t));
+    margin: 0;
+    max-width: 36vw;
+    padding: 5px 11px 6px;
+    font-size: 11px;
+    transform: translate(-50%, -8px) scale(0.96);
+  }
+  .toast.show { transform: translate(-50%, 0) scale(1); }
   .swim-hint { bottom: calc(72px + var(--safe-b)); }
-  .panel { padding: 14px 16px 15px; border-radius: 22px; }
-  .kicker { margin-bottom: 6px; padding: 2px 10px 3px; font-size: 9.5px; }
-  .title { font-size: clamp(34px, 8vh, 50px); margin-bottom: 2px; }
-  .title::before { -webkit-text-stroke-width: 8px; text-shadow: 0 5px 0 #021624, 0 9px 12px rgba(0, 0, 0, 0.4); }
+  .quick-start { display: flex; margin-bottom: 7px; }
+  .panel { padding: 11px 16px 12px; border-radius: 22px; }
+  .kicker { margin: 0 auto 6px; padding: 2px 10px 3px; font-size: 9.5px; }
+  .title { font-size: clamp(32px, 7.4vh, 46px); margin: 2px 0 6px; }
+  .title-under { -webkit-text-stroke-width: 8px; text-shadow: 0 5px 0 #021624, 0 9px 12px rgba(0, 0, 0, 0.4); }
+  .overlay-title { margin-bottom: 2px; }
+  .overlay-copy { font-size: 11.5px; line-height: 1.35; margin: 2px auto 4px; }
+  .new-best { margin-bottom: 4px; padding: 3px 10px 4px; font-size: 10px; }
   .tagline { margin-bottom: 8px; }
   .path { margin: 6px 0 7px; padding: 4px 4px 3px; gap: 1px 0; }
   .path-item { flex: 0 0 calc(20% - 3px); padding: 1px 0 2px; }
-  .path-item canvas { width: 40px; height: 31px; }
-  .path-name { font-size: 8px; }
+  .path-item canvas { width: 38px; height: 30px; }
+  .path-name { font-size: 8.5px; }
   .rules { gap: 4px; margin-bottom: 7px; }
   .rule { font-size: 11.5px; line-height: 1.32; padding: 4px 8px 4px 6px; border-radius: 11px; gap: 7px; }
   .rule-ico { flex-basis: 21px; width: 21px; height: 21px; border-radius: 7px; border-width: 2px; box-shadow: 0 2px 0 var(--ink-deep); }
   .rule-ico svg { width: 12px; height: 12px; }
-  .controls { margin-bottom: 7px; font-size: 10px; gap: 3px 10px; }
+  .controls { margin-bottom: 7px; font-size: 11px; gap: 3px 10px; }
   .best { margin-bottom: 7px; font-size: 11px; }
-  .btn { padding: 10px 26px 11px; font-size: 15.5px; }
-  .stats { margin: 8px 0 10px; gap: 6px; }
-  .stat { padding: 5px 4px; border-radius: 11px; }
-  .stat-value { font-size: 16px; }
-  .stat-label { font-size: 8px; }
-  .hero-canvas { width: 112px; height: 74px; margin: 0 auto; }
-  .overlay-title { font-size: clamp(26px, 6.5vh, 36px); }
-  .mini-note { margin-top: 8px; font-size: 10.5px; }
+  .btn { padding: 8px 22px 9px; font-size: 14.5px; }
+  .btn-row { gap: 8px; }
+  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 6px 0 8px; gap: 5px; }
+  .stat { padding: 4px 3px; border-radius: 10px; }
+  .stat-value { font-size: 14px; }
+  .stat-label { font-size: 7.5px; letter-spacing: 0.02em; }
+  .hero-canvas { width: 84px; height: 56px; margin: 0 auto; }
+  .overlay-title { font-size: clamp(24px, 6vh, 32px); }
+  .mini-note { margin-top: 6px; font-size: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1075,15 +1127,15 @@ kbd {
         <div class="left-chips">
           <div class="moon-chip" id="moonChip" title="Blood Moon: drumsticks give ×2 XP and your school swims 10% faster">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>
-            <span class="moon-text"><span class="moon-title">Blood Moon <span id="moonTime">4:00</span></span><span class="moon-sub">×2 drumstick XP · +10% speed</span></span>
+            <span class="moon-text"><span class="moon-title">Blood Moon <span id="moonTime">4:00</span></span><span class="moon-sub">×2 meat XP · +10% speed</span></span>
           </div>
           <div class="school-chip" id="schoolChip" title="You and your copies">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c4-5.2 10.2-5.8 15.2-2.6L22.5 6v12l-4.8-3.4C12.7 17.8 6.5 17.2 2.5 12z" fill="currentColor"/><circle cx="16.2" cy="10.8" r="1.1" fill="#06273c"/></svg>
             <span id="schoolText">School 1/9</span>
           </div>
-          <div class="stealth-chip" id="stealthChip" title="Hidden in an anemone">
+          <div class="stealth-chip" id="stealthChip" title="Hidden in a hiding place">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            <span>Hidden! Boost for a surprise</span>
+            <span class="stealth-long">Hidden! Boost for a surprise</span><span class="stealth-short">Hidden!</span>
           </div>
         </div>
         <div class="actions" id="actions">
@@ -4763,7 +4815,7 @@ kbd {
       const r = mulberry32(hash);
       const W = R.WORLD.width, H = R.WORLD.height;
       const waterTop = R.WATER.top;
-      const items = [], vents = [], border = [], clouds = [];
+      const items = [], vents = [], border = [], clouds = [], birds = [];
       const rr2 = (a, b) => a + (b - a) * r();
       const away = (x, y, m) => Math.hypot(x - W / 2, y - R.WATER.cy) > m;
       const islands = (game && game.islands) || [];
@@ -4780,6 +4832,13 @@ kbd {
         clouds.push({
           x: rr2(140, W - 140), y: rr2(48, R.WORLD.skyH - 118),
           s: rr2(0.8, 1.55), phase: rr2(0, TAU), speed: rr2(0.25, 0.6), alpha: rr2(0.78, 0.96),
+        });
+      }
+      // friendly ambient seabirds gliding across the sky band (decoration only)
+      for (let i = 0; i < 6; i++) {
+        birds.push({
+          x: rr2(0, W), y: rr2(58, R.WORLD.skyH - 95), s: rr2(0.72, 1.12),
+          speed: rr2(9, 22) * (r() < 0.5 ? 1 : -1), phase: rr2(0, TAU), flap: rr2(5, 8),
         });
       }
 
@@ -4854,7 +4913,7 @@ kbd {
           phase: rr2(0, TAU), flip: r() < 0.5 ? -1 : 1,
         });
       }
-      return { items, vents, border, clouds, seed };
+      return { items, vents, border, clouds, birds, seed };
     }
 
     function ensureDecor(game) {
@@ -5048,14 +5107,39 @@ kbd {
       if (st.rings.length > 70) st.rings.shift();
     }
 
+    function mergeableText(a, b) {
+      const ma = /^([+-]?)(\d+)( XP)?$/.exec(a);
+      const mb = /^([+-]?)(\d+)( XP)?$/.exec(b);
+      if (!ma || !mb || ma[3] !== mb[3]) return null;
+      if (ma[1] && mb[1] && ma[1] !== mb[1]) return null;
+      return (ma[1] || mb[1] || '') + (Number(ma[2]) + Number(mb[2])) + (ma[3] || '');
+    }
+
     function addText(x, y, text, color, o) {
       o = o || {};
+      const life = o.life || 0.85;
+      // merge rapid same-coloured numbers in the same spot so bursts do not stack into unreadable piles
+      for (let i = st.texts.length - 1; i >= 0; i--) {
+        const t = st.texts[i];
+        if (t.color !== color || t.maxLife - t.life > 0.22) continue;
+        if (Math.abs(t.x - x) > 36 || Math.abs(t.y - y) > 28) continue;
+        const merged = mergeableText(t.text, text);
+        if (!merged) continue;
+        t.text = merged;
+        t.x = x + (rnd() - 0.5) * 6;
+        t.y = Math.min(t.y, y);
+        t.life = life;
+        t.maxLife = life;
+        t.vy = o.vy === undefined ? -34 : o.vy;
+        t.size = Math.min(22, Math.max(t.size, o.size || 13) + 1);
+        return;
+      }
       st.texts.push({
         x: x + (rnd() - 0.5) * 10, y, text, color,
-        life: o.life || 0.85, maxLife: o.life || 0.85,
+        life, maxLife: life,
         vy: o.vy === undefined ? -34 : o.vy, size: o.size || 13,
       });
-      if (st.texts.length > 70) st.texts.shift();
+      if (st.texts.length > 44) st.texts.shift();
     }
 
     function addParticles(x, y, n, color, o) {
@@ -5421,6 +5505,24 @@ kbd {
       ctx.restore();
     }
 
+    function drawBird(x, y, s, flap, red) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      const wy = -flap * 9;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass === 0 ? '#05263f' : red ? '#ffe6dc' : '#ffffff';
+        ctx.lineWidth = pass === 0 ? 7.5 : 4;
+        ctx.beginPath();
+        ctx.moveTo(-16, wy * 0.4);
+        ctx.quadraticCurveTo(-8, -8 + wy, 0, 1);
+        ctx.quadraticCurveTo(8, -8 + wy, 16, wy * 0.4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawFoam(red) {
       const W = R.WORLD.width, sk = R.WORLD.skyH, t = st.clock;
       ctx.save();
@@ -5554,6 +5656,15 @@ kbd {
           drawCloud(cx, c.y, c.s, c.alpha, mooning);
         }
       }
+      // ambient seabirds drift across the sky
+      if (st.decor && st.decor.birds) {
+        const span = W + 280;
+        for (const b of st.decor.birds) {
+          const bx = ((b.x + st.clock * b.speed) % span + span) % span - 140;
+          if (bx < view.x0 - 40 || bx > view.x1 + 40) continue;
+          drawBird(bx, b.y + Math.sin(st.clock * 0.7 + b.phase) * 9, b.s, Math.sin(st.clock * b.flap + b.phase), mooning);
+        }
+      }
       // the Blood Moon hangs in the sky band while the event is active
       if (mooning) {
         const mx = W * 0.24, my = 118;
@@ -5605,30 +5716,42 @@ kbd {
           ctx.restore();
         }
         if (seaweed) {
-          const N = 22;
+          // A lush thicket of tall wavy kelp blades (no tentacle bulbs) so it reads as seaweed, not an anemone.
+          const N = 16;
           for (let i = 0; i < N; i++) {
-            const base = (i / N) * TAU + h.phase * 0.3;
-            const front = Math.sin(base) > 0.1;
+            const a0 = (i / N) * TAU + h.phase * 0.4;
+            const front = Math.sin(a0) > 0.08;
             if ((layer === 'front') !== front) continue;
-            const sway = Math.sin(t * 1.5 + i * 1.1 + h.phase) * 0.09;
-            const a = base + sway;
-            const reachBase = r * (0.98 + 0.06 * Math.sin(t * 1.2 + i * 2.3 + h.phase));
-            const bx = h.x + Math.cos(base) * r * 0.5, by = h.y + Math.sin(base) * r * 0.5;
-            const mx = h.x + Math.cos(base + sway * 1.6) * (r * 0.78), my = h.y + Math.sin(base + sway * 1.6) * (r * 0.78);
-            const tx = h.x + Math.cos(a) * reachBase, ty = h.y + Math.sin(a) * reachBase;
-            const col = i % 3 === 0 ? '#4fe08a' : i % 3 === 1 ? '#2fc7a4' : '#8ce85a';
+            const spread = 0.3 + 0.32 * (((i * 37) % 11) / 11);
+            const bx = h.x + Math.cos(a0) * r * spread;
+            const by = h.y + Math.sin(a0) * r * spread * 0.8 + r * 0.1;
+            const len = r * (0.8 + 0.32 * (((i * 17) % 7) / 7));
+            const lean = Math.cos(a0) * r * 0.34;
+            const sway = Math.sin(t * 1.4 + i * 1.3 + h.phase) * r * 0.09;
+            const tipX = bx + lean + sway;
+            const tipY = by - len;
+            const ctrlX = bx + lean * 0.35 + sway * 0.4;
+            const ctrlY = by - len * 0.5;
+            const w = (11 + (i % 3) * 2.6) * (r / 112);
+            const col = i % 4 === 0 ? '#3fcf7a' : i % 4 === 1 ? '#2eb58f' : i % 4 === 2 ? '#5fe06a' : '#27a37c';
             ctx.save();
-            ctx.lineCap = 'round';
-            ctx.globalAlpha = layer === 'front' ? 0.97 : 0.92;
-            ctx.strokeStyle = '#063326'; ctx.lineWidth = 17;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            ctx.strokeStyle = col; ctx.lineWidth = 11.5;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            ctx.strokeStyle = 'rgba(255,255,255,.36)'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            // leafy bulb near the tip
-            ctx.fillStyle = col; ctx.strokeStyle = '#063326'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(mx + (tx - mx) * 0.8, my + (ty - my) * 0.8, 12, 8, a, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.globalAlpha = layer === 'front' ? 0.97 : 0.93;
+            const trace = () => { ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY); };
+            ctx.strokeStyle = '#06382a'; ctx.lineWidth = w + 7; trace(); ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = w; trace(); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = w * 0.28; trace(); ctx.stroke();
+            // leafy blades sprouting off the stalk
+            for (let k = 1; k <= 3; k++) {
+              const kk = k / 3.6;
+              const px = bx + (tipX - bx) * kk * kk * 0.9 + (ctrlX - bx) * (1 - kk) * kk * 1.2;
+              const py = by + (tipY - by) * kk;
+              const side = (k + i) % 2 === 0 ? -1 : 1;
+              ctx.fillStyle = col; ctx.strokeStyle = '#06382a'; ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.ellipse(px + side * w * 0.95, py, w * 1.15, w * 0.42, side * 0.6 + Math.sin(t * 1.6 + i + k) * 0.12, 0, TAU);
+              ctx.fill(); ctx.stroke();
+            }
             ctx.restore();
           }
         } else {
@@ -5660,8 +5783,20 @@ kbd {
             ctx.restore();
           }
         }
-        if (layer === 'back') {
-          // friendly eyes peeking out of the middle of the hiding place
+        if (layer === 'back' && seaweed) {
+          // twinkling leaves of light inside the kelp thicket
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.7 + h.phase;
+            const sx = h.x + Math.cos(a) * r * 0.22, sy = h.y - r * 0.05 + Math.sin(a * 1.3) * r * 0.16;
+            const tw = 0.45 + 0.45 * Math.sin(t * 3 + k * 1.9 + h.phase);
+            ctx.strokeStyle = `rgba(240,255,200,${(0.35 + tw * 0.55).toFixed(3)})`;
+            ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+            const q = 5 + tw * 3;
+            ctx.beginPath(); ctx.moveTo(sx - q, sy); ctx.lineTo(sx + q, sy); ctx.moveTo(sx, sy - q); ctx.lineTo(sx, sy + q); ctx.stroke();
+          }
+        }
+        if (layer === 'back' && !seaweed) {
+          // friendly eyes peeking out of the middle of the anemone
           const ex = h.x, ey = h.y - r * 0.16;
           const lookX = clamp((game.player.x - ex) / 200, -1, 1) * 2.4;
           const lookY = clamp((game.player.y - ey) / 200, -1, 1) * 2.0;
@@ -5715,8 +5850,8 @@ kbd {
       ctx.beginPath(); ctx.arc(x, y, r - 4, 0, TAU); ctx.clip();
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(x, y, r - 12, 0, TAU); ctx.stroke();
-      // grassy patch
-      ctx.fillStyle = '#5fd67a';
+      // grassy patch (kept light so green animals like the Sea Turtle still pop)
+      ctx.fillStyle = '#a6e884';
       ctx.beginPath();
       for (let i = 0; i <= 18; i++) {
         const a = (i / 18) * TAU;
@@ -5726,7 +5861,7 @@ kbd {
       }
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#05263f'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = 'rgba(190,255,170,.32)';
+      ctx.fillStyle = 'rgba(232,255,200,.55)';
       ctx.beginPath(); ctx.ellipse(x - r * 0.15, y - r * 0.08, r * 0.32, r * 0.2, -0.3, 0, TAU); ctx.fill();
       // pebbles on the sand
       ctx.fillStyle = 'rgba(160,110,50,.32)';
@@ -5931,6 +6066,24 @@ kbd {
       ctx.globalAlpha = 1;
     }
 
+    function drawStatusBadge(cx, cy, color, kind) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = color; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, TAU); ctx.fill(); ctx.stroke();
+      if (kind === 'poison') {
+        ctx.fillStyle = '#0c4a24';
+        ctx.beginPath(); ctx.moveTo(0, -5.6); ctx.bezierCurveTo(4, -1, 4.5, 4, 0, 4.9); ctx.bezierCurveTo(-4.5, 4, -4, -1, 0, -5.6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(-1.4, 1.4, 1.1, 0, TAU); ctx.fill();
+      } else {
+        ctx.fillStyle = '#05263f';
+        ctx.beginPath();
+        ctx.moveTo(1.7, -5.8); ctx.lineTo(-2.9, 0.6); ctx.lineTo(-0.2, 0.6); ctx.lineTo(-1.7, 5.9); ctx.lineTo(3.1, -0.8); ctx.lineTo(0.3, -0.8);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawEntity(e, kind, alpha, time, game) {
       const x = lerp(e.px, e.x, alpha);
       let y = lerp(e.py, e.y, alpha);
@@ -5944,7 +6097,7 @@ kbd {
 
       // rings + body are dimmed while the school is hidden
       ctx.save();
-      if (hiddenSchool) ctx.globalAlpha = 0.5;
+      if (hiddenSchool) ctx.globalAlpha = 0.68;
 
       // ground ring
       ctx.save();
@@ -5977,7 +6130,7 @@ kbd {
       ctx.rotate(e.facing);
       drawFish(ctx, stg.key, e.r, { time, speed: Math.hypot(e.vx, e.vy), phase: e.phase, bot: isBot, flying: airborne });
       if (flash > 0.01) {
-        ctx.globalAlpha = (hiddenSchool ? 0.5 : 1) * flash;
+        ctx.globalAlpha = (hiddenSchool ? 0.68 : 1) * flash;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.ellipse(0, 0, e.r * 1.1, e.r * 0.78, 0, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;
@@ -5995,6 +6148,10 @@ kbd {
           pg.addColorStop(1, 'rgba(120,255,150,0)');
           ctx.fillStyle = pg;
           ctx.beginPath(); ctx.arc(0, 0, e.r * 1.9, 0, TAU); ctx.fill();
+          // sickly green tint over the whole clownfish
+          ctx.fillStyle = 'rgba(120,255,140,.34)';
+          ctx.strokeStyle = 'rgba(10,70,30,.8)'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.ellipse(0, 0, e.r * 0.95, e.r * 0.72, 0, 0, TAU); ctx.fill(); ctx.stroke();
           for (let k = 0; k < 4; k++) {
             const kk = ((time * 0.9 + k * 0.25 + e.phase) % 1 + 1) % 1;
             const bx = Math.sin(time * 2 + k * 2.1 + e.phase) * e.r * 0.9;
@@ -6027,10 +6184,10 @@ kbd {
           for (let k = 0; k < 2; k++) {
             const a = time * 5 + k * Math.PI + e.phase;
             const sx = Math.cos(a) * e.r * 0.8, sy = -e.r * 1.5 + Math.sin(a * 2) * 3;
-            ctx.fillStyle = '#ffe64d'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 1.8;
+            ctx.fillStyle = '#ffe64d'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2.2;
             ctx.beginPath();
             for (let i = 0; i < 8; i++) {
-              const aa = (i / 8) * TAU, rad = i % 2 === 0 ? 6 : 2.6;
+              const aa = (i / 8) * TAU, rad = i % 2 === 0 ? 8 : 3.4;
               const px = sx + Math.cos(aa) * rad, py = sy + Math.sin(aa) * rad;
               if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
@@ -6049,6 +6206,14 @@ kbd {
         rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
         ctx.fillStyle = isBot ? '#ff6b5e' : ratio < 0.3 ? '#ff5d73' : '#5cf0a8';
         rr(ctx, bx + 1, by + 1, Math.max(2, (bw - 2) * ratio), bh - 2, (bh - 2) / 2); ctx.fill();
+      }
+
+      // status badges under the clownfish: green drop = poisoned, yellow bolt = paralyzed
+      if (isBot && (e.poisonT > 0 || e.stunT > 0)) {
+        let bx = x - 20;
+        const by = y + e.r * 0.9 + 15;
+        if (e.poisonT > 0) { drawStatusBadge(bx + 9, by, '#7dff9a', 'poison'); bx += 21; }
+        if (e.stunT > 0) drawStatusBadge(bx + 9, by, '#ffe64d', 'stun');
       }
 
       // alert bubble
@@ -6077,7 +6242,10 @@ kbd {
       for (const a of game.allies) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
 
-      // "you" marker above the player
+    }
+
+    function drawPlayerMarker(game, alpha) {
+      const t = st.clock;
       const p = game.player;
       const px = lerp(p.px, p.x, alpha), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
@@ -6086,7 +6254,7 @@ kbd {
       const flyOff = airborne ? Math.sin(t * 4.8 + p.phase) * 3.2 - 9 : 0;
       const my = py - p.r - (hpRatio < 0.999 && !p.hidden ? 34 : 24) - bob + flyOff;
       ctx.save();
-      ctx.globalAlpha = p.hidden ? 0.6 : 1;
+      ctx.globalAlpha = p.hidden ? 0.85 : 1;
       ctx.translate(px, my);
       ctx.fillStyle = '#ffe066';
       ctx.strokeStyle = '#05263f'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
@@ -6118,6 +6286,8 @@ kbd {
       ctx.globalAlpha = 1;
       // floating texts
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const zoomNow = st.cam.zoom || 1;
+      const textHalf = Math.max(20, st.width / (2 * zoomNow) - 72 / zoomNow);
       for (const t of st.texts) {
         const k = clamp(t.life / t.maxLife, 0, 1);
         ctx.globalAlpha = Math.min(1, k * 2.4);
@@ -6125,9 +6295,10 @@ kbd {
         ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(2,16,28,.82)';
         ctx.lineWidth = Math.max(3, t.size * 0.26);
-        ctx.strokeText(t.text, t.x, t.y);
+        const tx = clamp(t.x, st.cam.x - textHalf, st.cam.x + textHalf);
+        ctx.strokeText(t.text, tx, t.y);
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, t.x, t.y);
+        ctx.fillText(t.text, tx, t.y);
       }
       ctx.globalAlpha = 1;
     }
@@ -6315,6 +6486,7 @@ kbd {
       drawFood(game, view);
       drawEntities(game, alpha);
       drawHides('front', game, view);
+      drawPlayerMarker(game, alpha);
       drawEffects();
       c.restore();
 
@@ -6663,7 +6835,11 @@ kbd {
     els.overlay.classList.remove('is-hidden');
     drawOverlayCanvases();
     els.overlay.scrollTop = 0;
-    const primary = els.overlayPanel.querySelector('[data-primary]');
+    // focus the first primary control that is actually visible (the quick-start button is hidden on desktop)
+    let primary = null;
+    for (const el of els.overlayPanel.querySelectorAll('[data-primary], .quick-start [data-action]')) {
+      if (el.offsetParent !== null) { primary = el; break; }
+    }
     if (primary) { try { primary.focus({ preventScroll: true }); } catch (e) { primary.focus(); } }
   }
   function hideOverlay() {
@@ -6699,6 +6875,7 @@ kbd {
       <h1 class="title" id="overlayTitle" aria-label="Reefborn"><span class="title-under" aria-hidden="true">REEFBORN</span><span class="title-fill" aria-hidden="true">REEFBORN</span></h1>
       <p class="tagline">${esc(R.TAGLINE)}</p>
       <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
+      <div class="btn-row quick-start"><button class="btn" type="button" data-action="start">Dive in!</button></div>
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by clownfish!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
@@ -7047,7 +7224,7 @@ kbd {
     const next = g.stage < MAX_STAGE ? STAGES[g.stage + 1] : null;
 
     setText(els.stageName, 'stageName', st.name);
-    setText(els.stageStep, 'stageStep', 'Stage ' + (g.stage + 1) + '/' + STAGES.length);
+    setText(els.stageStep, 'stageStep', (typeof window !== 'undefined' && window.innerWidth < 430 ? '' : 'Stage ') + (g.stage + 1) + '/' + STAGES.length);
     if (hudCache.dot !== g.stage) {
       hudCache.dot = g.stage;
       const col = R.Render.STAGE_COLORS[g.stage];

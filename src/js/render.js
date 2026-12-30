@@ -1191,7 +1191,7 @@
       const r = mulberry32(hash);
       const W = R.WORLD.width, H = R.WORLD.height;
       const waterTop = R.WATER.top;
-      const items = [], vents = [], border = [], clouds = [];
+      const items = [], vents = [], border = [], clouds = [], birds = [];
       const rr2 = (a, b) => a + (b - a) * r();
       const away = (x, y, m) => Math.hypot(x - W / 2, y - R.WATER.cy) > m;
       const islands = (game && game.islands) || [];
@@ -1208,6 +1208,13 @@
         clouds.push({
           x: rr2(140, W - 140), y: rr2(48, R.WORLD.skyH - 118),
           s: rr2(0.8, 1.55), phase: rr2(0, TAU), speed: rr2(0.25, 0.6), alpha: rr2(0.78, 0.96),
+        });
+      }
+      // friendly ambient seabirds gliding across the sky band (decoration only)
+      for (let i = 0; i < 6; i++) {
+        birds.push({
+          x: rr2(0, W), y: rr2(58, R.WORLD.skyH - 95), s: rr2(0.72, 1.12),
+          speed: rr2(9, 22) * (r() < 0.5 ? 1 : -1), phase: rr2(0, TAU), flap: rr2(5, 8),
         });
       }
 
@@ -1282,7 +1289,7 @@
           phase: rr2(0, TAU), flip: r() < 0.5 ? -1 : 1,
         });
       }
-      return { items, vents, border, clouds, seed };
+      return { items, vents, border, clouds, birds, seed };
     }
 
     function ensureDecor(game) {
@@ -1476,14 +1483,39 @@
       if (st.rings.length > 70) st.rings.shift();
     }
 
+    function mergeableText(a, b) {
+      const ma = /^([+-]?)(\d+)( XP)?$/.exec(a);
+      const mb = /^([+-]?)(\d+)( XP)?$/.exec(b);
+      if (!ma || !mb || ma[3] !== mb[3]) return null;
+      if (ma[1] && mb[1] && ma[1] !== mb[1]) return null;
+      return (ma[1] || mb[1] || '') + (Number(ma[2]) + Number(mb[2])) + (ma[3] || '');
+    }
+
     function addText(x, y, text, color, o) {
       o = o || {};
+      const life = o.life || 0.85;
+      // merge rapid same-coloured numbers in the same spot so bursts do not stack into unreadable piles
+      for (let i = st.texts.length - 1; i >= 0; i--) {
+        const t = st.texts[i];
+        if (t.color !== color || t.maxLife - t.life > 0.22) continue;
+        if (Math.abs(t.x - x) > 36 || Math.abs(t.y - y) > 28) continue;
+        const merged = mergeableText(t.text, text);
+        if (!merged) continue;
+        t.text = merged;
+        t.x = x + (rnd() - 0.5) * 6;
+        t.y = Math.min(t.y, y);
+        t.life = life;
+        t.maxLife = life;
+        t.vy = o.vy === undefined ? -34 : o.vy;
+        t.size = Math.min(22, Math.max(t.size, o.size || 13) + 1);
+        return;
+      }
       st.texts.push({
         x: x + (rnd() - 0.5) * 10, y, text, color,
-        life: o.life || 0.85, maxLife: o.life || 0.85,
+        life, maxLife: life,
         vy: o.vy === undefined ? -34 : o.vy, size: o.size || 13,
       });
-      if (st.texts.length > 70) st.texts.shift();
+      if (st.texts.length > 44) st.texts.shift();
     }
 
     function addParticles(x, y, n, color, o) {
@@ -1849,6 +1881,24 @@
       ctx.restore();
     }
 
+    function drawBird(x, y, s, flap, red) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      const wy = -flap * 9;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass === 0 ? '#05263f' : red ? '#ffe6dc' : '#ffffff';
+        ctx.lineWidth = pass === 0 ? 7.5 : 4;
+        ctx.beginPath();
+        ctx.moveTo(-16, wy * 0.4);
+        ctx.quadraticCurveTo(-8, -8 + wy, 0, 1);
+        ctx.quadraticCurveTo(8, -8 + wy, 16, wy * 0.4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawFoam(red) {
       const W = R.WORLD.width, sk = R.WORLD.skyH, t = st.clock;
       ctx.save();
@@ -1982,6 +2032,15 @@
           drawCloud(cx, c.y, c.s, c.alpha, mooning);
         }
       }
+      // ambient seabirds drift across the sky
+      if (st.decor && st.decor.birds) {
+        const span = W + 280;
+        for (const b of st.decor.birds) {
+          const bx = ((b.x + st.clock * b.speed) % span + span) % span - 140;
+          if (bx < view.x0 - 40 || bx > view.x1 + 40) continue;
+          drawBird(bx, b.y + Math.sin(st.clock * 0.7 + b.phase) * 9, b.s, Math.sin(st.clock * b.flap + b.phase), mooning);
+        }
+      }
       // the Blood Moon hangs in the sky band while the event is active
       if (mooning) {
         const mx = W * 0.24, my = 118;
@@ -2033,30 +2092,42 @@
           ctx.restore();
         }
         if (seaweed) {
-          const N = 22;
+          // A lush thicket of tall wavy kelp blades (no tentacle bulbs) so it reads as seaweed, not an anemone.
+          const N = 16;
           for (let i = 0; i < N; i++) {
-            const base = (i / N) * TAU + h.phase * 0.3;
-            const front = Math.sin(base) > 0.1;
+            const a0 = (i / N) * TAU + h.phase * 0.4;
+            const front = Math.sin(a0) > 0.08;
             if ((layer === 'front') !== front) continue;
-            const sway = Math.sin(t * 1.5 + i * 1.1 + h.phase) * 0.09;
-            const a = base + sway;
-            const reachBase = r * (0.98 + 0.06 * Math.sin(t * 1.2 + i * 2.3 + h.phase));
-            const bx = h.x + Math.cos(base) * r * 0.5, by = h.y + Math.sin(base) * r * 0.5;
-            const mx = h.x + Math.cos(base + sway * 1.6) * (r * 0.78), my = h.y + Math.sin(base + sway * 1.6) * (r * 0.78);
-            const tx = h.x + Math.cos(a) * reachBase, ty = h.y + Math.sin(a) * reachBase;
-            const col = i % 3 === 0 ? '#4fe08a' : i % 3 === 1 ? '#2fc7a4' : '#8ce85a';
+            const spread = 0.3 + 0.32 * (((i * 37) % 11) / 11);
+            const bx = h.x + Math.cos(a0) * r * spread;
+            const by = h.y + Math.sin(a0) * r * spread * 0.8 + r * 0.1;
+            const len = r * (0.8 + 0.32 * (((i * 17) % 7) / 7));
+            const lean = Math.cos(a0) * r * 0.34;
+            const sway = Math.sin(t * 1.4 + i * 1.3 + h.phase) * r * 0.09;
+            const tipX = bx + lean + sway;
+            const tipY = by - len;
+            const ctrlX = bx + lean * 0.35 + sway * 0.4;
+            const ctrlY = by - len * 0.5;
+            const w = (11 + (i % 3) * 2.6) * (r / 112);
+            const col = i % 4 === 0 ? '#3fcf7a' : i % 4 === 1 ? '#2eb58f' : i % 4 === 2 ? '#5fe06a' : '#27a37c';
             ctx.save();
-            ctx.lineCap = 'round';
-            ctx.globalAlpha = layer === 'front' ? 0.97 : 0.92;
-            ctx.strokeStyle = '#063326'; ctx.lineWidth = 17;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            ctx.strokeStyle = col; ctx.lineWidth = 11.5;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            ctx.strokeStyle = 'rgba(255,255,255,.36)'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-            // leafy bulb near the tip
-            ctx.fillStyle = col; ctx.strokeStyle = '#063326'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(mx + (tx - mx) * 0.8, my + (ty - my) * 0.8, 12, 8, a, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.globalAlpha = layer === 'front' ? 0.97 : 0.93;
+            const trace = () => { ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY); };
+            ctx.strokeStyle = '#06382a'; ctx.lineWidth = w + 7; trace(); ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = w; trace(); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.lineWidth = w * 0.28; trace(); ctx.stroke();
+            // leafy blades sprouting off the stalk
+            for (let k = 1; k <= 3; k++) {
+              const kk = k / 3.6;
+              const px = bx + (tipX - bx) * kk * kk * 0.9 + (ctrlX - bx) * (1 - kk) * kk * 1.2;
+              const py = by + (tipY - by) * kk;
+              const side = (k + i) % 2 === 0 ? -1 : 1;
+              ctx.fillStyle = col; ctx.strokeStyle = '#06382a'; ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.ellipse(px + side * w * 0.95, py, w * 1.15, w * 0.42, side * 0.6 + Math.sin(t * 1.6 + i + k) * 0.12, 0, TAU);
+              ctx.fill(); ctx.stroke();
+            }
             ctx.restore();
           }
         } else {
@@ -2088,8 +2159,20 @@
             ctx.restore();
           }
         }
-        if (layer === 'back') {
-          // friendly eyes peeking out of the middle of the hiding place
+        if (layer === 'back' && seaweed) {
+          // twinkling leaves of light inside the kelp thicket
+          for (let k = 0; k < 4; k++) {
+            const a = k * 1.7 + h.phase;
+            const sx = h.x + Math.cos(a) * r * 0.22, sy = h.y - r * 0.05 + Math.sin(a * 1.3) * r * 0.16;
+            const tw = 0.45 + 0.45 * Math.sin(t * 3 + k * 1.9 + h.phase);
+            ctx.strokeStyle = `rgba(240,255,200,${(0.35 + tw * 0.55).toFixed(3)})`;
+            ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+            const q = 5 + tw * 3;
+            ctx.beginPath(); ctx.moveTo(sx - q, sy); ctx.lineTo(sx + q, sy); ctx.moveTo(sx, sy - q); ctx.lineTo(sx, sy + q); ctx.stroke();
+          }
+        }
+        if (layer === 'back' && !seaweed) {
+          // friendly eyes peeking out of the middle of the anemone
           const ex = h.x, ey = h.y - r * 0.16;
           const lookX = clamp((game.player.x - ex) / 200, -1, 1) * 2.4;
           const lookY = clamp((game.player.y - ey) / 200, -1, 1) * 2.0;
@@ -2143,8 +2226,8 @@
       ctx.beginPath(); ctx.arc(x, y, r - 4, 0, TAU); ctx.clip();
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(x, y, r - 12, 0, TAU); ctx.stroke();
-      // grassy patch
-      ctx.fillStyle = '#5fd67a';
+      // grassy patch (kept light so green animals like the Sea Turtle still pop)
+      ctx.fillStyle = '#a6e884';
       ctx.beginPath();
       for (let i = 0; i <= 18; i++) {
         const a = (i / 18) * TAU;
@@ -2154,7 +2237,7 @@
       }
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#05263f'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = 'rgba(190,255,170,.32)';
+      ctx.fillStyle = 'rgba(232,255,200,.55)';
       ctx.beginPath(); ctx.ellipse(x - r * 0.15, y - r * 0.08, r * 0.32, r * 0.2, -0.3, 0, TAU); ctx.fill();
       // pebbles on the sand
       ctx.fillStyle = 'rgba(160,110,50,.32)';
@@ -2359,6 +2442,24 @@
       ctx.globalAlpha = 1;
     }
 
+    function drawStatusBadge(cx, cy, color, kind) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = color; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, TAU); ctx.fill(); ctx.stroke();
+      if (kind === 'poison') {
+        ctx.fillStyle = '#0c4a24';
+        ctx.beginPath(); ctx.moveTo(0, -5.6); ctx.bezierCurveTo(4, -1, 4.5, 4, 0, 4.9); ctx.bezierCurveTo(-4.5, 4, -4, -1, 0, -5.6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.arc(-1.4, 1.4, 1.1, 0, TAU); ctx.fill();
+      } else {
+        ctx.fillStyle = '#05263f';
+        ctx.beginPath();
+        ctx.moveTo(1.7, -5.8); ctx.lineTo(-2.9, 0.6); ctx.lineTo(-0.2, 0.6); ctx.lineTo(-1.7, 5.9); ctx.lineTo(3.1, -0.8); ctx.lineTo(0.3, -0.8);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawEntity(e, kind, alpha, time, game) {
       const x = lerp(e.px, e.x, alpha);
       let y = lerp(e.py, e.y, alpha);
@@ -2372,7 +2473,7 @@
 
       // rings + body are dimmed while the school is hidden
       ctx.save();
-      if (hiddenSchool) ctx.globalAlpha = 0.5;
+      if (hiddenSchool) ctx.globalAlpha = 0.68;
 
       // ground ring
       ctx.save();
@@ -2405,7 +2506,7 @@
       ctx.rotate(e.facing);
       drawFish(ctx, stg.key, e.r, { time, speed: Math.hypot(e.vx, e.vy), phase: e.phase, bot: isBot, flying: airborne });
       if (flash > 0.01) {
-        ctx.globalAlpha = (hiddenSchool ? 0.5 : 1) * flash;
+        ctx.globalAlpha = (hiddenSchool ? 0.68 : 1) * flash;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.ellipse(0, 0, e.r * 1.1, e.r * 0.78, 0, 0, TAU); ctx.fill();
         ctx.globalAlpha = 1;
@@ -2423,6 +2524,10 @@
           pg.addColorStop(1, 'rgba(120,255,150,0)');
           ctx.fillStyle = pg;
           ctx.beginPath(); ctx.arc(0, 0, e.r * 1.9, 0, TAU); ctx.fill();
+          // sickly green tint over the whole clownfish
+          ctx.fillStyle = 'rgba(120,255,140,.34)';
+          ctx.strokeStyle = 'rgba(10,70,30,.8)'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.ellipse(0, 0, e.r * 0.95, e.r * 0.72, 0, 0, TAU); ctx.fill(); ctx.stroke();
           for (let k = 0; k < 4; k++) {
             const kk = ((time * 0.9 + k * 0.25 + e.phase) % 1 + 1) % 1;
             const bx = Math.sin(time * 2 + k * 2.1 + e.phase) * e.r * 0.9;
@@ -2455,10 +2560,10 @@
           for (let k = 0; k < 2; k++) {
             const a = time * 5 + k * Math.PI + e.phase;
             const sx = Math.cos(a) * e.r * 0.8, sy = -e.r * 1.5 + Math.sin(a * 2) * 3;
-            ctx.fillStyle = '#ffe64d'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 1.8;
+            ctx.fillStyle = '#ffe64d'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2.2;
             ctx.beginPath();
             for (let i = 0; i < 8; i++) {
-              const aa = (i / 8) * TAU, rad = i % 2 === 0 ? 6 : 2.6;
+              const aa = (i / 8) * TAU, rad = i % 2 === 0 ? 8 : 3.4;
               const px = sx + Math.cos(aa) * rad, py = sy + Math.sin(aa) * rad;
               if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
@@ -2477,6 +2582,14 @@
         rr(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
         ctx.fillStyle = isBot ? '#ff6b5e' : ratio < 0.3 ? '#ff5d73' : '#5cf0a8';
         rr(ctx, bx + 1, by + 1, Math.max(2, (bw - 2) * ratio), bh - 2, (bh - 2) / 2); ctx.fill();
+      }
+
+      // status badges under the clownfish: green drop = poisoned, yellow bolt = paralyzed
+      if (isBot && (e.poisonT > 0 || e.stunT > 0)) {
+        let bx = x - 20;
+        const by = y + e.r * 0.9 + 15;
+        if (e.poisonT > 0) { drawStatusBadge(bx + 9, by, '#7dff9a', 'poison'); bx += 21; }
+        if (e.stunT > 0) drawStatusBadge(bx + 9, by, '#ffe64d', 'stun');
       }
 
       // alert bubble
@@ -2505,7 +2618,10 @@
       for (const a of game.allies) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
 
-      // "you" marker above the player
+    }
+
+    function drawPlayerMarker(game, alpha) {
+      const t = st.clock;
       const p = game.player;
       const px = lerp(p.px, p.x, alpha), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
@@ -2514,7 +2630,7 @@
       const flyOff = airborne ? Math.sin(t * 4.8 + p.phase) * 3.2 - 9 : 0;
       const my = py - p.r - (hpRatio < 0.999 && !p.hidden ? 34 : 24) - bob + flyOff;
       ctx.save();
-      ctx.globalAlpha = p.hidden ? 0.6 : 1;
+      ctx.globalAlpha = p.hidden ? 0.85 : 1;
       ctx.translate(px, my);
       ctx.fillStyle = '#ffe066';
       ctx.strokeStyle = '#05263f'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
@@ -2546,6 +2662,8 @@
       ctx.globalAlpha = 1;
       // floating texts
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const zoomNow = st.cam.zoom || 1;
+      const textHalf = Math.max(20, st.width / (2 * zoomNow) - 72 / zoomNow);
       for (const t of st.texts) {
         const k = clamp(t.life / t.maxLife, 0, 1);
         ctx.globalAlpha = Math.min(1, k * 2.4);
@@ -2553,9 +2671,10 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(2,16,28,.82)';
         ctx.lineWidth = Math.max(3, t.size * 0.26);
-        ctx.strokeText(t.text, t.x, t.y);
+        const tx = clamp(t.x, st.cam.x - textHalf, st.cam.x + textHalf);
+        ctx.strokeText(t.text, tx, t.y);
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, t.x, t.y);
+        ctx.fillText(t.text, tx, t.y);
       }
       ctx.globalAlpha = 1;
     }
@@ -2743,6 +2862,7 @@
       drawFood(game, view);
       drawEntities(game, alpha);
       drawHides('front', game, view);
+      drawPlayerMarker(game, alpha);
       drawEffects();
       c.restore();
 

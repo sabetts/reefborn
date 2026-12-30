@@ -32,5 +32,10 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['iPhone 13'], browserName: 'chromium' },
     },
+    {
+      // small Android-class phone to guard the tightest HUD layout
+      name: 'small',
+      use: { viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, browserName: 'chromium' },
+    },
   ],
 });
