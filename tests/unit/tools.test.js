@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,6 +118,39 @@ test('serve CLI: rejects bad ports and prints usage for --help', async () => {
   const bad = await runCli(SERVE, ['--port', 'not-a-port']);
   assert.equal(bad.code, 1);
   assert.match(bad.stderr, /port/);
+});
+
+// ---------------------------------------------------------------------------
+// GitHub Pages workflow
+// ---------------------------------------------------------------------------
+
+test('GitHub Pages workflow tests, stages and deploys the single-file game', async () => {
+  const wf = await readFile(path.join(ROOT, '.github', 'workflows', 'pages.yml'), 'utf8');
+  assert.match(wf, /^name:\s*Deploy to GitHub Pages/m);
+  // triggers
+  assert.match(wf, /on:\s*\n\s*push:\s*\n\s*branches:\s*\[main, master\]/);
+  assert.match(wf, /\n\s*pull_request:/);
+  assert.match(wf, /\n\s*workflow_dispatch:/);
+  // permissions required by the official Pages actions
+  for (const perm of ['contents: read', 'pages: write', 'id-token: write']) assert.ok(wf.includes(perm), `workflow needs ${perm}`);
+  // tests must gate the deploy
+  for (const step of ['npm ci', 'npm run check:build', 'npm run test:unit', 'npx playwright install --with-deps chromium', 'npm run test:e2e']) {
+    assert.ok(wf.includes(step), `workflow should run: ${step}`);
+  }
+  // artifact: dist/index.html copied to the site root, plus .nojekyll so Pages serves it verbatim
+  assert.ok(wf.includes('cp dist/index.html _site/index.html'));
+  assert.ok(wf.includes('touch _site/.nojekyll'));
+  assert.match(wf, /uses:\s*actions\/configure-pages@v\d+/);
+  assert.match(wf, /uses:\s*actions\/upload-pages-artifact@v\d+\s*\n\s*with:\s*\n\s*path:\s*_site/);
+  assert.match(wf, /uses:\s*actions\/deploy-pages@v\d+/);
+  // PRs run tests only; real deploys are serialized and target the github-pages environment
+  assert.match(wf, /deploy:\s*\n\s*if:\s*github\.event_name != 'pull_request'\s*\n\s*needs:\s*build/);
+  assert.ok(wf.includes("name: github-pages"));
+  assert.ok(wf.includes("cancel-in-progress: false"));
+  // the staged file really is the built game
+  const dist = await readFile(path.join(ROOT, 'dist', 'index.html'), 'utf8');
+  assert.ok(dist.includes('<canvas id="stage"'));
+  assert.ok(!/<\/script/i.test(dist.slice(0, dist.indexOf('<script'))), 'single-file artifact sanity');
 });
 
 // ---------------------------------------------------------------------------

@@ -15,6 +15,10 @@ npm run simulate -- --games 10 --seed sim --plan balanced [--verbose|--json]
 npm run probe -- --seed sim-0
 ```
 
+- `.github/workflows/pages.yml` runs the build check, unit tests and Playwright E2E on every
+  push/PR, then stages `dist/index.html` as `_site/index.html` (plus `.nojekyll`) and deploys it
+  to GitHub Pages on pushes to `main`/`master` or `workflow_dispatch`. A unit test in
+  `tests/unit/tools.test.js` guards its triggers, permissions, test steps and artifact layout.
 - `npm test` does **not** rebuild. If you edit `src/`, run `npm run build` and commit
   `dist/index.html` together with the sources.
 - E2E needs Chromium for Playwright (`npx playwright install chromium` once). The Playwright
@@ -144,8 +148,9 @@ npm run probe -- --seed sim-0
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
   refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
-- `tests/unit/tools.test.js` — 8 tests: build CLI, static server (methods, 404/405/500,
-  traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes.
+- `tests/unit/tools.test.js` — 9 tests: build CLI, static server (methods, 404/405/500,
+  traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, and
+  the GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact).
 - `tests/e2e/game.spec.js` — 11 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits, rules, reachable quick-start
   CTA, arrow-key overlay scrolling), HUD layout & target sizes, keyboard / touch joystick

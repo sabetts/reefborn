@@ -137,11 +137,25 @@ npm run simulate -- --games 10 --seed sim --plan balanced   # headless balance r
 npm run probe -- --seed sim-0                               # detailed timeline for one run
 ```
 
+### Deploying to GitHub Pages
+
+`.github/workflows/pages.yml` publishes the game automatically:
+
+- Pushes to `main`/`master` (and manual `workflow_dispatch` runs) run `npm ci`,
+  `npm run check:build`, the unit tests and the Playwright E2E tests; if everything passes it
+  stages `dist/index.html` as `_site/index.html` (plus `.nojekyll`) and deploys it with the
+  official `actions/configure-pages` + `actions/upload-pages-artifact` + `actions/deploy-pages`
+  actions.
+- Pull requests run the same tests but never deploy.
+- One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+  The game then lives at `https://<owner>.github.io/<repo>/` (works on phones too; `?seed=` and
+  `?debug=1` behave the same as locally).
+
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
 It runs 11 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
-`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 8 tool tests.
+`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 9 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
