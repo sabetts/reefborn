@@ -434,6 +434,7 @@
       case 'poisoned': return 'poison';
       case 'stunned': return 'zap';
       case 'land': return 'splash';
+      case 'sea': return 'splash';
       case 'hideTooBig': return 'deny';
       case 'hide': return 'hide';
       case 'moonStart': return 'moonStart';

@@ -1748,6 +1748,10 @@
           addParticles(ev.x, ev.y + 10, 8, '#ffe6b0', { speed: 60, life: 0.45, size: 2.4, grav: 60 });
           addRing(ev.x, ev.y, 6, p.r * 2.2, 'rgba(255,240,200,.6)', 0.35, 2.5);
           break;
+        case 'sea':
+          addBubbles(ev.x, ev.y, 7, p.r * 0.9);
+          addRing(ev.x, ev.y, 6, p.r * 2.2, 'rgba(200,245,255,.7)', 0.35, 2.5);
+          break;
         case 'alert':
           addRing(ev.x, ev.y, 6, 26, 'rgba(255,150,110,.55)', 0.35, 2);
           break;
@@ -2664,6 +2668,9 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const zoomNow = st.cam.zoom || 1;
       const textHalf = Math.max(20, st.width / (2 * zoomNow) - 72 / zoomNow);
+      const textHalfH = st.height / (2 * zoomNow);
+      const yMin = st.cam.y - textHalfH + 58 / zoomNow;
+      const yMax = st.cam.y + textHalfH - 150 / zoomNow;
       for (const t of st.texts) {
         const k = clamp(t.life / t.maxLife, 0, 1);
         ctx.globalAlpha = Math.min(1, k * 2.4);
@@ -2672,9 +2679,10 @@
         ctx.strokeStyle = 'rgba(2,16,28,.82)';
         ctx.lineWidth = Math.max(3, t.size * 0.26);
         const tx = clamp(t.x, st.cam.x - textHalf, st.cam.x + textHalf);
-        ctx.strokeText(t.text, tx, t.y);
+        const ty = yMax > yMin ? clamp(t.y, yMin, yMax) : t.y;
+        ctx.strokeText(t.text, tx, ty);
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, tx, t.y);
+        ctx.fillText(t.text, tx, ty);
       }
       ctx.globalAlpha = 1;
     }

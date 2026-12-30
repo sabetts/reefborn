@@ -66,9 +66,12 @@ npm run probe -- --seed sim-0
 - **Hiding:** 7 spots from `HIDE.groups` (3 seaweed r112/maxR46, 2 anemones r94/maxR36,
   2 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
   spot.maxR`, and cover is not suppressed. Hysteresis: while hidden, cover holds until the
-  centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`. While hidden (or airborne, or on land) : bots cannot
-  see/target the school (`nearestTarget` returns null), the school does not auto-attack, and
-  existing chasers drop to wander. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
+  centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`.
+  While hidden, bots cannot see/target the whole school (`nearestTarget` returns null), the school
+  does not auto-attack, and existing chasers drop to wander. Otherwise reachability is per entity:
+  any copy (or the player) that is on land or airborne is skipped as a target by `nearestTarget`
+  and the chase revalidation, and skips bites/pulses/Boost strikes and aim assist until it is back
+  in the water. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
   until the player leaves the spot, and strikes with ambush multiplier 2.0. Entering a spot that
   is too small emits `hideTooBig` once per entry.
 - **Boost:** cooldown `boostCooldown(stage)` (3.2 s; Barracuda 1.92 s). Dashes along the last
