@@ -11,6 +11,7 @@ game.
 | `serve.mjs` | Dependency-free static server for the built game (`/`, `/index.html`, `/health`; 404 for anything else). `--port`, `--host`, `--quiet`, `--debug`. |
 | `simulate.mjs` | Run batches of seeded games with the deterministic autopilot; checks invariants every half second; prints win rate, timings, endings, averages, air/cover/moon usage. Exits 1 on sanity problems, timeouts or (with `--require-wins`) zero wins. `--json` output is deterministic. |
 | `probe.mjs` | Run one seeded game and print a timeline (stage, HP, XP, sparks, school, bots, oxygen, flags), notable events (evolves, clones, hides, boosts, statuses, Blood Moon...) and any invariant problems. Exits 1 when the run is unfinished or a problem is found. `--json` is deterministic. |
+| `screenshots.mjs` | Regenerate the README images in `docs/screenshots/` from `dist/index.html` with Playwright Chromium and fixed-seed staged scenes (`start`, `reef`, `blood-moon`, `mobile`). `--only <scene>`, `--out <dir>`. |
 | `lib/load-engine.mjs` | Import the engine IIFEs into Node; exports `Engine`, `R`/`Reefborn`, config tables, `hashState()` (cyrb53 of all gameplay state) and `drainEvents()`. |
 | `lib/bot.mjs` | Deterministic autopilot (`reefbot-1`): spends sparks by plan, eats the best food (and island fruit as a land-walker), boosts in range, kites and hides to recover, ambushes with a Boost when cornered, and manages oxygen by surfacing / flying in the sky. Only uses legal inputs and `Engine.evolve/multiply/boost`. |
 | `lib/sanity.mjs` | `checkGame(game)` — gameplay invariant list (bounds, stages, hides & size rules, islands/plants/fruit, air/oxygen, status timers, food placement, Blood Moon timers, ...). Empty array = healthy. |
@@ -26,6 +27,8 @@ node tools/probe.mjs --seed sim-0 --every 5
 node tools/probe.mjs --seed sim-0 --json | head -40
 node tools/build.mjs --check
 node tools/serve.mjs --debug      # http://127.0.0.1:8080/?debug=1
+npm run screenshots               # refresh docs/screenshots/*.jpg for the README
+node tools/screenshots.mjs --only reef --out /tmp/reef-shots
 ```
 
 ## Simulator options

@@ -2,6 +2,8 @@
 
 **Eat. Evolve. Multiply. Rule the reef.**
 
+![Reefborn gameplay: a Beluga and two copies ambushing a clownfish pack between a kelp hiding spot and a fruit island](docs/screenshots/reef.jpg)
+
 A bright, cartoonish evolution-survival game that ships as **one dependency-free HTML file** —
 `dist/index.html` — and plays on desktop and mobile. You start as the weakest animal in the
 sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to **Evolve** into the next
@@ -135,6 +137,7 @@ npm test               # check:build + unit + e2e
 npm run test:all       # build first, then the full chain
 npm run simulate -- --games 10 --seed sim --plan balanced   # headless balance run
 npm run probe -- --seed sim-0                               # detailed timeline for one run
+npm run screenshots                                         # regenerate the README images (needs Chromium)
 ```
 
 ### Deploying to GitHub Pages
@@ -155,10 +158,24 @@ npm run probe -- --seed sim-0                               # detailed timeline 
 It runs 11 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
-`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 9 tool tests.
+`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 10 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/start.jpg" alt="Reefborn title screen showing the 13-stage evolution path" width="49%">
+  <img src="docs/screenshots/blood-moon.jpg" alt="A Flying Fish school soaring through the red Blood Moon sky" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/mobile.jpg" alt="Reefborn on a phone: Sea Turtles eating fruit on an island" width="300">
+</p>
+
+All four images are captured from the built game itself: `npm run screenshots` runs
+`tools/screenshots.mjs` (Playwright + the `?debug=1` hooks with fixed seeds) and rewrites
+`docs/screenshots/`.
 
 ## Technical notes
 

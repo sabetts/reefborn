@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Reefborn — eat, evolve and multiply your way from a weak clownfish to the apex of the reef. Compiled into one dependency-free dist/index.html.",
+  "description": "Reefborn \u2014 eat, evolve and multiply your way from a weak clownfish to the apex of the reef. Compiled into one dependency-free dist/index.html.",
   "engines": {
     "node": ">=22"
   },
@@ -19,7 +19,8 @@
     "preserve": "node tools/build.mjs",
     "serve": "node tools/serve.mjs",
     "simulate": "node tools/simulate.mjs",
-    "probe": "node tools/probe.mjs"
+    "probe": "node tools/probe.mjs",
+    "screenshots": "node tools/screenshots.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

@@ -13,6 +13,7 @@ npm run test:e2e                   # Playwright desktop + mobile projects (Chrom
 npm run test:all                   # build + the whole chain
 npm run simulate -- --games 10 --seed sim --plan balanced [--verbose|--json]
 npm run probe -- --seed sim-0
+npm run screenshots                # refresh docs/screenshots/*.jpg (README images) — needs Chromium
 ```
 
 - `.github/workflows/pages.yml` runs the build check, unit tests and Playwright E2E on every
@@ -41,6 +42,7 @@ npm run probe -- --seed sim-0
 | `tools/build.mjs` | Inlines CSS + `JS_ORDER` scripts, validates the artifact, writes `dist/index.html`. |
 | `tools/lib/*.mjs` | `load-engine` (Node loader + `hashState`), `bot` (autopilot `reefbot-1`), `sanity` (`checkGame`). |
 | `tools/simulate.mjs`, `tools/probe.mjs` | Headless balance/stability simulator and single-run timeline probe. |
+| `tools/screenshots.mjs` | Regenerates the README screenshots in `docs/screenshots/` from the built game (Playwright + `?debug=1`, fixed seeds per scene). |
 
 ## Engine invariants (keep these true)
 
@@ -131,7 +133,8 @@ npm run probe -- --seed sim-0
    Keep Windows/Mac/Linux parity: no platform-specific APIs anywhere.
 4. **UI changes:** keep the start screen scrollable on short phones (panel has `margin:auto` in a
    scrollable overlay), keep touch targets ≥ 40 px, keep the single-script CSP-safe inline style.
-   Verify both Playwright projects (`desktop` 1280×800 and `mobile` 390×844 touch).
+   Verify all three Playwright projects (`desktop` 1280×800, `mobile` 390×844 touch, `small`
+   360×640 touch). Refresh the README images with `npm run screenshots` if the look changed.
 5. **Build guards:** `tools/build.mjs` forbids external URLs (except the SVG namespace inside the
    data: favicon), resource-loading elements/tags, `fetch`/`XHR`/`WebSocket`/`EventSource`/
    `sendBeacon`/dynamic `import`/`eval`/`new Function`/service workers, and any CSS `@import` or
@@ -148,9 +151,10 @@ npm run probe -- --seed sim-0
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
   refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
-- `tests/unit/tools.test.js` — 9 tests: build CLI, static server (methods, 404/405/500,
-  traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, and
-  the GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact).
+- `tests/unit/tools.test.js` — 10 tests: build CLI, static server (methods, 404/405/500,
+  traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
+  GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
+  README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
 - `tests/e2e/game.spec.js` — 11 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits, rules, reachable quick-start
   CTA, arrow-key overlay scrolling), HUD layout & target sizes, keyboard / touch joystick
