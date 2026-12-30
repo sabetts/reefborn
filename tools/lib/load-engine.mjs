@@ -1,0 +1,80 @@
+/**
+ * Load Reefborn's browser-safe engine sources into Node.
+ *
+ * config.js, rng.js and engine.js are plain IIFEs attached to globalThis.Reefborn,
+ * so importing them for side effects gives Node the exact same rules the shipped
+ * dist/index.html runs. No duplicate logic, no build step needed for tools/tests.
+ */
+import '../../src/js/config.js';
+import '../../src/js/rng.js';
+import '../../src/js/engine.js';
+
+export const Reefborn = globalThis.Reefborn;
+export const R = Reefborn;
+export const Engine = Reefborn.Engine;
+export const STAGES = Reefborn.STAGES;
+export const MAX_STAGE = Reefborn.MAX_STAGE;
+export const MAX_SCHOOL = Reefborn.MAX_SCHOOL;
+export const XP_PER_SPARK = Reefborn.XP_PER_SPARK;
+export const BOT = Reefborn.BOT;
+export const FOOD = Reefborn.FOOD;
+export const HIDE = Reefborn.HIDE;
+export const BOOST = Reefborn.BOOST;
+export const OXYGEN = Reefborn.OXYGEN;
+export const WATER = Reefborn.WATER;
+export const MEAT = Reefborn.MEAT;
+export const WORLD = Reefborn.WORLD;
+export const FIXED_DT = Reefborn.FIXED_DT;
+
+/** Stable 53-bit string hash (cyrb53) for replay/determinism checks. */
+export function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed;
+  let h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+/**
+ * Hash the complete gameplay state (everything that can affect future steps).
+ * Events are excluded because callers may drain them at different times.
+ */
+export function hashState(g) {
+  const bots = g.bots.map((b) => [b.id, r4(b.x), r4(b.y), r4(b.vx), r4(b.vy), r4(b.facing), r4(b.hp), b.state, b.targetId, r4(b.biteCd), r4(b.alertT), r4(b.wanderAngle), r4(b.wanderT)]);
+  const allies = g.allies.map((a) => [a.id, r4(a.x), r4(a.y), r4(a.vx), r4(a.vy), r4(a.facing), r4(a.hp), r4(a.maxHp), a.stage, r4(a.biteCd), r4(a.pulseCd)]);
+  const food = g.food.map((f) => [f.id, f.key, f.air ? 1 : 0, r4(f.x), r4(f.y), r4(f.vx), r4(f.vy), r4(f.ttl || 0)]);
+  const hides = g.hides.map((h) => [h.id, r4(h.x), r4(h.y), r4(h.r)]);
+  const p = g.player;
+  return cyrb53(JSON.stringify({
+    t: r4(g.time), rng: g.rngState, status: g.status, overReason: g.overReason, won: g.won, vt: g.victoryTime, nextId: g.nextId,
+    stage: g.stage, xp: g.xp, xpMax: g.xpMax, sparks: g.sparks, sparksEarned: g.sparksEarned, totalXp: g.totalXp,
+    foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
+    boosts: g.boosts, ambushes: g.ambushes,
+    hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
+    breathWarned: g.breathWarned, drownWarned: g.drownWarned, drowning: g.drowning, drownAcc: r4(g.drownAcc),
+    lastMoveX: r4(g.lastMoveX), lastMoveY: r4(g.lastMoveY),
+    packTimer: r4(g.packTimer), foodBudget: r4(g.foodBudget), packsSpawned: g.packsSpawned, nextPackId: g.nextPackId,
+    p: [p.id, r4(p.x), r4(p.y), r4(p.vx), r4(p.vy), r4(p.facing), r4(p.hp), r4(p.maxHp), p.stage, r4(p.biteCd), r4(p.pulseCd),
+      r4(p.boostT), r4(p.boostCd), r4(p.boostDx), r4(p.boostDy), r4(p.oxygen), p.hidden ? 1 : 0, p.airborne ? 1 : 0, p.atSurface ? 1 : 0],
+    hides, bots, allies, food,
+  }));
+}
+
+function r4(n) {
+  return Math.round(n * 10000) / 10000;
+}
+
+/** Drain events into a type->count histogram (used by tools that don't need payloads). */
+export function drainEvents(g) {
+  const out = [];
+  if (g.events.length) {
+    out.push(...g.events);
+    g.events.length = 0;
+  }
+  return out;
+}

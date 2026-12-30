@@ -1,0 +1,775 @@
+/*
+ * Reefborn — browser bootstrap.
+ *
+ * Wires the deterministic engine to the renderer, audio, input, DOM HUD and
+ * overlay screens. The game loop steps the engine at a fixed 1/60 s and renders
+ * with interpolation. Overlay screens (start, pause, victory, game over) pause
+ * gameplay without touching engine state.
+ */
+(function () {
+  const R = globalThis.Reefborn;
+  const { Engine, STAGES, MAX_STAGE, MAX_SCHOOL } = R;
+  const clamp = R.clamp;
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    canvas: $('stage'),
+    hud: $('hud'),
+    statusCard: $('statusCard'),
+    stageDot: $('stageDot'),
+    stageName: $('stageName'),
+    stageStep: $('stageStep'),
+    sparkBadge: $('sparkBadge'),
+    sparkCount: $('sparkCount'),
+    hpBar: $('hpBar'),
+    hpFill: $('hpFill'),
+    hpText: $('hpText'),
+    xpBar: $('xpBar'),
+    xpFill: $('xpFill'),
+    xpText: $('xpText'),
+    o2Bar: $('o2Bar'),
+    o2Fill: $('o2Fill'),
+    o2Text: $('o2Text'),
+    btnMute: $('btnMute'),
+    btnPause: $('btnPause'),
+    schoolChip: $('schoolChip'),
+    schoolText: $('schoolText'),
+    stealthChip: $('stealthChip'),
+    btnEvolve: $('btnEvolve'),
+    btnMultiply: $('btnMultiply'),
+    btnBoost: $('btnBoost'),
+    evolveTitle: $('evolveTitle'),
+    evolveSub: $('evolveSub'),
+    multiplySub: $('multiplySub'),
+    boostSub: $('boostSub'),
+    boostCd: $('boostCd'),
+    toast: $('toast'),
+    swimHint: $('swimHint'),
+    joystick: $('joystick'),
+    joystickKnob: $('joystickKnob'),
+    overlay: $('overlay'),
+    overlayPanel: $('overlayPanel'),
+  };
+
+  const params = new URLSearchParams(location.search);
+  const DEBUG = params.get('debug') === '1';
+  const FIXED_SEED = params.get('seed') || null;
+  const isTouch = (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+
+  const ICON = {
+    food: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>',
+    evolve: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 19l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    multiply: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>',
+    hide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    air: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="2" fill="currentColor"/><path d="M12 12h5a2.5 2.5 0 11-2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    bots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></svg>',
+  };
+
+  // ---------------------------------------------------------------------------
+  // App state & helpers
+  // ---------------------------------------------------------------------------
+
+  const app = {
+    screen: 'start', // start | playing | paused | victory | gameover
+    game: null,
+    accumulator: 0,
+    victoryShown: false,
+    overlayAction: null,
+    lastRunWasBest: false,
+    best: loadBest(),
+    joystickUsed: false,
+    toastTimeout: null,
+    hintTimeout: null,
+    runCounter: 0,
+    lastTimestamp: 0,
+  };
+
+  let hudCache = {};
+
+  const audio = R.Audio.create();
+  const renderer = R.Render.createRenderer(els.canvas);
+  const input = R.Input.create({
+    canvas: els.canvas,
+    joystick: els.joystick,
+    knob: els.joystickKnob,
+    onFirstJoystick() {
+      app.joystickUsed = true;
+      els.swimHint.classList.remove('show');
+    },
+  });
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(Number.isFinite(sec) ? sec : 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function nextSeed() {
+    if (FIXED_SEED) return FIXED_SEED;
+    app.runCounter++;
+    return 'reef-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36);
+  }
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem('reefborn.best');
+      if (!raw) return null;
+      const b = JSON.parse(raw);
+      if (b && Number.isFinite(b.stage) && Number.isFinite(b.totalXp) && Number.isFinite(b.time)) return b;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function considerBest(g) {
+    const st = STAGES[g.stage];
+    const run = {
+      stage: g.stage, stageName: st.name, time: Math.round(g.time * 10) / 10, totalXp: g.totalXp,
+      botKills: g.botKills, sparksEarned: g.sparksEarned, won: !!g.won,
+    };
+    const b = app.best;
+    const better = !b || run.stage > b.stage || (run.stage === b.stage && (run.totalXp > b.totalXp || (run.totalXp === b.totalXp && run.time > b.time)));
+    if (better) {
+      app.best = run;
+      try { localStorage.setItem('reefborn.best', JSON.stringify(run)); } catch (e) { /* ignore */ }
+      return true;
+    }
+    return false;
+  }
+
+  function toast(text, ms, kind) {
+    els.toast.textContent = text;
+    els.toast.className = 'toast show' + (kind ? ' ' + kind : '');
+    if (app.toastTimeout) clearTimeout(app.toastTimeout);
+    app.toastTimeout = setTimeout(() => { els.toast.classList.remove('show'); }, ms || 2000);
+  }
+  function hideToast() {
+    if (app.toastTimeout) { clearTimeout(app.toastTimeout); app.toastTimeout = null; }
+    els.toast.classList.remove('show');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Overlay screens
+  // ---------------------------------------------------------------------------
+
+  function showOverlay(html, primaryAction, wide) {
+    app.overlayAction = primaryAction || null;
+    els.overlayPanel.classList.toggle('panel-wide', !!wide);
+    els.overlayPanel.innerHTML = html;
+    els.overlay.classList.remove('is-hidden');
+    drawOverlayCanvases();
+    els.overlay.scrollTop = 0;
+    const primary = els.overlayPanel.querySelector('[data-primary]');
+    if (primary) { try { primary.focus({ preventScroll: true }); } catch (e) { primary.focus(); } }
+  }
+  function hideOverlay() {
+    els.overlay.classList.add('is-hidden');
+    els.overlayPanel.innerHTML = '';
+    app.overlayAction = null;
+  }
+  function drawOverlayCanvases() {
+    for (const c of els.overlayPanel.querySelectorAll('canvas[data-stage]')) renderer.drawPortrait(c, Number(c.dataset.stage));
+    for (const c of els.overlayPanel.querySelectorAll('canvas[data-hero]')) renderer.drawPortrait(c, Number(c.dataset.hero));
+  }
+
+  function controlsHtml(extra) {
+    return `
+      <div class="controls${extra ? ' ' + extra : ''}">
+        <span><span class="desktop-only"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</span><span class="touch-only">Drag anywhere</span> to swim</span>
+        <span><span class="desktop-only"><kbd>Space</kbd> / Boost button</span><span class="touch-only">Boost button</span> to dash &amp; chomp</span>
+        <span class="desktop-only"><kbd>E</kbd> Evolve · <kbd>Q</kbd> Multiply · <kbd>P</kbd> Pause</span>
+        <span class="touch-only">Tap the buttons to Evolve, Multiply or Boost</span>
+      </div>`;
+  }
+
+  function startOverlayHtml() {
+    const path = STAGES.map((s, i) =>
+      `<div class="path-item ${i === 0 ? 'is-start' : ''} ${i === MAX_STAGE ? 'is-final' : ''}" title="${esc(s.name)}: ${esc(s.power)}"><canvas data-stage="${i}" aria-hidden="true"></canvas><span class="path-name">${esc(s.name)}</span></div>`
+    ).join('');
+    let best = '';
+    if (app.best) {
+      best = `<div class="best">Best run: ${esc(app.best.stageName || STAGES[clamp(app.best.stage | 0, 0, MAX_STAGE)].name)} · ${fmtTime(app.best.time)}${app.best.won ? ' · Apex!' : ''}</div>`;
+    }
+    return `
+      <div class="kicker">A happy little evolution adventure</div>
+      <h1 class="title" id="overlayTitle" aria-label="Reefborn"><span class="title-under" aria-hidden="true">REEFBORN</span><span class="title-fill" aria-hidden="true">REEFBORN</span></h1>
+      <p class="tagline">${esc(R.TAGLINE)}</p>
+      <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
+      <div class="rules">
+        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food to fill your XP bar. Every full bar earns a <b>✦ Spark</b> — and snacks are everywhere!</span></div>
+        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal: bigger, tougher and with a cool new power. Evolving gives you a full heal!</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, munch snacks, help with wild clownfish — and evolve right along with you.</span></div>
+        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in the glowing anemones: nobody can see or bump you, and you will not bite either. Press <b>Boost</b> to pop out with a surprise chomp (and become unhidden).</span></div>
+        <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Belugas need to surface for air. Flying Fish and Sea Eagles can soar through the sky band at the top, and must hold their breath when they dive — watch your <b>oxygen</b> bar!</span></div>
+        <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild clownfish</b> are always the weakest first stage, but they swim in packs. If one spots you, it calls its friends over!</span></div>
+      </div>
+      ${controlsHtml('')}
+      ${best}
+      <div class="btn-row"><button class="btn" type="button" data-primary data-action="start">Dive in!</button></div>
+    `;
+  }
+
+  function pauseOverlayHtml() {
+    return `
+      <div class="kicker">Take a breath</div>
+      <h2 class="overlay-title" id="overlayTitle">Paused</h2>
+      <p class="overlay-copy">The reef will wait. Probably.</p>
+      <div class="btn-row" style="margin-top:15px">
+        <button class="btn" type="button" data-primary data-action="resume">Keep swimming</button>
+        <button class="btn secondary" type="button" data-action="restart">Start over</button>
+      </div>
+      ${controlsHtml('flush')}
+    `;
+  }
+
+  function statsHtml(g) {
+    const items = [
+      ['Time swimming', fmtTime(g.time)],
+      ['Final form', STAGES[g.stage].name],
+      ['Sparks earned', String(g.sparksEarned)],
+      ['Snacks munched', String(g.foodEaten)],
+      ['Clownfish outswum', String(g.botKills)],
+      ['School size', (g.allies.length + 1) + ' fish'],
+    ];
+    return '<div class="stats">' + items.map((it) => `<div class="stat"><div class="stat-value">${esc(it[1])}</div><div class="stat-label">${esc(it[0])}</div></div>`).join('') + '</div>';
+  }
+
+  function victoryHtml(g) {
+    const st = STAGES[g.stage];
+    return `
+      <div class="kicker">You did it! · Final evolution</div>
+      <h2 class="overlay-title win" id="overlayTitle">Apex of the Reef!</h2>
+      <canvas class="hero-canvas" data-hero="${g.stage}" aria-hidden="true"></canvas>
+      <p class="overlay-copy">You grew from a tiny <b>Clownfish</b> all the way into a mighty <b>${esc(st.name)}</b> — the ruler of sky and sea! ${esc(st.blurb)}</p>
+      ${app.lastRunWasBest ? '<div class="new-best">New best run!</div>' : ''}
+      ${statsHtml(g)}
+      <div class="btn-row">
+        <button class="btn warm" type="button" data-primary data-action="keep-swimming">Keep swimming</button>
+        <button class="btn secondary" type="button" data-action="play-again">Play again</button>
+      </div>
+      <p class="mini-note">Keep exploring to grow your school — or start fresh as a tiny clownfish!</p>
+    `;
+  }
+
+  function gameOverHtml(g) {
+    const st = STAGES[g.stage];
+    let copy;
+    if (g.overReason === 'out-of-air') {
+      copy = `You stayed underwater a little too long as a <b>${esc(st.name)}</b>! Pop up to the surface or the sky to refill your oxygen next time.`;
+    } else {
+      copy = `Whew! A pack of wild clownfish tuckered you out while you were a <b>${esc(st.name)}</b>. Shake it off and try again!`;
+    }
+    return `
+      <div class="kicker">Game over</div>
+      <h2 class="overlay-title over" id="overlayTitle">Tuckered Out!</h2>
+      <canvas class="hero-canvas" data-hero="${g.stage}" aria-hidden="true"></canvas>
+      <p class="overlay-copy">${copy}</p>
+      ${app.lastRunWasBest ? '<div class="new-best">New best run!</div>' : ''}
+      ${statsHtml(g)}
+      <div class="btn-row"><button class="btn" type="button" data-primary data-action="play-again">Try again</button></div>
+      <p class="mini-note">Fun tip: evolve early, bring some copies along, and hide in the anemones for a sneaky Boost surprise!</p>
+    `;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Screen transitions
+  // ---------------------------------------------------------------------------
+
+  function startRun(forceNew) {
+    const g = app.game;
+    if (forceNew || !g || g.time > 0 || g.status !== 'playing') {
+      app.game = Engine.createGame({ seed: nextSeed() });
+    }
+    app.accumulator = 0;
+    app.victoryShown = false;
+    app.lastRunWasBest = false;
+    renderer.reset(app.game);
+    input.reset();
+    hideToast();
+    hideOverlay();
+    app.screen = 'playing';
+    els.hud.classList.remove('is-hidden', 'is-dimmed');
+    els.swimHint.classList.remove('show');
+    if (app.hintTimeout) clearTimeout(app.hintTimeout);
+    if (isTouch && !app.joystickUsed) {
+      els.swimHint.classList.add('show');
+      app.hintTimeout = setTimeout(() => els.swimHint.classList.remove('show'), 6000);
+    }
+    updateHud(true);
+    toast('Munch snacks to fill your XP bar!', 2200);
+  }
+
+  function pause() {
+    if (app.screen !== 'playing') return;
+    app.screen = 'paused';
+    input.reset();
+    app.accumulator = 0;
+    hideToast();
+    els.hud.classList.add('is-dimmed');
+    showOverlay(pauseOverlayHtml(), resume);
+  }
+
+  function resume() {
+    if (app.screen !== 'paused') return;
+    app.screen = 'playing';
+    app.accumulator = 0;
+    app.lastTimestamp = performance.now();
+    input.reset();
+    hideOverlay();
+    els.hud.classList.remove('is-dimmed');
+  }
+
+  function resumeFromVictory() {
+    if (app.screen !== 'victory') return;
+    app.screen = 'playing';
+    app.accumulator = 0;
+    app.lastTimestamp = performance.now();
+    input.reset();
+    hideOverlay();
+    els.hud.classList.remove('is-dimmed');
+    toast('The reef is yours — keep exploring!', 2200, 'gold');
+  }
+
+  function onVictory() {
+    if (app.screen !== 'playing') return;
+    app.victoryShown = true;
+    app.screen = 'victory';
+    input.reset();
+    app.accumulator = 0;
+    hideToast();
+    app.lastRunWasBest = considerBest(app.game);
+    els.hud.classList.add('is-dimmed');
+    showOverlay(victoryHtml(app.game), resumeFromVictory);
+  }
+
+  function onGameOver() {
+    if (app.screen !== 'playing') return;
+    app.screen = 'gameover';
+    input.reset();
+    app.accumulator = 0;
+    hideToast();
+    app.lastRunWasBest = considerBest(app.game);
+    els.hud.classList.add('is-dimmed');
+    showOverlay(gameOverHtml(app.game), () => startRun(true));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Player actions
+  // ---------------------------------------------------------------------------
+
+  function deny(reason) {
+    let msg = 'Not yet!';
+    if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
+    else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Try Evolve!`;
+    else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
+    else if (reason === 'cooldown') msg = 'Boost is still recharging — one more second!';
+    toast(msg, 1800, 'warn');
+    audio.play('deny');
+  }
+
+  function afterAction() {
+    drainEvents();
+    if (app.game.won && !app.victoryShown && app.screen === 'playing') onVictory();
+    updateHud(true);
+  }
+
+  function doEvolve() {
+    if (app.screen !== 'playing') return false;
+    audio.unlock();
+    const res = Engine.evolve(app.game);
+    if (!res.ok) { deny(res.reason); return false; }
+    afterAction();
+    return true;
+  }
+
+  function doMultiply() {
+    if (app.screen !== 'playing') return false;
+    audio.unlock();
+    const res = Engine.multiply(app.game);
+    if (!res.ok) { deny(res.reason); return false; }
+    afterAction();
+    return true;
+  }
+
+  function doBoost() {
+    if (app.screen !== 'playing') return false;
+    audio.unlock();
+    const res = Engine.boost(app.game);
+    if (!res.ok) { deny(res.reason); return false; }
+    afterAction();
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events → renderer / audio / toasts
+  // ---------------------------------------------------------------------------
+
+  function soundFor(ev) {
+    switch (ev.type) {
+      case 'eat': return 'eat';
+      case 'spark': return 'spark';
+      case 'evolve': return 'evolve';
+      case 'clone': return 'clone';
+      case 'bite': return 'bite';
+      case 'hit': return ev.cause === 'thorns' ? 'thorns' : null;
+      case 'botDied': return 'kill';
+      case 'hurt': return 'hurt';
+      case 'allyDied': return 'allyDown';
+      case 'pulse': return ev.kind === 'echo' ? 'echo' : 'gale';
+      case 'hide': return 'hide';
+      case 'boost': return ev.ambush ? 'ambush' : 'boost';
+      case 'breath': return 'breath';
+      case 'breathLow': return 'breathLow';
+      case 'drowning': return 'drowning';
+      case 'drown': return 'drown';
+      case 'alert': return 'alert';
+      case 'victory': return 'victory';
+      case 'gameover': return 'gameover';
+      default: return null;
+    }
+  }
+
+  function eventToast(ev) {
+    const g = app.game;
+    switch (ev.type) {
+      case 'spark':
+        toast(ev.count > 1 ? `✦ ${ev.count} Sparks earned — Evolve or Multiply!` : '✦ Spark earned — Evolve or Multiply!', 2400, 'gold');
+        break;
+      case 'evolve': {
+        const st = STAGES[ev.stage];
+        let extra = '';
+        if (st.breathes) extra = st.canFly ? ' Soar in the sky band — and watch your air when you dive!' : ' You breathe air now: surface at the top before your air runs out!';
+        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes ? 3600 : 2600, 'gold');
+        break;
+      }
+      case 'clone':
+        toast(`A copy of you joins the school (${ev.count}/${MAX_SCHOOL})`, 1600);
+        break;
+      case 'hide':
+        toast('Hidden! Clownfish cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        break;
+      case 'breathLow':
+        toast('Running low on air! Swim up to the surface or the sky band!', 2600, 'warn');
+        break;
+      case 'drowning':
+        toast('Out of air! Head to the surface or the sky — quick!', 2400, 'warn');
+        break;
+      case 'allyDied':
+        if (g && g.allies.length === 0) toast('Your last copy got tired out! Multiply to bring a buddy.', 2000, 'warn');
+        break;
+    }
+  }
+
+  function drainEvents() {
+    const g = app.game;
+    if (!g || !g.events.length) return;
+    const list = g.events;
+    g.events = [];
+    for (const ev of list) {
+      renderer.onEvent(ev, g);
+      const snd = soundFor(ev);
+      if (snd) {
+        if (ev.type === 'alert') {
+          const dx = ev.x - g.player.x, dy = ev.y - g.player.y;
+          if (dx * dx + dy * dy < 620 * 620) audio.play(snd, ev);
+        } else audio.play(snd, ev);
+      }
+      eventToast(ev);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // HUD
+  // ---------------------------------------------------------------------------
+
+  function setText(el, key, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.textContent = val; }
+  }
+  function setAttr(el, key, attr, val) {
+    if (hudCache[key] !== val) { hudCache[key] = val; el.setAttribute(attr, val); }
+  }
+  function setClass(el, key, cls, on) {
+    const k = key + ':' + cls;
+    if (hudCache[k] !== on) { hudCache[k] = on; el.classList.toggle(cls, !!on); }
+  }
+  function setDisabled(el, key, disabled) {
+    if (hudCache[key] !== disabled) { hudCache[key] = disabled; el.disabled = disabled; }
+  }
+  function setScale(el, key, v) {
+    const r = Math.round(v * 1000) / 1000;
+    if (hudCache[key] !== r) { hudCache[key] = r; el.style.transform = 'scaleX(' + r + ')'; }
+  }
+
+  function updateHud(force) {
+    const g = app.game;
+    if (!g) return;
+    if (force) hudCache = {};
+    const p = g.player;
+    const st = STAGES[g.stage];
+    const next = g.stage < MAX_STAGE ? STAGES[g.stage + 1] : null;
+
+    setText(els.stageName, 'stageName', st.name);
+    setText(els.stageStep, 'stageStep', 'Stage ' + (g.stage + 1) + '/' + STAGES.length);
+    if (hudCache.dot !== g.stage) {
+      hudCache.dot = g.stage;
+      const col = R.Render.STAGE_COLORS[g.stage];
+      els.stageDot.style.background = col;
+      els.stageDot.style.boxShadow = '0 0 0 2.5px #06263c, 0 0 12px ' + col;
+    }
+
+    // HP
+    const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
+    setScale(els.hpFill, 'hpFill', hpRatio);
+    setText(els.hpText, 'hpText', Math.ceil(Math.max(0, p.hp)) + ' / ' + p.maxHp);
+    setAttr(els.hpBar, 'hpMax', 'aria-valuemax', String(p.maxHp));
+    setAttr(els.hpBar, 'hpNow', 'aria-valuenow', String(Math.ceil(Math.max(0, p.hp))));
+    setClass(els.hpBar, 'hpBar', 'low', hpRatio < 0.3);
+
+    // XP
+    setScale(els.xpFill, 'xpFill', clamp(g.xp / g.xpMax, 0, 1));
+    setText(els.xpText, 'xpText', Math.floor(g.xp) + ' / ' + g.xpMax);
+    setAttr(els.xpBar, 'xpMax', 'aria-valuemax', String(g.xpMax));
+    setAttr(els.xpBar, 'xpNow', 'aria-valuenow', String(Math.floor(g.xp)));
+
+    // Oxygen (only for air-breathing stages)
+    const breathes = !!st.breathes;
+    setClass(els.o2Bar, 'o2Bar', 'is-hidden', !breathes);
+    if (breathes) {
+      const maxO2 = st.oxygen;
+      const o2Ratio = clamp(p.oxygen / maxO2, 0, 1);
+      setScale(els.o2Fill, 'o2Fill', o2Ratio);
+      setText(els.o2Text, 'o2Text', Math.ceil(Math.max(0, p.oxygen)) + 's');
+      setAttr(els.o2Bar, 'o2Max', 'aria-valuemax', String(maxO2));
+      setAttr(els.o2Bar, 'o2Now', 'aria-valuenow', String(Math.ceil(Math.max(0, p.oxygen))));
+      setClass(els.o2Bar, 'o2Bar', 'low', p.oxygen <= maxO2 * R.OXYGEN.warnFrac && p.oxygen > 0);
+      setClass(els.o2Bar, 'o2Bar', 'empty', p.oxygen <= 0);
+      setClass(els.o2Bar, 'o2Bar', 'sky', !!p.airborne);
+    }
+
+    // Sparks
+    const sparks = g.sparks;
+    if (hudCache.sparks !== undefined && sparks > hudCache.sparks) {
+      els.sparkBadge.classList.remove('pop');
+      void els.sparkBadge.offsetWidth;
+      els.sparkBadge.classList.add('pop');
+    }
+    hudCache.sparks = sparks;
+    setText(els.sparkCount, 'sparkCount', String(sparks));
+    setClass(els.sparkBadge, 'sparkBadge', 'has', sparks > 0);
+    setClass(els.statusCard, 'statusCard', 'has-spark', sparks > 0);
+
+    // School + stealth chip
+    setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (MAX_SCHOOL + 1));
+    setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
+
+    // Evolve button
+    const canEvolve = g.stage < MAX_STAGE && sparks > 0;
+    setDisabled(els.btnEvolve, 'evolveDisabled', !canEvolve);
+    setClass(els.btnEvolve, 'btnEvolve', 'ready', canEvolve);
+    setText(els.evolveSub, 'evolveSub', next ? `${next.power} · ${next.name}` : 'Apex reached!');
+    setAttr(els.btnEvolve, 'evolveAria', 'aria-label', next ? `Evolve into ${next.name}: ${next.blurb}` : 'Already at the final form, the Sea Eagle');
+
+    // Multiply button
+    const canMultiply = g.allies.length < MAX_SCHOOL && sparks > 0;
+    setDisabled(els.btnMultiply, 'multiplyDisabled', !canMultiply);
+    setClass(els.btnMultiply, 'btnMultiply', 'ready', canMultiply);
+    setText(els.multiplySub, 'multiplySub', g.allies.length >= MAX_SCHOOL ? `School full (${MAX_SCHOOL} copies)` : '+1 copy · 1 ✦');
+
+    // Boost button
+    const cooling = p.boostCd > 0;
+    const canBoost = !cooling;
+    const hidden = !!p.hidden;
+    const airborne = !!p.airborne;
+    setDisabled(els.btnBoost, 'boostDisabled', !canBoost);
+    setClass(els.btnBoost, 'btnBoost', 'ambush', canBoost && hidden);
+    setClass(els.btnBoost, 'btnBoost', 'flying', airborne);
+    const boostFrac = cooling ? clamp(p.boostCd / R.BOOST.cooldown, 0, 1) : 0;
+    setScale(els.boostCd, 'boostCd', boostFrac);
+    let boostSub = 'Dash + chomp!';
+    if (hidden && !cooling) boostSub = 'Surprise chomp!';
+    else if (cooling) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
+    else if (airborne) boostSub = 'Air dash';
+    setText(els.boostSub, 'boostSub', boostSub);
+    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby clownfish');
+  }
+
+  function updateMuteUi() {
+    const m = audio.isMuted();
+    els.btnMute.dataset.muted = m ? 'true' : 'false';
+    els.btnMute.setAttribute('aria-label', m ? 'Turn sound on' : 'Turn sound off');
+    els.btnMute.title = (m ? 'Turn sound on' : 'Turn sound off') + ' (M)';
+  }
+  function toggleMute() {
+    audio.unlock();
+    const m = audio.toggleMuted();
+    updateMuteUi();
+    if (!m) audio.play('ui');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main loop
+  // ---------------------------------------------------------------------------
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const g = app.game;
+    if (!g) return;
+    let dt = (now - app.lastTimestamp) / 1000;
+    app.lastTimestamp = now;
+    if (!Number.isFinite(dt) || dt < 0) dt = 0;
+    dt = Math.min(dt, 0.1);
+
+    let alpha = 1;
+    if (app.screen === 'playing') {
+      app.accumulator += dt;
+      const move = input.getMove();
+      let steps = 0;
+      while (app.accumulator >= R.FIXED_DT && steps < 5 && app.screen === 'playing') {
+        Engine.step(g, R.FIXED_DT, move);
+        app.accumulator -= R.FIXED_DT;
+        steps++;
+        drainEvents();
+        if (g.status === 'over') { onGameOver(); break; }
+        if (g.won && !app.victoryShown) { onVictory(); break; }
+      }
+      if (steps >= 5) app.accumulator = 0;
+      if (app.screen === 'playing') alpha = Math.min(1, app.accumulator / R.FIXED_DT);
+    } else {
+      app.accumulator = 0;
+    }
+
+    renderer.render(g, dt, alpha);
+    updateHud(false);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Input wiring
+  // ---------------------------------------------------------------------------
+
+  els.btnEvolve.addEventListener('click', (e) => { doEvolve(); if (e.detail > 0) e.currentTarget.blur(); });
+  els.btnMultiply.addEventListener('click', (e) => { doMultiply(); if (e.detail > 0) e.currentTarget.blur(); });
+  els.btnBoost.addEventListener('click', (e) => { doBoost(); if (e.detail > 0) e.currentTarget.blur(); });
+  els.btnPause.addEventListener('click', (e) => { audio.unlock(); pause(); if (e.detail > 0) e.currentTarget.blur(); });
+  els.btnMute.addEventListener('click', (e) => { toggleMute(); if (e.detail > 0) e.currentTarget.blur(); });
+
+  els.overlay.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!btn) return;
+    audio.unlock();
+    audio.play('ui');
+    const action = btn.dataset.action;
+    if (action === 'start') startRun(false);
+    else if (action === 'resume') resume();
+    else if (action === 'restart') startRun(true);
+    else if (action === 'keep-swimming') resumeFromVictory();
+    else if (action === 'play-again') startRun(true);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyM') { toggleMute(); return; }
+    if (app.screen === 'playing') {
+      if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); pause(); return; }
+      if (e.repeat) return;
+      if (e.code === 'Space') { e.preventDefault(); doBoost(); return; }
+      if (e.code === 'KeyE') { e.preventDefault(); doEvolve(); return; }
+      if (e.code === 'KeyQ') { e.preventDefault(); doMultiply(); return; }
+    } else if (app.screen === 'paused') {
+      if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); resume(); return; }
+    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (e.repeat) return;
+      const active = document.activeElement;
+      if (active && active.tagName === 'BUTTON' && els.overlayPanel.contains(active)) return; // native click
+      if (app.overlayAction) { e.preventDefault(); audio.unlock(); app.overlayAction(); }
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && app.screen === 'playing') pause();
+  });
+  window.addEventListener('blur', () => {
+    if (!DEBUG && app.screen === 'playing') pause();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Debug hooks (only with ?debug=1) — used by browser tests and future agents
+  // ---------------------------------------------------------------------------
+
+  function installDebug() {
+    window.__reefborn = {
+      version: R.VERSION,
+      state() {
+        const g = app.game;
+        const st = STAGES[g.stage];
+        return {
+          screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
+          stage: g.stage, stageName: st.name, xp: g.xp, xpMax: g.xpMax, sparks: g.sparks, sparksEarned: g.sparksEarned,
+          hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, bots: g.bots.length, food: g.food.length,
+          oxygen: g.player.oxygen, maxOxygen: st.breathes ? st.oxygen : 0, breathes: !!st.breathes, canFly: !!st.canFly,
+          hidden: !!g.player.hidden, hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
+          airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
+          boostCd: g.player.boostCd, boostT: g.player.boostT,
+          player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
+          hides: g.hides.map((h) => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), r: h.r })),
+          botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
+          alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
+          best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
+          foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
+          boosts: g.boosts, ambushes: g.ambushes,
+        };
+      },
+      addXp(n) { Engine.addXp(app.game, n); drainEvents(); if (app.game.won && !app.victoryShown && app.screen === 'playing') onVictory(); updateHud(true); return app.game.sparks; },
+      addSpark(n) { app.game.sparks += (n === undefined ? 1 : n); updateHud(true); return app.game.sparks; },
+      evolve() { return doEvolve() ? app.game.stage : -1; },
+      multiply() { return doMultiply() ? app.game.allies.length : -1; },
+      boost() { return doBoost(); },
+      hurt(n) { Engine.debug.hurtPlayer(app.game, n); drainEvents(); if (app.game.status === 'over' && app.screen === 'playing') onGameOver(); updateHud(true); return app.game.player.hp; },
+      spawnBot(dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy); },
+      spawnBotAt(x, y) { return Engine.debug.spawnBot(app.game, x, y); },
+      teleport(x, y) { Engine.debug.teleport(app.game, x, y); return { x: app.game.player.x, y: app.game.player.y }; },
+      clearBots() { Engine.debug.clearBots(app.game); return true; },
+      setInvincible(on) { app.game.player.invincible = !!on; return app.game.player.invincible; },
+      spawnFoodAt(key, dx, dy) { return Engine.debug.spawnFoodAt(app.game, key, app.game.player.x + dx, app.game.player.y + dy); },
+      dropMeat(dx, dy) {
+        const g = app.game;
+        const id = Engine.debug.dropMeat(g, g.player.x + (dx === undefined ? 40 : dx), g.player.y + (dy === undefined ? 0 : dy));
+        drainEvents();
+        return id;
+      },
+      pause, resume,
+      audio, renderer, params: Object.fromEntries(params.entries()),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Boot
+  // ---------------------------------------------------------------------------
+
+  function boot() {
+    renderer.resize();
+    if (typeof ResizeObserver !== 'undefined') {
+      try { new ResizeObserver(() => renderer.resize()).observe($('app')); } catch (e) { /* ignore */ }
+    }
+    window.addEventListener('resize', () => renderer.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 120));
+
+    const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (reduce) {
+      renderer.setReducedMotion(reduce.matches);
+      const onChange = (ev) => renderer.setReducedMotion(ev.matches);
+      if (reduce.addEventListener) reduce.addEventListener('change', onChange);
+      else if (reduce.addListener) reduce.addListener(onChange);
+    }
+
+    updateMuteUi();
+    app.game = Engine.createGame({ seed: nextSeed() });
+    renderer.reset(app.game);
+    updateHud(true);
+    els.hud.classList.add('is-hidden');
+    showOverlay(startOverlayHtml(), () => startRun(false), true);
+    if (DEBUG) installDebug();
+
+    app.lastTimestamp = performance.now();
+    requestAnimationFrame((t) => { app.lastTimestamp = t; requestAnimationFrame(frame); });
+  }
+
+  boot();
+})();

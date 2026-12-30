@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#04202f">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Reefborn: eat, evolve and multiply your way from a weak clownfish to the apex of the reef. A single-file game for desktop and mobile.">
+  <title>Reefborn — Eat. Evolve. Multiply. Rule the reef.</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23062c45'/%3E%3Cpath d='M12 32c7-11 20-14 30-7l10-9v32l-10-9c-10 7-23 4-30-7z' fill='%23ff8f3d'/%3E%3Cpath d='M25 23l2 18M37 22l2 20' stroke='%23fff7ea' stroke-width='5'/%3E%3Ccircle cx='43' cy='28' r='3' fill='%23062c45'/%3E%3C/svg%3E">
+  <style>
+/* INLINE_STYLES */
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="stage" aria-label="Reefborn ocean world"></canvas>
+
+    <div id="hud" class="hud is-hidden">
+      <div class="hud-top">
+        <div class="status-card" id="statusCard">
+          <div class="status-main">
+            <div class="stage-id">
+              <span class="stage-dot" id="stageDot"></span>
+              <span class="stage-name" id="stageName">Clownfish</span>
+              <span class="stage-step" id="stageStep">Stage 1/7</span>
+            </div>
+            <div class="spark-badge" id="sparkBadge" title="Evolution Sparks — spend one to Evolve or Multiply">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l2.7 6.5 7 .5-5.4 4.5 1.7 6.8L12 16.1 6 19.9l1.7-6.8L2.3 8.6l7-.5z"/></svg>
+              <span id="sparkCount">0</span>
+            </div>
+          </div>
+          <div class="bar hp-bar" id="hpBar" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="34" aria-valuenow="34">
+            <div class="bar-fill" id="hpFill"></div>
+            <span class="bar-label">HP</span>
+            <span class="bar-value" id="hpText">34 / 34</span>
+          </div>
+          <div class="bar xp-bar" id="xpBar" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="14" aria-valuenow="0">
+            <div class="bar-fill" id="xpFill"></div>
+            <span class="bar-label">XP</span>
+            <span class="bar-value" id="xpText">0 / 14</span>
+          </div>
+          <div class="bar o2-bar is-hidden" id="o2Bar" role="progressbar" aria-label="Oxygen" aria-valuemin="0" aria-valuemax="24" aria-valuenow="24">
+            <div class="bar-fill" id="o2Fill"></div>
+            <span class="bar-label">AIR</span>
+            <span class="bar-value" id="o2Text">24s</span>
+          </div>
+        </div>
+        <div class="hud-buttons">
+          <button class="icon-btn" id="btnMute" type="button" aria-label="Mute sound" title="Mute sound (M)">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.2v5.6h3.8L13 18.6V5.4L7.8 9.2H4z" fill="currentColor"/><path d="M16.3 8.6a4.9 4.9 0 010 6.8M18.9 6a8.6 8.6 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.2v5.6h3.8L13 18.6V5.4L7.8 9.2H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn" id="btnPause" type="button" aria-label="Pause game" title="Pause (P)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.6" y="5" width="3.8" height="14" rx="1.3" fill="currentColor"/><rect x="13.6" y="5" width="3.8" height="14" rx="1.3" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div class="hud-bottom">
+        <div class="left-chips">
+          <div class="school-chip" id="schoolChip" title="You and your copies">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c4-5.2 10.2-5.8 15.2-2.6L22.5 6v12l-4.8-3.4C12.7 17.8 6.5 17.2 2.5 12z" fill="currentColor"/><circle cx="16.2" cy="10.8" r="1.1" fill="#06273c"/></svg>
+            <span id="schoolText">School 1/9</span>
+          </div>
+          <div class="stealth-chip" id="stealthChip" title="Hidden in an anemone">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            <span>Hidden! Boost for a surprise</span>
+          </div>
+        </div>
+        <div class="actions" id="actions">
+          <button class="action-btn multiply" id="btnMultiply" type="button" disabled aria-label="Multiply: add a copy of yourself">
+            <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></span>
+            <span class="action-text"><span class="action-title">Multiply</span><span class="action-sub" id="multiplySub">+1 copy · 1 ✦</span></span>
+            <kbd class="action-key">Q</kbd>
+          </button>
+          <button class="action-btn evolve" id="btnEvolve" type="button" disabled aria-label="Evolve into the next animal">
+            <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 19l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="action-text"><span class="action-title" id="evolveTitle">Evolve</span><span class="action-sub" id="evolveSub">Become a Pufferfish</span></span>
+            <kbd class="action-key">E</kbd>
+          </button>
+          <button class="action-btn boost" id="btnBoost" type="button" disabled aria-label="Boost: dash and chomp">
+            <span class="cooldown-mask" id="boostCd" aria-hidden="true"></span>
+            <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.4 2.2L5 13.8h5.4l-1 8 8.6-11.9h-5.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+            <span class="action-text"><span class="action-title">Boost</span><span class="action-sub" id="boostSub">Dash + chomp!</span></span>
+            <kbd class="action-key">Space</kbd>
+          </button>
+        </div>
+      </div>
+
+      <div id="swimHint" class="swim-hint">Drag anywhere to swim</div>
+    </div>
+
+    <div id="joystick" class="joystick" aria-hidden="true">
+      <div class="joystick-base"></div>
+      <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+
+    <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+      <div class="panel" id="overlayPanel"></div>
+    </div>
+  </div>
+  <script>
+/* INLINE_SCRIPTS */
+  </script>
+</body>
+</html>
