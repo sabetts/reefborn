@@ -1,0 +1,27 @@
+{
+  "name": "reefborn",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reefborn — eat, evolve and multiply your way from a weak clownfish to the apex of the reef. Compiled into one dependency-free dist/index.html.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check:build": "node tools/build.mjs --check",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test",
+    "test": "npm run check:build && npm run test:unit && npm run test:e2e",
+    "test:all": "npm run build && npm run test",
+    "prestart": "node tools/build.mjs",
+    "start": "node tools/serve.mjs",
+    "preserve": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs",
+    "simulate": "node tools/simulate.mjs",
+    "probe": "node tools/probe.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
