@@ -1062,6 +1062,45 @@ test('Beluga Echo and Sea Eagle Gale pulses damage nearby clownfish', () => {
   }
 });
 
+test('evolving while hidden out of your hiding spot limits breaks cover cleanly', () => {
+  const g = quiet(newGame('grow-out'));
+  const small = hideOf(g, 'anemone', 26);
+  toStage(g, 3); // Jellyfish r25 fits the small anemone
+  park(g, small.x, small.y);
+  step(g, 2);
+  assert.equal(g.player.hidden, true);
+  g.sparks = 1;
+  clearEvents(g);
+  assert.equal(Engine.evolve(g).ok, true); // Barracuda r27 no longer fits
+  assert.equal(g.player.hidden, false);
+  assert.equal(g.hideSpotId, 0);
+  const ev = stepDrain(g, 2);
+  assert.ok(ev.some((e) => e.type === 'unhide' && e.reason === 'growth'));
+  assert.ok(ev.some((e) => e.type === 'hideTooBig'));
+  assert.equal(g.player.hidden, false);
+  leCheck(g);
+});
+
+test('evolving from Sea Turtle on an island steps the new swimmer off the shore', () => {
+  const g = quiet(newGame('grow-off-island'));
+  toStage(g, 2);
+  const isl = g.islands[0];
+  park(g, isl.x, isl.y);
+  step(g, 2);
+  assert.equal(g.player.onLand, true);
+  g.sparks = 2;
+  Engine.multiply(g); // a copy also stands on the island
+  assert.equal(Engine.evolve(g).ok, true); // Jellyfish cannot walk
+  assert.equal(g.player.onLand, false);
+  const d = Math.hypot(g.player.x - isl.x, g.player.y - isl.y);
+  assert.ok(d >= isl.r + g.player.r * 0.5 - 0.01, 'player is pushed to the shoreline');
+  leCheck(g);
+  step(g, 2);
+  assert.equal(g.player.onLand, false);
+  assert.equal(g.allies[0].onLand, false);
+  leCheck(g);
+});
+
 // ---------------------------------------------------------------------------
 // Blood Moon
 // ---------------------------------------------------------------------------

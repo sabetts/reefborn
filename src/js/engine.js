@@ -543,7 +543,18 @@
     p.oxygen = st.breathes ? st.oxygen : 0;
     p.airborne = R.isAirborne(p);
     resetBreath(g);
+    if (!st.walks) resolveIslandCollision(g, p); // growing out of a land-walker stage steps off the island
     clampEntity(g, p);
+    p.onLand = computeOnLand(g, p);
+    // growing too big for the hiding spot you are in breaks cover immediately
+    if (p.hidden) {
+      const spot = g.hides.find((h) => h.id === g.hideSpotId);
+      if (!spot || p.r > spot.maxR) {
+        p.hidden = false;
+        g.hideSpotId = 0;
+        g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'growth' });
+      }
+    }
 
     for (const a of g.allies) {
       a.stage = g.stage;
@@ -553,7 +564,9 @@
       a.speed = st.speed;
       a.dmg = R.allyDmg(st);
       a.pulseCd = 0.5;
+      if (!st.walks) resolveIslandCollision(g, a);
       clampEntity(g, a);
+      a.onLand = computeOnLand(g, a);
     }
     g.xpMax = R.XP_PER_SPARK[g.stage];
 
@@ -606,6 +619,7 @@
       phase: rand(g) * TAU,
     };
     clampEntity(g, a);
+    a.onLand = computeOnLand(g, a);
     g.allies.push(a);
     p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * R.ALLY.healOnClone));
     g.events.push({ type: 'clone', x: a.x, y: a.y, count: g.allies.length, id: a.id });

@@ -709,6 +709,7 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    audio.unlock(); // any key press counts as the user gesture that starts WebAudio
     if (e.code === 'KeyM') { toggleMute(); return; }
     if (app.screen === 'playing') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); pause(); return; }
