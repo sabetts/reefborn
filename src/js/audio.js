@@ -10,7 +10,7 @@
     eat: 0.045, spark: 0.05, evolve: 0.1, clone: 0.03, bite: 0.05, kill: 0.05,
     hurt: 0.07, thorns: 0.05, echo: 0.16, gale: 0.16, alert: 0.25, allyDown: 0.06,
     hide: 0.12, boost: 0.06, ambush: 0.06, breath: 0.18, breathLow: 0.6, drowning: 0.5, drown: 0.14,
-    meatDrop: 0.07, deny: 0.25, ui: 0.03, victory: 0, gameover: 0,
+    meatDrop: 0.07, moonStart: 0.5, moonEnd: 0.5, poison: 0.14, zap: 0.07, splash: 0.12, deny: 0.25, ui: 0.03, victory: 0, gameover: 0,
   };
 
   function createAudio() {
@@ -99,11 +99,12 @@
         const now = actx.currentTime;
         eatCombo = now - lastEat < 0.38 ? Math.min(7, eatCombo + 1) : 0;
         lastEat = now;
-        const base = ev.key === 'golden' ? 760 : ev.key === 'roe' ? 630 : ev.key === 'meat' ? 690 : ev.key === 'mote' ? 820 : 540;
+        const base = ev.key === 'golden' ? 760 : ev.key === 'roe' ? 630 : ev.key === 'meat' ? 690 : ev.key === 'fruit' ? 720 : ev.key === 'mote' ? 820 : 540;
         const f = base * Math.pow(1.0595, eatCombo);
         tone('triangle', f, f * 1.42, 0, 0.085, 0.11);
         if (ev.key === 'golden' || ev.key === 'meat') tone('sine', f * 2, f * 2.6, 0.04, 0.16, 0.07);
         if (ev.key === 'mote') tone('sine', f * 1.5, f * 2.2, 0.03, 0.18, 0.05);
+        if (ev.key === 'fruit') tone('triangle', f * 1.5, f * 1.8, 0.05, 0.12, 0.06);
       },
       spark() {
         tone('triangle', 784, 784, 0, 0.14, 0.13);
@@ -185,6 +186,33 @@
       meatDrop() {
         tone('sine', 300, 470, 0, 0.09, 0.12);
         tone('sine', 470, 360, 0.07, 0.09, 0.08);
+      },
+      moonStart() {
+        tone('sawtooth', 98, 196, 0, 0.9, 0.06);
+        tone('triangle', 196, 294, 0.15, 0.8, 0.07);
+        noise(0, 1.0, 0.05, 380, 1300, 1.2);
+        tone('sine', 587, 587, 0.5, 0.5, 0.08);
+        tone('sine', 880, 880, 0.62, 0.6, 0.07);
+      },
+      moonEnd() {
+        tone('sine', 660, 440, 0, 0.35, 0.08);
+        tone('sine', 440, 330, 0.2, 0.5, 0.06);
+      },
+      poison() {
+        // queasy bubbling hiss
+        noise(0, 0.22, 0.05, 900, 380, 2.2);
+        tone('sine', 240, 170, 0, 0.12, 0.07);
+        tone('sine', 300, 210, 0.1, 0.14, 0.06);
+      },
+      zap() {
+        // quick cartoon electric crackle
+        for (let i = 0; i < 4; i++) tone('square', 1800 - i * 260, 900 - i * 120, i * 0.035, 0.045, 0.045);
+        noise(0, 0.12, 0.08, 2600, 900, 1.8);
+        tone('sawtooth', 140, 90, 0, 0.14, 0.09);
+      },
+      splash() {
+        noise(0, 0.26, 0.09, 400, 1500, 1.1);
+        tone('sine', 280, 150, 0.02, 0.16, 0.07);
       },
       alert() {
         tone('square', 880, 880, 0, 0.045, 0.038);

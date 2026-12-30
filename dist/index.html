@@ -337,6 +337,29 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   animation: chipWiggle 1.6s ease-in-out infinite;
 }
 .stealth-chip.is-on { display: inline-flex; }
+
+.moon-chip {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffb96f 0%, #ff7f55 55%, #e84a42 100%);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink-deep), 0 0 16px rgba(255, 120, 80, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.42);
+  color: #fff8ec;
+  text-shadow: 0 1.5px 0 rgba(90, 20, 16, 0.85);
+  animation: moonGlow 1.6s ease-in-out infinite;
+}
+.moon-chip.is-on { display: inline-flex; }
+.moon-chip svg { width: 23px; height: 23px; color: #fff0c2; flex: 0 0 auto; filter: drop-shadow(0 2px 0 rgba(90, 20, 16, 0.7)); }
+.moon-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.12; }
+.moon-title { font-size: 12px; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.moon-sub { font-size: 9.5px; font-weight: 800; opacity: 0.96; white-space: nowrap; }
+@keyframes moonGlow {
+  0%, 100% { box-shadow: 0 4px 0 var(--ink-deep), 0 0 10px rgba(255, 120, 80, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.42); }
+  50% { box-shadow: 0 4px 0 var(--ink-deep), 0 0 24px rgba(255, 130, 80, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.42); }
+}
 .stealth-chip svg { width: 17px; height: 17px; }
 @keyframes chipWiggle {
   0%, 100% { transform: rotate(-1.5deg) translateY(0); }
@@ -481,6 +504,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 .toast.gold { background: linear-gradient(180deg, #fff6b8, #ffd257); color: #3a2400; }
 .toast.warn { background: linear-gradient(180deg, #ffc2b6, #ff8f8f); color: #4a1414; }
 .toast.mint { background: linear-gradient(180deg, #d4ffef, #7ff0c8); color: #064a38; }
+.toast.moon { background: linear-gradient(180deg, #ffcf9a, #ff8a5c); color: #43120c; }
 
 .swim-hint {
   position: absolute;
@@ -576,7 +600,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   text-align: center;
   touch-action: pan-y;
 }
-.panel.panel-wide { width: min(930px, 100%); }
+.panel.panel-wide { width: min(1160px, 100%); }
 .panel::before {
   content: "";
   position: absolute;
@@ -698,25 +722,27 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.07), 0 2px 0 rgba(255, 255, 255, 0.1);
 }
 .path-item {
-  flex: 0 0 calc(33.333% - 4px);
+  flex: 0 0 calc(20% - 3px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  padding: 3px 0 4px;
-  border-radius: 13px;
+  padding: 2px 0 3px;
+  border-radius: 12px;
   border: 2px solid transparent;
 }
-.path-item canvas { width: 64px; height: 48px; display: block; }
-.path-name { font-size: 9.5px; font-weight: 900; color: #c3e8f6; letter-spacing: 0.01em; white-space: nowrap; }
+.path-item canvas { width: 54px; height: 42px; display: block; }
+.path-name { font-size: 8.7px; font-weight: 900; color: #c3e8f6; letter-spacing: 0; white-space: nowrap; }
 
 @media (min-width: 800px) {
-  .panel-wide .rules { grid-template-columns: 1fr 1fr; max-width: none; gap: 8px 10px; }
-  .panel-wide .path { gap: 2px 2px; }
-  .panel-wide .path-item { flex: 0 0 88px; }
-  .panel-wide .path-item canvas { width: 72px; height: 52px; }
-  .panel-wide .path-name { font-size: 10px; }
+  .panel-wide .rules { grid-template-columns: 1fr 1fr; max-width: none; gap: 7px 10px; }
+  .panel-wide .rule-wide { grid-column: 1 / -1; }
+  .panel-wide .path { gap: 2px 1px; }
+  .panel-wide .path-item { flex: 0 0 80px; }
+  .panel-wide .path-item canvas { width: 62px; height: 46px; }
+  .panel-wide .path-name { font-size: 9.3px; letter-spacing: 0; }
   .panel-wide .title { font-size: clamp(54px, 9.5vh, 82px); }
+  .panel-wide .rule { font-size: 12.4px; line-height: 1.36; padding: 6px 9px 6px 7px; }
 }
 .path-item.is-start { background: rgba(255, 224, 102, 0.14); border-color: rgba(255, 224, 102, 0.6); }
 .path-item.is-start .path-name { color: #ffe37a; }
@@ -766,6 +792,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 .rule-ico.purple { background: #c39bff; color: #2e1560; }
 .rule-ico.sky { background: #7fdcff; color: #063a5c; }
 .rule-ico.red { background: #ff9494; color: #561414; }
+.rule-ico.moon { background: linear-gradient(180deg, #ffb96f, #f2543f); color: #fff6e6; }
 
 .controls {
   position: relative;
@@ -923,10 +950,13 @@ kbd {
   .action-title { font-size: 15px; }
   .action-sub { font-size: 10px; max-width: 138px; }
   .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
+  .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
+  .moon-title { font-size: 11px; }
+  .moon-sub { font-size: 8.5px; }
   .panel { border-radius: 26px; }
-  .path-item { flex: 0 0 calc(33.333% - 4px); }
-  .path-item canvas { width: 66px; height: 50px; }
-  .path-name { font-size: 10px; }
+  .path-item { flex: 0 0 calc(20% - 3px); }
+  .path-item canvas { width: 56px; height: 44px; }
+  .path-name { font-size: 8.8px; }
   .stats { gap: 6px; }
   .stat { padding: 8px 4px 7px; border-radius: 13px; }
   .stat-label { font-size: 8px; letter-spacing: 0.05em; }
@@ -967,10 +997,10 @@ kbd {
   .title { font-size: clamp(34px, 8vh, 50px); margin-bottom: 2px; }
   .title::before { -webkit-text-stroke-width: 8px; text-shadow: 0 5px 0 #021624, 0 9px 12px rgba(0, 0, 0, 0.4); }
   .tagline { margin-bottom: 8px; }
-  .path { margin: 7px 0 8px; padding: 5px 4px 4px; }
-  .path-item { flex: 0 0 70px; }
-  .path-item canvas { width: 44px; height: 34px; }
-  .path-name { font-size: 8.5px; }
+  .path { margin: 6px 0 7px; padding: 4px 4px 3px; gap: 1px 0; }
+  .path-item { flex: 0 0 calc(20% - 3px); padding: 1px 0 2px; }
+  .path-item canvas { width: 40px; height: 31px; }
+  .path-name { font-size: 8px; }
   .rules { gap: 4px; margin-bottom: 7px; }
   .rule { font-size: 11.5px; line-height: 1.32; padding: 4px 8px 4px 6px; border-radius: 11px; gap: 7px; }
   .rule-ico { flex-basis: 21px; width: 21px; height: 21px; border-radius: 7px; border-width: 2px; box-shadow: 0 2px 0 var(--ink-deep); }
@@ -988,7 +1018,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .action-btn.ready, .action-btn.boost.ambush, .hp-bar.low, .o2-bar.empty, .spark-badge.pop, .stealth-chip, .swim-hint.show, .new-best { animation: none; }
+  .action-btn.ready, .action-btn.boost.ambush, .hp-bar.low, .o2-bar.empty, .spark-badge.pop, .stealth-chip, .moon-chip, .swim-hint.show, .new-best { animation: none; }
   .toast, .bar-fill, .overlay, .btn, .icon-btn, .action-btn { transition: none; }
 }
 
@@ -1042,6 +1072,10 @@ kbd {
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div class="hud-bottom">
         <div class="left-chips">
+          <div class="moon-chip" id="moonChip" title="Blood Moon: drumsticks give ×2 XP and your school swims 10% faster">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>
+            <span class="moon-text"><span class="moon-title">Blood Moon <span id="moonTime">4:00</span></span><span class="moon-sub">×2 drumstick XP · +10% speed</span></span>
+          </div>
           <div class="school-chip" id="schoolChip" title="You and your copies">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c4-5.2 10.2-5.8 15.2-2.6L22.5 6v12l-4.8-3.4C12.7 17.8 6.5 17.2 2.5 12z" fill="currentColor"/><circle cx="16.2" cy="10.8" r="1.1" fill="#06273c"/></svg>
             <span id="schoolText">School 1/9</span>
@@ -1096,14 +1130,14 @@ kbd {
 (function () {
   const R = (globalThis.Reefborn = globalThis.Reefborn || {});
 
-  R.VERSION = '0.1.0';
+  R.VERSION = '0.2.0';
   R.TITLE = 'Reefborn';
   R.TAGLINE = 'Eat. Evolve. Multiply. Rule the reef.';
 
   // The world is a top-down reef: water fills most of it, with a sunlit "sky band"
   // across the top (the surface / air). Winged stages can fly in the sky band and
-  // must hold their breath when they dive; the Beluga stays in the water and must
-  // surface in the top water band to breathe.
+  // must hold their breath when they dive; whale stages (Narwhal, Beluga) stay in
+  // the water and must surface in the top water band to breathe.
   R.WORLD = Object.freeze({
     width: 2400,
     height: 2400,
@@ -1123,25 +1157,33 @@ kbd {
   R.FIXED_DT = 1 / 60;
   R.MAX_SCHOOL = 8; // allies; the player + 8 copies = a school of 9
 
-  // XP needed to earn one Evolution Spark while at each stage (one per stage).
-  R.XP_PER_SPARK = Object.freeze([14, 24, 36, 50, 66, 84, 104, 126, 150]);
-  R.XP_STAGE_SCALE = 0.4; // food XP grows with stage to keep pace with larger bars
+  // XP needed to earn one Evolution Spark at each stage (one entry per stage).
+  R.XP_PER_SPARK = Object.freeze([26, 44, 66, 94, 128, 168, 214, 270, 336, 414, 506, 614, 740]);
+  R.XP_STAGE_SCALE = 0.12; // food XP grows gently with stage
 
   /*
    * Evolution ladder. Bots are always the first stage (Clownfish) and never evolve.
-   * reach: bite range as a multiple of body radius (+ target radius).
-   * arc: half-angle in radians of the bite cone.
-   * breathes: needs air; `oxygen` is seconds of air before drowning while submerged.
-   * canFly: may enter the sky band (y < WORLD.skyH) and is untouchable there.
-   * pulse: periodic area damage: { kind, every, mul, range }.
+   *   reach / arc   bite range (× body radius + target radius) and cone half-angle (radians)
+   *   thorns        bots that bite this stage take this much damage back
+   *   armor         damage taken multiplier (Sea Turtle 0.65, Stonefish 0.8)
+   *   feast         fraction of max HP healed when this stage defeats a clownfish
+   *   pulse         periodic area attack: { kind, every, mul, range }
+   *   venom         poison: { biteDps, biteTime, touchDps, touchTime }
+   *                 bites poison the victim; touchDps poisons bots that bite this stage
+   *   paralyze      { time }: bites / boosts / pulses stun clownfish for this many seconds
+   *   breathes      needs air; `oxygen` is seconds of air before drowning while submerged
+   *   canFly        may enter the sky band (y < WORLD.skyH) and is untouchable there
+   *   pierce        Boost drives the tusk through an extended reach for bonus damage
+   *   dive          bites and boosts deal `diveMul` damage while swooping downward
    */
   R.STAGES = Object.freeze([
     Object.freeze({
       key: 'clownfish',
       name: 'Clownfish',
-      power: 'Underdog',
-      blurb: 'Tiny, scrappy and bottom of the food chain. Every legend starts here.',
+      power: 'Anemone Home',
+      blurb: 'Anemone Home: feels safe in anemone coves — swims faster and slowly heals while hidden in one. Every legend starts here.',
       r: 15, speed: 212, hp: 34, dmg: 6, biteCd: 0.42, reach: 1.15, arc: 0.95,
+      anemoneHome: Object.freeze({ speedMul: 1.15, regenPerSec: 0.03 }),
     }),
     Object.freeze({
       key: 'pufferfish',
@@ -1155,38 +1197,73 @@ kbd {
       key: 'turtle',
       name: 'Sea Turtle',
       power: 'Shell',
-      blurb: 'Shell: takes 35% less damage from every bite.',
+      blurb: 'Shell: takes 35% less damage from every bite. Sea Turtles can walk onto islands and munch the fruit that grows there.',
       r: 24, speed: 186, hp: 92, dmg: 12, biteCd: 0.52, reach: 1.15, arc: 1.0,
-      armor: 0.65,
+      armor: 0.65, walks: true,
+    }),
+    Object.freeze({
+      key: 'jellyfish',
+      name: 'Jellyfish',
+      power: 'Venom',
+      blurb: 'Venom: its stinging tentacles poison clownfish it bites, and any clownfish that bites it gets poisoned too.',
+      r: 25, speed: 196, hp: 112, dmg: 13, biteCd: 0.5, reach: 1.2, arc: 1.05,
+      venom: Object.freeze({ biteDps: 4, biteTime: 4, touchDps: 2.5, touchTime: 3 }),
     }),
     Object.freeze({
       key: 'barracuda',
       name: 'Barracuda',
       power: 'Swift',
-      blurb: 'Swift: the fastest hunter in the reef. Strike first, strike fast.',
-      r: 27, speed: 244, hp: 104, dmg: 17, biteCd: 0.38, reach: 1.2, arc: 0.95,
+      blurb: 'Swift: the fastest hunter in the reef, and its Boost recharges 40% faster. Strike first, strike fast.',
+      r: 27, speed: 244, hp: 128, dmg: 17, biteCd: 0.38, reach: 1.2, arc: 0.95,
+      boostCdMul: 0.6,
+    }),
+    Object.freeze({
+      key: 'stonefish',
+      name: 'Stonefish',
+      power: 'Poison Spines',
+      blurb: 'Poison Spines: tough and slow, with venomous bites — and any clownfish that bites it gets badly poisoned.',
+      r: 31, speed: 172, hp: 196, dmg: 22, biteCd: 0.55, reach: 1.25, arc: 1.1,
+      armor: 0.8,
+      venom: Object.freeze({ biteDps: 3, biteTime: 4, touchDps: 6, touchTime: 5 }),
     }),
     Object.freeze({
       key: 'shark',
       name: 'Shark',
       power: 'Feast',
       blurb: 'Feast: heals 8% of its health every time it munches a clownfish.',
-      r: 33, speed: 222, hp: 156, dmg: 26, biteCd: 0.44, reach: 1.22, arc: 1.05,
+      r: 33, speed: 222, hp: 214, dmg: 27, biteCd: 0.44, reach: 1.22, arc: 1.05,
       feast: 0.08,
+    }),
+    Object.freeze({
+      key: 'eel',
+      name: 'Electric Eel',
+      power: 'Paralyze',
+      blurb: 'Paralyze: its bites stun clownfish and it zaps everything nearby with a shocking pulse, leaving them unable to move or bite.',
+      r: 35, speed: 224, hp: 244, dmg: 29, biteCd: 0.46, reach: 1.45, arc: 1.1,
+      paralyze: Object.freeze({ time: 1.5 }),
+      pulse: Object.freeze({ kind: 'zap', every: 1.6, mul: 0.32, range: 2.2 }),
     }),
     Object.freeze({
       key: 'orca',
       name: 'Orca',
       power: 'Cleave',
       blurb: 'Cleave: bites every enemy caught in a wide arc.',
-      r: 40, speed: 210, hp: 232, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 1.25,
+      r: 40, speed: 210, hp: 290, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 1.25,
+    }),
+    Object.freeze({
+      key: 'narwhal',
+      name: 'Narwhal',
+      power: 'Pierce',
+      blurb: 'Pierce: its tusk skewers clownfish when it Boosts, dealing double Boost damage and sending them flying. Breathes air — surface at the top of the water before your oxygen runs out.',
+      r: 42, speed: 226, hp: 336, dmg: 37, biteCd: 0.46, reach: 1.32, arc: 1.25,
+      breathes: true, oxygen: 22, pierce: true,
     }),
     Object.freeze({
       key: 'beluga',
       name: 'Beluga',
       power: 'Echo',
       blurb: 'Echo: sonar pulses sting nearby clownfish. Breathes air — surface at the top of the water before your oxygen runs out.',
-      r: 44, speed: 216, hp: 292, dmg: 40, biteCd: 0.48, reach: 1.34, arc: 1.3,
+      r: 44, speed: 216, hp: 384, dmg: 41, biteCd: 0.48, reach: 1.34, arc: 1.3,
       breathes: true, oxygen: 24,
       pulse: Object.freeze({ kind: 'echo', every: 1.1, mul: 0.3, range: 2.3 }),
     }),
@@ -1194,23 +1271,23 @@ kbd {
       key: 'flyingfish',
       name: 'Flying Fish',
       power: 'Flight',
-      blurb: 'Flight: spreads its fins and soars through the sky band. It holds its breath underwater, so watch your oxygen when you dive.',
-      r: 45, speed: 240, hp: 320, dmg: 44, biteCd: 0.42, reach: 1.3, arc: 1.2,
-      breathes: true, oxygen: 20, canFly: true,
+      blurb: 'Flight: glides through the sky band 25% faster and munches Sky Motes up there. Holds its breath underwater, so watch your oxygen when you dive.',
+      r: 45, speed: 240, hp: 424, dmg: 45, biteCd: 0.42, reach: 1.3, arc: 1.2,
+      breathes: true, oxygen: 20, canFly: true, airSpeedMul: 1.25,
     }),
     Object.freeze({
       key: 'seaeagle',
       name: 'Sea Eagle',
-      power: 'Skybound',
-      blurb: 'Skybound: rules the sky and the sea, with a buffeting Gale around it. Breathes air in the sky and holds its breath underwater.',
-      r: 52, speed: 228, hp: 390, dmg: 52, biteCd: 0.44, reach: 1.42, arc: 1.4,
-      breathes: true, oxygen: 26, canFly: true,
+      power: 'Dive',
+      blurb: 'Dive: bites deal 75% more damage while swooping downward, and its Gale buffets nearby clownfish. Soars in the sky, breathes air and holds its breath underwater.',
+      r: 52, speed: 228, hp: 486, dmg: 50, biteCd: 0.44, reach: 1.42, arc: 1.4,
+      breathes: true, oxygen: 26, canFly: true, walks: true, dive: true, diveMul: 1.75,
       pulse: Object.freeze({ kind: 'gale', every: 1.0, mul: 0.34, range: 2.35 }),
     }),
   ]);
   R.MAX_STAGE = R.STAGES.length - 1;
 
-  // Oxygen tuning for air-breathing stages (Beluga, Flying Fish, Sea Eagle).
+  // Oxygen tuning for air-breathing stages (Narwhal, Beluga, Flying Fish, Sea Eagle).
   R.OXYGEN = Object.freeze({
     refillPerSec: 45, // seconds of air gained per second at the surface / in the sky
     drownFracPerSec: 0.07, // fraction of max HP lost per second once oxygen hits 0
@@ -1221,7 +1298,7 @@ kbd {
   R.ALLY = Object.freeze({
     hpMul: 0.7,
     dmgMul: 0.78,
-    foodXpMul: 0.65,
+    foodXpMul: 0.3,
     healOnClone: 0.15,
   });
 
@@ -1255,6 +1332,12 @@ kbd {
     spawnMinDist: 760,
   });
 
+  // Status effects applied to clownfish.
+  R.STATUS = Object.freeze({
+    poisonTick: 2, // poison damage is dealt in chunks of this much (one floating number per chunk)
+    stunMax: 3, // sanity bound for stacked paralysis
+  });
+
   R.FOOD = Object.freeze({
     types: Object.freeze([
       Object.freeze({ key: 'plankton', name: 'Plankton', xp: 1, r: 6.5, weight: 70, color: '#7dffc4', glow: '#16d99a' }),
@@ -1280,15 +1363,48 @@ kbd {
     max: 24, // oldest uneaten drumstick is removed beyond this count
   });
 
-  // Hiding spots (anemone coves): inside one you are hidden — nobody can see or bite
-  // you, and you will not auto-attack. Boosting breaks cover with an ambush strike.
+  // Hiding places: 3 big seaweed patches, 2 large anemone coves and 2 small anemone
+  // coves. Inside one you are hidden — nobody can see or bite you, and you will not
+  // auto-attack. Boosting breaks cover with an ambush strike.
+  // Each spot has a maximum creature radius (maxR): bigger animals only fit in the big
+  // seaweed patches, and the Sea Eagle (r 52) is too big to hide anywhere.
   R.HIDE = Object.freeze({
+    groups: Object.freeze([
+      Object.freeze({ kind: 'seaweed', r: 112, maxR: 46, count: 3 }),
+      Object.freeze({ kind: 'anemone', r: 94, maxR: 36, count: 2 }),
+      Object.freeze({ kind: 'anemone', r: 74, maxR: 26, count: 2 }),
+    ]),
     count: 7,
-    radius: 84,
-    minSpacing: 470,
+    minSpacing: 430,
     edgeMargin: 280,
     startClear: 380,
     speedMul: 0.9,
+  });
+
+  // Islands: sandy land with two trees and one bush. Only stages with walks: true
+  // (Sea Turtle, Sea Eagle) can climb onto land; swimmers and clownfish bump into the
+  // shore. Each tree/bush grows one fruit every 5 seconds (when it has none), and half
+  // of the fruit falls to the ground.
+  R.ISLAND = Object.freeze({
+    count: 2,
+    radius: 156,
+    minSpacing: 760,
+    edgeMargin: 330,
+    startClear: 440,
+    spotClear: 70, // gap between an island shore and a hiding spot
+    landSpeedMul: 0.88,
+  });
+  R.FRUIT = Object.freeze({
+    xp: 6,
+    r: 11,
+    produceEvery: 5,
+    fallChance: 0.5,
+    fallTime: 0.55,
+    heldOffset: 24,
+    fallDistMin: 26,
+    fallDistMax: 58,
+    ripple: 1.8, // fruit rolls toward a land-walker within this × body radius
+    ripplePad: 34,
   });
 
   // Boost: a short dash + strike on a cooldown. From hiding it is an ambush (extra damage)
@@ -1303,6 +1419,24 @@ kbd {
     reachMul: 1.3,
     arcMul: 1.35,
     knockback: 430,
+    // Narwhal Pierce: Boost damage multiplier, extra reach and knockback.
+    pierceMul: 2.0,
+    pierceReachMul: 1.55,
+    pierceKbMul: 1.5,
+  });
+
+  // Blood Moon: a recurring event. While it glows, the sky turns red, drumsticks from
+  // defeated clownfish are worth 2× XP and the whole school swims 10% faster. Lasts
+  // 4 minutes; the first one arrives within the first minute or so, later ones return
+  // after a short break.
+  R.MOON = Object.freeze({
+    firstMin: 50,
+    firstMax: 80,
+    duration: 240,
+    breakMin: 45,
+    breakMax: 85,
+    meatXpMul: 2,
+    speedMul: 1.1,
   });
 
   // Catch your breath: out-of-combat regeneration for the player.
@@ -1310,10 +1444,6 @@ kbd {
 
   R.getStage = function (index) {
     return R.STAGES[Math.max(0, Math.min(R.STAGES.length - 1, index | 0))];
-  };
-  /** True when this stage needs to breathe air (Beluga and the winged stages). */
-  R.stageBreathes = function (st) {
-    return !!st.breathes;
   };
   R.allyMaxHp = function (st) {
     return Math.max(1, Math.round(st.hp * R.ALLY.hpMul));
@@ -1323,6 +1453,10 @@ kbd {
   };
   R.thornsFor = function (st) {
     return Math.max(1, Math.round(st.dmg * 0.8));
+  };
+  /** Effective Boost cooldown for a stage (Barracuda's Swift shortens it). */
+  R.boostCooldown = function (st) {
+    return R.BOOST.cooldown * (st && st.boostCdMul ? st.boostCdMul : 1);
   };
   R.foodXpAt = function (baseXp, stage, isAlly) {
     let xp = Math.max(1, Math.round(baseXp * (1 + R.XP_STAGE_SCALE * stage)));
@@ -1393,14 +1527,21 @@ kbd {
  *   - You are a Clownfish (stage 0). Food gives XP. A full XP bar earns an Evolution Spark.
  *   - Spend a Spark to EVOLVE (next animal, full heal) or MULTIPLY (add a copy of yourself).
  *   - Clownfish bots (always stage 0) wander in packs. When one spots you or an ally it
- *     alerts its packmates and they chase and bite.
- *   - Hiding spots (anemone coves) conceal your whole school: bots cannot see or bite you,
- *     and you do not auto-attack while hidden. Boost (or leaving the cove) breaks cover;
- *     boosting out of hiding is an ambush strike with bonus damage.
- *   - The map has a sky band across the top. Winged stages (Flying Fish, Sea Eagle) can fly
- *     there, untouchable by underwater bots, and eat Sky Motes. Air-breathing stages (Beluga,
- *     Flying Fish, Sea Eagle) have an oxygen bar that drains underwater and refills in the
- *     sky or at the water's surface. At zero oxygen they start drowning.
+ *     alerts its packmates, chases and bites.
+ *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
+ *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
+ *   - Hiding places: 3 big seaweed patches, 2 large anemones, 2 small anemones. Each has a
+ *     maximum creature radius: big animals only fit in the seaweed, and the Sea Eagle is
+ *     too big to hide anywhere. Hidden means bots cannot see or bite you and you do not
+ *     auto-attack; Boost (or leaving) breaks cover, and boosting out is an ambush strike.
+ *   - The sky band across the top is air. Winged stages can fly there (safe from bots, eating
+ *     Sky Motes); air-breathing stages (Narwhal, Beluga, Flying Fish, Sea Eagle) have an
+ *     oxygen bar that drains underwater and refills in the sky, at the surface or on land.
+ *   - Islands hold two trees and a bush. Each plant grows one fruit every 5 seconds (some
+ *     fall to the ground). Only land-walking stages (Sea Turtle, Sea Eagle) can climb onto
+ *     an island; swimmers and clownfish bump into the shore. Fruit only feeds land-walkers.
+ *   - Defeated clownfish drop cartoon drumsticks worth a big chunk of XP.
+ *   - Blood Moon: recurring 4-minute event with +10% speed and double drumstick XP.
  */
 (function () {
   const R = globalThis.Reefborn;
@@ -1459,7 +1600,7 @@ kbd {
     if (state === 0) state = 1;
 
     const g = {
-      version: 2,
+      version: 3,
       seed,
       rngState: state,
       width,
@@ -1477,6 +1618,7 @@ kbd {
       sparksEarned: 0,
       totalXp: 0,
       foodEaten: 0,
+      fruitEaten: 0,
       botKills: 0,
       clonesMade: 0,
       evolves: 0,
@@ -1487,8 +1629,18 @@ kbd {
       // hiding
       hides: [],
       hideSpotId: 0, // spot the player is hidden in (0 = not hidden)
-      insideHideId: 0, // spot the player's body is inside, even if cover is suppressed
+      insideHideId: 0, // spot the player's body is inside, even if cover is suppressed or too small
       hideSuppressed: false, // true after an ambush boost until the player leaves the cove
+      lastTooBigSpot: 0,
+      // land & islands
+      islands: [],
+      plants: [],
+      fruits: [],
+      // Blood Moon event
+      bloodMoon: false,
+      moonLeft: 0,
+      moonNext: 0,
+      moonCount: 0,
       // oxygen / air
       breathWarned: false,
       drownWarned: false,
@@ -1509,9 +1661,11 @@ kbd {
     };
 
     g.player = makePlayer(g);
+    seedIslands(g);
     seedHides(g);
     seedFood(g);
     seedBots(g);
+    g.moonNext = randRange(g, R.MOON.firstMin, R.MOON.firstMax);
     return g;
   }
 
@@ -1540,6 +1694,7 @@ kbd {
       oxygen: 0,
       airborne: false,
       atSurface: false,
+      onLand: false,
       hidden: false,
       hitFlash: 0,
       lastHurt: -99,
@@ -1565,49 +1720,127 @@ kbd {
     };
   }
 
-  /** Pick hiding spots (anemone coves) spread across the water, away from the start. */
-  function seedHides(g) {
-    const H = R.HIDE;
-    g.hides = [];
-    const top = R.WATER.top + 230;
-    const bottom = g.height - 250;
+  /** Islands: sandy land with two trees and one bush each. Swimmers bump into the shore. */
+  function seedIslands(g) {
+    const I = R.ISLAND;
+    g.islands = [];
+    g.plants = [];
+    g.fruits = [];
+    const top = R.WATER.top + 260, bottom = g.height - 270;
     const cx = g.width / 2, cy = R.WATER.cy;
-    for (let i = 0; i < H.count; i++) {
+    for (let i = 0; i < I.count; i++) {
       let placed = false;
-      for (let attempt = 0; attempt < 400 && !placed; attempt++) {
-        const loose = attempt > 260;
-        const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
+      for (let attempt = 0; attempt < 500 && !placed; attempt++) {
+        const loose = attempt > 320;
+        const x = randRange(g, I.edgeMargin, g.width - I.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (Math.hypot(x - cx, y - cy) < I.startClear) continue;
         let ok = true;
-        for (const h of g.hides) {
-          const min = loose ? H.minSpacing * 0.62 : H.minSpacing;
-          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+        for (const isl of g.islands) {
+          const min = loose ? I.minSpacing * 0.72 : I.minSpacing;
+          if (Math.hypot(x - isl.x, y - isl.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
-        g.hides.push({ id: i + 1, x, y, r: H.radius, phase: rand(g) * TAU });
+        g.islands.push({ id: i + 1, x, y, r: I.radius });
         placed = true;
       }
       if (!placed) {
-        const a = (i / H.count) * TAU + 0.6;
-        g.hides.push({
-          id: i + 1,
-          x: cx + Math.cos(a) * (g.width * 0.28),
-          y: cy + Math.sin(a) * ((g.height - R.WORLD.skyH) * 0.28),
-          r: H.radius, phase: rand(g) * TAU,
+        g.islands.push({ id: i + 1, x: cx + (i === 0 ? -1 : 1) * (g.width * 0.3), y: cy + (i === 0 ? -150 : 190), r: I.radius });
+      }
+    }
+    const layout = [
+      { kind: 'tree', ox: -0.42, oy: -0.16 },
+      { kind: 'tree', ox: 0.38, oy: -0.26 },
+      { kind: 'bush', ox: 0.0, oy: 0.38 },
+    ];
+    for (const isl of g.islands) {
+      for (const L of layout) {
+        const s = L.kind === 'tree' ? 0.95 + rand(g) * 0.2 : 0.9 + rand(g) * 0.15;
+        g.plants.push({
+          id: g.plants.length + 1,
+          islandId: isl.id,
+          kind: L.kind,
+          x: isl.x + L.ox * isl.r,
+          y: isl.y + L.oy * isl.r,
+          s,
+          lift: (L.kind === 'tree' ? 26 : 9) * s,
+          phase: rand(g) * TAU,
+          timer: randRange(g, 1.0, R.FRUIT.produceEvery),
+          fruitId: 0,
         });
+      }
+    }
+    // one ripe fruit per island at the start so they look alive immediately
+    for (const isl of g.islands) {
+      const plants = g.plants.filter((p) => p.islandId === isl.id);
+      if (plants.length) spawnFruit(g, plants[Math.floor(rand(g) * plants.length) % plants.length]);
+    }
+  }
+
+  /** Hiding places: 3 big seaweed patches, 2 large anemones (maxR 36), 2 small anemones (maxR 26). */
+  function seedHides(g) {
+    const H = R.HIDE;
+    g.hides = [];
+    const top = R.WATER.top + 250, bottom = g.height - 280;
+    const cx = g.width / 2, cy = R.WATER.cy;
+    const groups = [];
+    for (const grp of H.groups) for (let k = 0; k < grp.count; k++) groups.push(grp);
+    let id = 1;
+    const clearOfIslands = (x, y, r) => {
+      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
+      return true;
+    };
+    for (const grp of groups) {
+      let placed = false;
+      for (let attempt = 0; attempt < 600 && !placed; attempt++) {
+        const loose = attempt > 380;
+        const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
+        const y = randRange(g, top, bottom);
+        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (!clearOfIslands(x, y, grp.r)) continue;
+        let ok = true;
+        for (const h of g.hides) {
+          const min = (loose ? H.minSpacing * 0.62 : H.minSpacing) + (grp.r + h.r) * 0.2;
+          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+        }
+        if (!ok) continue;
+        g.hides.push({ id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        placed = true;
+      }
+      if (!placed) {
+        // deterministic grid scan fallback with relaxed spacing
+        for (let gy = top + 130; gy < bottom && !placed; gy += 190) {
+          for (let gx = H.edgeMargin; gx < g.width - H.edgeMargin && !placed; gx += 220) {
+            if (Math.hypot(gx - cx, gy - cy) < H.startClear) continue;
+            if (!clearOfIslands(gx, gy, grp.r)) continue;
+            let ok = true;
+            for (const h of g.hides) if (Math.hypot(gx - h.x, gy - h.y) < 250) { ok = false; break; }
+            if (!ok) continue;
+            g.hides.push({ id: id++, x: gx, y: gy, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+            placed = true;
+          }
+        }
+        if (!placed) g.hides.push({ id: id++, x: cx, y: top + (id * 173) % (bottom - top), r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
       }
     }
   }
 
+  function hideKind(g, spotId) {
+    for (const h of g.hides) if (h.id === spotId) return h.kind;
+    return '';
+  }
+
   function randomFoodPos(g, type, minPlayerDist) {
     let x = 0, y = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       x = randRange(g, 36, g.width - 36);
       if (type.air) {
         y = randRange(g, R.WORLD.airFoodPad, R.WORLD.skyH - R.WORLD.airFoodPad);
       } else {
         y = randRange(g, R.WATER.top + 26, g.height - 30);
+        let blocked = false;
+        for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 34) { blocked = true; break; }
+        if (blocked) continue;
       }
       const dx = x - g.player.x, dy = y - g.player.y;
       if (dx * dx + dy * dy >= minPlayerDist * minPlayerDist) break;
@@ -1654,20 +1887,29 @@ kbd {
       packId,
       dead: false,
       phase: rand(g) * TAU,
+      // status effects
+      poisonT: 0,
+      poisonDps: 0,
+      poisonAcc: 0,
+      poisonSrcId: 0,
+      stunT: 0,
     };
     g.bots.push(b);
     return b;
   }
 
-  /** Spawn a pack of clownfish bots in the water, away from the player. */
+  /** Spawn a pack of clownfish bots in the water, away from the player and islands. */
   function spawnPackAway(g, size, minDist) {
     const m = 230;
     const top = R.WATER.top + 250;
     const bottom = g.height - 230;
     let cx = 0, cy = 0, found = false, bestD = -1, bx = 0, by = 0;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 30; i++) {
       const x = randRange(g, m, g.width - m);
       const y = randRange(g, top, bottom);
+      let inIsland = false;
+      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 130) { inIsland = true; break; }
+      if (inIsland) continue;
       const d = Math.hypot(x - g.player.x, y - g.player.y);
       if (d > bestD) { bestD = d; bx = x; by = y; }
       if (d >= minDist) { cx = x; cy = y; found = true; break; }
@@ -1708,6 +1950,12 @@ kbd {
     return best;
   }
 
+  /** Sea Eagle Dive: true while the entity is actively swimming downward. */
+  function isDiving(e, st) {
+    if (!st.dive) return false;
+    return e.vy > st.speed * 0.36 && e.vy > 40;
+  }
+
   function botsInArc(g, e, st, reachMul, arcMul) {
     const rm = reachMul || 1, am = arcMul || 1;
     const reach = e.r * st.reach * rm;
@@ -1736,15 +1984,22 @@ kbd {
     return null;
   }
 
+  /** Find any player-side entity (alive or recently defeated) by id; used for poison kill credit. */
+  function entityById(g, id) {
+    if (!id) return null;
+    if (g.player.id === id) return g.player;
+    for (const a of g.allies) if (a.id === id) return a;
+    return null;
+  }
+
   /**
    * Nearest alive player-side entity within range.
-   * Returns null while the player is hidden or flying above the water — bots cannot
-   * see or reach the school in either state.
-   * When visionLimit is true the range is min(maxRange, B.vision + target.r * 2),
-   * so bigger evolved animals are spotted from further away.
+   * Returns null while the player's school is hidden, flying above the water, or resting
+   * on an island — clownfish bots cannot see or reach them in any of those states.
+   * When visionLimit is true the range is min(maxRange, B.vision + target.r * B.visionPerRadius).
    */
   function nearestTarget(g, x, y, maxRange, visionLimit) {
-    if (g.player.hidden || g.player.airborne) return null;
+    if (g.player.hidden || g.player.airborne || g.player.onLand) return null;
     let best = null, bestD = Infinity;
     const B = R.BOT;
     const check = (t) => {
@@ -1841,14 +2096,19 @@ kbd {
     const n = g.allies.length + 1;
     const off = formationOffset(p.facing, p.r, g.allies.length, n);
     const hp = R.allyMaxHp(st);
+    let ax = p.x + off.x, ay = p.y + off.y;
+    if (!st.walks) {
+      // keep a new copy out of any island when spawning
+      for (const isl of g.islands) {
+        const dx = ax - isl.x, dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
+        if (d < minD) { ax = isl.x + (dx / d) * minD; ay = isl.y + (dy / d) * minD; }
+      }
+    }
     const a = {
       id: g.nextId++,
       kind: 'ally',
       stage: g.stage,
-      x: p.x + off.x,
-      y: p.y + off.y,
-      px: p.x + off.x,
-      py: p.y + off.y,
+      x: ax, y: ay, px: ax, py: ay,
       vx: 0, vy: 0,
       facing: p.facing,
       r: st.r,
@@ -1860,6 +2120,7 @@ kbd {
       pulseCd: 0.5,
       hitFlash: 0,
       dead: false,
+      onLand: false,
       phase: rand(g) * TAU,
     };
     clampEntity(g, a);
@@ -1870,26 +2131,28 @@ kbd {
   }
 
   /**
-   * Boost: a short dash. If not airborne it also strikes every bot in a wide arc
-   * for 1.5× damage (2× and "ambush" when used to break cover from hiding).
-   * Boosting while hidden makes you unhidden.
+   * Boost: a short dash. If submerged (not airborne, not on land) it also strikes every bot
+   * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
+   * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
+   * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
    */
   function boost(g) {
     if (!g || g.status !== 'playing') return { ok: false, reason: 'over' };
     const p = g.player;
     if (p.boostCd > 0) return { ok: false, reason: 'cooldown' };
     const B = R.BOOST;
+    const pst = R.STAGES[p.stage];
 
     let dx = g.lastMoveX, dy = g.lastMoveY;
     const ml = Math.hypot(dx, dy);
     if (ml > 0.15) { dx /= ml; dy /= ml; } else { dx = Math.cos(p.facing); dy = Math.sin(p.facing); }
 
     const ambush = !!p.hidden;
-    const airborne = R.isAirborne(p);
+    const noStrike = R.isAirborne(p) || !!p.onLand;
     if (ambush) {
       p.hidden = false;
       g.hideSpotId = 0;
-      g.hideSuppressed = true; // must leave the cove before it can hide you again
+      g.hideSuppressed = true; // must leave the spot before it can hide you again
       g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'boost' });
     }
 
@@ -1897,31 +2160,41 @@ kbd {
     p.boostDx = dx;
     p.boostDy = dy;
     p.boostT = B.dashTime;
-    p.boostCd = B.cooldown;
+    p.boostCd = R.boostCooldown(pst);
     p.vx = dx * B.dashSpeed;
     p.vy = dy * B.dashSpeed;
     g.boosts++;
     if (ambush) g.ambushes++;
 
     let hits = 0, killed = 0;
-    if (!airborne) {
-      const mult = ambush ? B.ambushMul : B.dmgMul;
+    let pierce = false, dive = false;
+    if (!noStrike) {
+      const baseMult = ambush ? B.ambushMul : B.dmgMul;
+      pierce = !!pst.pierce;
+      dive = !!pst.dive && dy > 0.36;
       const group = [p];
       for (const a of g.allies) if (!a.dead) group.push(a);
       for (const e of group) {
         const st = R.STAGES[e.stage];
+        const ePierce = !!st.pierce;
+        const eDive = !!st.dive && (e === p ? dy > 0.36 : e.vy > st.speed * 0.36);
+        let mult = baseMult;
+        if (ePierce) mult *= B.pierceMul;
+        if (eDive) mult *= st.diveMul;
         const base = e.kind === 'player' ? st.dmg : R.allyDmg(st);
         const dmg = Math.max(1, Math.round(base * mult));
-        const targets = botsInArc(g, e, st, B.reachMul, B.arcMul);
+        const targets = botsInArc(g, e, st, B.reachMul * (ePierce ? B.pierceReachMul : 1), B.arcMul);
+        const kb = B.knockback * (ePierce ? B.pierceKbMul : 1);
+        const extra = ePierce || eDive ? { pierce: ePierce, dive: eDive } : undefined;
         for (const b of targets) {
-          if (damageBot(g, e, b, dmg, 'boost', B.knockback)) killed++;
+          if (damageBot(g, e, b, dmg, 'boost', kb, extra)) killed++;
         }
         hits += targets.length;
         if (e.kind === 'player') e.biteCd = Math.max(e.biteCd, 0.28);
       }
     }
-    g.events.push({ type: 'boost', x: p.x, y: p.y, dirX: dx, dirY: dy, ambush, airborne, hits, killed });
-    return { ok: true, ambush, airborne, hits, killed };
+    g.events.push({ type: 'boost', x: p.x, y: p.y, dirX: dx, dirY: dy, ambush, airborne: R.isAirborne(p), onLand: !!p.onLand, hits, killed, pierce, dive });
+    return { ok: true, ambush, hits, killed, pierce, dive };
   }
 
   function endGame(g, reason) {
@@ -1931,6 +2204,29 @@ kbd {
     g.player.hp = 0;
     g.player.dead = true;
     g.events.push({ type: 'gameover', time: g.time, stage: g.stage, reason: g.overReason });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Status effects (poison & paralysis)
+  // ---------------------------------------------------------------------------
+
+  function applyPoison(g, bot, time, dps, source) {
+    if (bot.dead || !(time > 0) || !(dps > 0)) return;
+    const fresh = bot.poisonT <= 0;
+    const stronger = dps > bot.poisonDps + 0.01;
+    bot.poisonT = Math.max(bot.poisonT, time);
+    if (fresh || stronger) {
+      bot.poisonDps = Math.max(bot.poisonDps, dps);
+      bot.poisonSrcId = source ? source.id : 0;
+      g.events.push({ type: 'poisoned', x: bot.x, y: bot.y, dps: bot.poisonDps });
+    }
+  }
+
+  function applyStun(g, bot, time) {
+    if (bot.dead || !(time > 0)) return;
+    const fresh = bot.stunT <= 0;
+    bot.stunT = Math.min(R.STATUS.stunMax, Math.max(bot.stunT, time));
+    if (fresh) g.events.push({ type: 'stunned', x: bot.x, y: bot.y });
   }
 
   // ---------------------------------------------------------------------------
@@ -1969,7 +2265,15 @@ kbd {
       if (!oldest || f.id < oldest.id) oldest = f;
     }
     if (meatCount >= R.MEAT.max && oldest) oldest.eaten = true; // quietly retire the oldest drumstick
-    const f = makeFood(g, type, clamp(x, 30, g.width - 30), clamp(y, R.WATER.top + 20, g.height - 30));
+    let mx = clamp(x, 30, g.width - 30);
+    let my = clamp(y, R.WATER.top + 20, g.height - 30);
+    for (const isl of g.islands) {
+      const dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + 28;
+      if (d < minD) { mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD; }
+    }
+    mx = clamp(mx, 30, g.width - 30);
+    my = clamp(my, R.WATER.top + 20, g.height - 30);
+    const f = makeFood(g, type, mx, my);
     f.vx *= 0.5;
     f.vy *= 0.5;
     f.ttl = R.MEAT.ttl;
@@ -1987,7 +2291,7 @@ kbd {
     const xp = R.BOT.xpBase + g.player.stage * R.BOT.xpPerStage;
     let healed = 0;
     const kst = R.STAGES[killer.stage];
-    if (kst.feast && !killer.dead) {
+    if (kst && kst.feast && !killer.dead) {
       const before = killer.hp;
       killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * kst.feast)));
       healed = killer.hp - before;
@@ -1996,8 +2300,11 @@ kbd {
     addXp(g, xp);
   }
 
-  /** Returns true when the bot died. */
-  function damageBot(g, attacker, bot, dmg, cause, kbOverride) {
+  /**
+   * Damage a bot and apply the attacker's on-hit status effects (venom on bites/boosts,
+   * paralysis on bites/boosts/pulses). Returns true when the bot was defeated.
+   */
+  function damageBot(g, attacker, bot, dmg, cause, kbOverride, extra) {
     if (bot.dead) return false;
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
@@ -2007,10 +2314,21 @@ kbd {
     bot.vx += (dx / d) * kb;
     bot.vy += (dy / d) * kb;
     if (bot.state === 'wander' && !attacker.dead) aggro(g, bot, attacker, false, true);
-    g.events.push({ type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0 });
+    const hitEv = { type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0 };
+    if (extra) Object.assign(hitEv, extra);
+    g.events.push(hitEv);
     if (bot.hp <= 0) {
       killBot(g, attacker, bot, cause);
       return true;
+    }
+    const ast = attacker.stage !== undefined ? R.STAGES[attacker.stage] : null;
+    if (ast) {
+      if ((cause === 'bite' || cause === 'boost') && ast.venom && ast.venom.biteDps) {
+        applyPoison(g, bot, ast.venom.biteTime, ast.venom.biteDps, attacker);
+      }
+      if ((cause === 'bite' || cause === 'boost' || cause === 'pulse') && ast.paralyze) {
+        applyStun(g, bot, ast.paralyze.time);
+      }
     }
     return false;
   }
@@ -2043,11 +2361,55 @@ kbd {
       }
     }
     if (tst.thorns && !b.dead) damageBot(g, t, b, R.thornsFor(tst), 'thorns');
+    // Venomous touch: biting a Jellyfish or Stonefish poisons the biter.
+    if (tst.venom && tst.venom.touchDps && !b.dead) {
+      applyPoison(g, b, tst.venom.touchTime, tst.venom.touchDps, t);
+    }
   }
 
   // ---------------------------------------------------------------------------
   // Movement & AI
   // ---------------------------------------------------------------------------
+
+  /** Swimmers and bots cannot enter an island; push them out and let them slide along the shore. */
+  function resolveIslandCollision(g, e) {
+    const st = R.STAGES[e.stage];
+    if (st && st.walks) return;
+    for (const isl of g.islands) {
+      const dx = e.x - isl.x, dy = e.y - isl.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const minD = isl.r + e.r * 0.5;
+      if (d < minD) {
+        const nx = dx / d, ny = dy / d;
+        e.x = isl.x + nx * minD;
+        e.y = isl.y + ny * minD;
+        const vn = e.vx * nx + e.vy * ny;
+        if (vn < 0) { e.vx -= nx * vn; e.vy -= ny * vn; }
+      }
+    }
+  }
+
+  /** Is this entity standing on an island? Only stages with walks: true can. */
+  function computeOnLand(g, e) {
+    const st = R.STAGES[e.stage];
+    if (!st || !st.walks) return false;
+    for (const isl of g.islands) if (Math.hypot(e.x - isl.x, e.y - isl.y) <= isl.r - 6) return true;
+    return false;
+  }
+
+  function updateLand(g) {
+    const p = g.player;
+    const on = computeOnLand(g, p);
+    if (on !== !!p.onLand) {
+      p.onLand = on;
+      g.events.push({ type: on ? 'land' : 'sea', x: p.x, y: p.y });
+      if (on) {
+        // stepping ashore ends any hiding state and makes the cove forget you
+        g.hideSuppressed = false;
+      }
+    }
+    for (const a of g.allies) a.onLand = computeOnLand(g, a);
+  }
 
   /**
    * Formation slot for ally `index` of `count`, relative to the player.
@@ -2083,22 +2445,35 @@ kbd {
       p.vy = p.boostDy * bsp;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (!st.walks) resolveIslandCollision(g, p);
       clampEntity(g, p);
       return;
     }
 
-    const canFight = !p.hidden && !R.isAirborne(p);
+    const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
     const aim = canFight ? nearestBotInAim(g, p, st.reach * 1.28) : null;
     if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, aim.x - p.x), 15 * dt);
     const moving = Math.hypot(mx, my) > 0.05;
     if (!aim && moving) p.facing = turnToward(p.facing, Math.atan2(my, mx), 13 * dt);
     const k = moving ? 12 : 9;
     const a = 1 - Math.exp(-k * dt);
-    const sp = p.speed * (p.hidden ? R.HIDE.speedMul : 1);
+
+    // speed modifiers: Blood Moon, hiding (Anemone Home), walking on land, gliding in the sky
+    let speedMul = 1;
+    if (g.bloodMoon) speedMul *= R.MOON.speedMul;
+    if (p.hidden) {
+      const home = st.anemoneHome && hideKind(g, g.hideSpotId) === 'anemone';
+      speedMul *= home ? st.anemoneHome.speedMul : R.HIDE.speedMul;
+    }
+    if (p.onLand) speedMul *= R.ISLAND.landSpeedMul;
+    if (R.isAirborne(p) && st.airSpeedMul) speedMul *= st.airSpeedMul;
+
+    const sp = p.speed * speedMul;
     p.vx += (mx * sp - p.vx) * a;
     p.vy += (my * sp - p.vy) * a;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (!st.walks) resolveIslandCollision(g, p);
     clampEntity(g, p);
   }
 
@@ -2106,7 +2481,8 @@ kbd {
     const p = g.player;
     const n = g.allies.length;
     if (!n) return;
-    const canFight = !p.hidden && !R.isAirborne(p);
+    const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
+    const moonSpeed = g.bloodMoon ? R.MOON.speedMul : 1;
     for (let i = 0; i < n; i++) {
       const a = g.allies[i];
       if (a.dead) continue;
@@ -2121,7 +2497,9 @@ kbd {
       if (d > a.r * 0.3) {
         const arrive = clamp(d / (a.r * 1.0), 0.2, 1);
         const boostMul = p.boostT > 0 ? 2.4 : d > a.r * 2.2 ? 1.65 : 1.22;
-        const sp = st.speed * boostMul * arrive;
+        let sp = st.speed * moonSpeed * boostMul * arrive;
+        if (R.isAirborne(a) && st.airSpeedMul) sp *= st.airSpeedMul;
+        if (a.onLand) sp *= R.ISLAND.landSpeedMul;
         dvx = (dx / d) * sp;
         dvy = (dy / d) * sp;
       } else {
@@ -2134,6 +2512,7 @@ kbd {
       a.vy += (dvy - a.vy) * al;
       a.x += a.vx * dt;
       a.y += a.vy * dt;
+      if (!st.walks) resolveIslandCollision(g, a);
       clampEntity(g, a);
 
       const aim = canFight ? nearestBotInAim(g, a, st.reach * 1.28) : null;
@@ -2147,7 +2526,7 @@ kbd {
     const p = g.player;
     const group = [p];
     for (const a of g.allies) group.push(a);
-    const passive = p.hidden || p.airborne; // hidden or flying: cooldowns tick, but no attacks
+    const passive = p.hidden || p.airborne || p.onLand; // cooldowns tick, but no attacks
     for (const e of group) {
       if (e.dead) continue;
       const st = R.STAGES[e.stage];
@@ -2159,14 +2538,18 @@ kbd {
         const hits = botsInArc(g, e, st);
         if (hits.length) {
           e.biteCd = st.biteCd;
-          const dmg = e.kind === 'player' ? st.dmg : R.allyDmg(st);
+          const diving = isDiving(e, st);
+          let dmg = e.kind === 'player' ? st.dmg : R.allyDmg(st);
+          if (diving) dmg = Math.max(1, Math.round(dmg * st.diveMul));
           let killed = 0;
-          for (const b of hits) if (damageBot(g, e, b, dmg, 'bite')) killed++;
+          for (const b of hits) {
+            if (damageBot(g, e, b, dmg, 'bite', undefined, diving ? { dive: true } : undefined)) killed++;
+          }
           g.events.push({
             type: 'bite',
             x: e.x + Math.cos(e.facing) * e.r * 1.25,
             y: e.y + Math.sin(e.facing) * e.r * 1.25,
-            by: e.kind, hits: hits.length, killed,
+            by: e.kind, hits: hits.length, killed, dive: diving,
           });
         }
       }
@@ -2201,10 +2584,37 @@ kbd {
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       b.alertT = Math.max(0, b.alertT - dt);
 
+      // --- poison damage over time ---
+      if (b.poisonT > 0) {
+        b.poisonT = Math.max(0, b.poisonT - dt);
+        b.poisonAcc += b.poisonDps * dt;
+        const tick = R.STATUS.poisonTick;
+        while (b.poisonAcc >= tick && !b.dead) {
+          b.poisonAcc -= tick;
+          b.hp -= tick;
+          const deadNow = b.hp <= 0;
+          g.events.push({ type: 'hit', x: b.x, y: b.y, dmg: tick, cause: 'poison', target: 'bot', killed: deadNow });
+          if (deadNow) {
+            killBot(g, entityById(g, b.poisonSrcId) || g.player, b, 'poison');
+          }
+        }
+        if (b.dead) continue;
+        if (b.poisonT <= 0) { b.poisonDps = 0; b.poisonAcc = 0; b.poisonSrcId = 0; }
+      }
+
+      // --- paralysis: frozen in place, cannot move, bite or look around ---
+      if (b.stunT > 0) {
+        b.stunT = Math.max(0, b.stunT - dt);
+        const damp = Math.exp(-10 * dt);
+        b.vx *= damp;
+        b.vy *= damp;
+        continue;
+      }
+
       // --- perception / state switches ---
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
-        if (t && (g.player.hidden || g.player.airborne)) t = null;
+        if (t && (g.player.hidden || g.player.airborne || g.player.onLand)) t = null;
         if (t && dist(b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
         if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
@@ -2253,6 +2663,17 @@ kbd {
           else if (b.x > g.width - m) wx -= ((b.x - (g.width - m)) / m) * 1.6;
           if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
           else if (b.y > g.height - m) wy -= ((b.y - (g.height - m)) / m) * 1.6;
+          // steer around islands while wandering
+          for (const isl of g.islands) {
+            const ox = b.x - isl.x, oy = b.y - isl.y;
+            const od = Math.hypot(ox, oy) || 1;
+            const range = isl.r + 120;
+            if (od < range) {
+              const push = ((range - od) / range) * 1.9;
+              wx += (ox / od) * push;
+              wy += (oy / od) * push;
+            }
+          }
           const wl = Math.hypot(wx, wy) || 1;
           wx /= wl;
           wy /= wl;
@@ -2288,6 +2709,9 @@ kbd {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
+      // islands block swimmers (slide along the shore), then keep bots in the water
+      resolveIslandCollision(g, b);
+
       const loX = R.WORLD.pad + b.r, hiX = g.width - R.WORLD.pad - b.r;
       if (b.x < loX) { b.x = loX; if (b.vx < 0) b.vx = -b.vx * 0.4; }
       else if (b.x > hiX) { b.x = hiX; if (b.vx > 0) b.vx = -b.vx * 0.4; }
@@ -2303,40 +2727,50 @@ kbd {
   // ---------------------------------------------------------------------------
 
   /**
-   * Hiding spots: the whole school is hidden while the player is inside a cove and
-   * cover has not been broken by an ambush boost. After an ambush boost the cove stays
-   * "spent" (hideSuppressed) until the player leaves it.
+   * Hiding places: the whole school is hidden while the player is inside a spot that is
+   * big enough (player.r <= spot.maxR) and cover has not been broken by an ambush boost.
+   * Too-big creatures get a one-shot "hideTooBig" event when they swim into a spot.
    */
   function updateHide(g) {
     const p = g.player;
-    let insideId = 0;
-    for (const h of g.hides) {
-      if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r + p.r * 0.25) { insideId = h.id; break; }
+    let inside = null;
+    if (!p.onLand) {
+      for (const h of g.hides) {
+        if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { inside = h; break; }
+      }
     }
-    g.insideHideId = insideId;
-    if (insideId === 0) g.hideSuppressed = false;
-    const now = insideId !== 0 && !g.hideSuppressed;
+    g.insideHideId = inside ? inside.id : 0;
+    if (!inside) {
+      g.hideSuppressed = false;
+      g.lastTooBigSpot = 0;
+    } else if (p.r > inside.maxR) {
+      if (g.lastTooBigSpot !== inside.id) {
+        g.lastTooBigSpot = inside.id;
+        g.events.push({ type: 'hideTooBig', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind, playerR: p.r, maxR: inside.maxR });
+      }
+    }
+    const now = !!inside && p.r <= inside.maxR && !g.hideSuppressed;
     if (now && !p.hidden) {
       p.hidden = true;
-      g.hideSpotId = insideId;
-      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: insideId });
+      g.hideSpotId = inside.id;
+      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind });
     } else if (!now && p.hidden) {
       p.hidden = false;
       g.hideSpotId = 0;
-      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: insideId ? 'boost' : 'left' });
+      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: inside ? 'boost' : 'left' });
     }
   }
 
   /**
-   * Oxygen: air-breathing stages (Beluga, Flying Fish, Sea Eagle) refill while
-   * airborne in the sky band or at the water's surface, and drain underwater.
-   * At zero oxygen they start drowning (damage over time) until they reach air.
+   * Oxygen: air-breathing stages refill while flying in the sky band, at the water's
+   * surface or resting on an island, and drain underwater. At zero oxygen they start
+   * drowning (damage over time) until they reach air.
    */
   function updateBreath(g, dt) {
     const p = g.player;
     const st = R.STAGES[p.stage];
     p.airborne = R.isAirborne(p);
-    p.atSurface = p.airborne || (p.y - p.r <= R.WATER.top + R.WORLD.breathBand);
+    p.atSurface = p.airborne || p.onLand || (p.y - p.r <= R.WATER.top + R.WORLD.breathBand);
     if (!st.breathes) {
       p.oxygen = 0;
       g.drowning = false;
@@ -2389,7 +2823,7 @@ kbd {
   }
 
   // ---------------------------------------------------------------------------
-  // Food & spawning
+  // Food, fruit & spawning
   // ---------------------------------------------------------------------------
 
   function eatFood(g, collector, f) {
@@ -2397,14 +2831,18 @@ kbd {
     g.foodEaten++;
     let type = R.FOOD.types[0];
     for (const t of R.FOOD.types) if (t.key === f.key) { type = t; break; }
-    const xp = R.foodXpAt(type.xp, g.player.stage, collector.kind === 'ally');
-    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: f.key, by: collector.kind });
+    let xp = R.foodXpAt(type.xp, g.player.stage, collector.kind === 'ally');
+    const moonBoost = f.key === 'meat' && g.bloodMoon;
+    if (moonBoost) xp = Math.max(1, Math.round(xp * R.MOON.meatXpMul));
+    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: f.key, by: collector.kind, moon: moonBoost });
     addXp(g, xp);
   }
 
   function tryCollect(g, c, f, dt) {
-    // Sky Motes can only be eaten while flying; water food only while submerged.
+    // Sky Motes only for airborne flyers; water food only for submerged eaters;
+    // land-walkers standing on an island only munch fruit.
     if (!!f.air !== R.isAirborne(c)) return false;
+    if (c.onLand) return false;
     const dx = c.x - f.x, dy = c.y - f.y;
     const d2 = dx * dx + dy * dy;
     const eatR = c.r + f.r + 5;
@@ -2440,12 +2878,138 @@ kbd {
       if (f.x < x0) { f.x = x0; f.vx = Math.abs(f.vx); } else if (f.x > x1) { f.x = x1; f.vx = -Math.abs(f.vx); }
       if (f.y < y0) { f.y = y0; f.vy = Math.abs(f.vy); } else if (f.y > y1) { f.y = y1; f.vy = -Math.abs(f.vy); }
 
+      // water food drifts around islands instead of through them
+      if (!f.air) {
+        for (const isl of g.islands) {
+          const dx = f.x - isl.x, dy = f.y - isl.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const minD = isl.r + 16;
+          if (d < minD) {
+            const nx = dx / d, ny = dy / d;
+            f.x = isl.x + nx * minD;
+            f.y = isl.y + ny * minD;
+            const vn = f.vx * nx + f.vy * ny;
+            if (vn < 0) { f.vx -= nx * vn * 1.6; f.vy -= ny * vn * 1.6; }
+          }
+        }
+      }
+
       if (tryCollect(g, g.player, f, dt)) continue;
       for (const a of g.allies) {
         if (a.dead) continue;
         if (tryCollect(g, a, f, dt)) break;
       }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Islands, plants & fruit
+  // ---------------------------------------------------------------------------
+
+  /** Grow one fruit on a plant's canopy (held) or drop it nearby on the ground (falling). */
+  function spawnFruit(g, pl) {
+    if (g.fruits.some((f) => f.plantId === pl.id && !f.eaten)) return null;
+    const isl = g.islands.find((i) => i.id === pl.islandId);
+    const F = R.FRUIT;
+    const falling = rand(g) < F.fallChance;
+    const ang = rand(g) * TAU;
+    let x, y, fx, fy;
+    if (falling) {
+      const dd = randRange(g, F.fallDistMin, F.fallDistMax);
+      x = pl.x + Math.cos(ang) * dd;
+      y = pl.y + Math.sin(ang) * dd;
+      fx = pl.x; fy = pl.y - pl.lift;
+    } else {
+      const dd = randRange(g, 2, F.heldOffset * 0.65);
+      x = pl.x + Math.cos(ang) * dd * 1.35;
+      y = pl.y - pl.lift + Math.sin(ang) * dd * 0.6;
+      fx = x; fy = y;
+    }
+    if (isl) {
+      const dx = x - isl.x, dy = y - isl.y, d = Math.hypot(dx, dy) || 1;
+      const maxD = isl.r - 24;
+      if (d > maxD) { x = isl.x + (dx / d) * maxD; y = isl.y + (dy / d) * maxD; }
+    }
+    const f = {
+      id: g.nextId++,
+      plantId: pl.id,
+      islandId: pl.islandId,
+      x, y, fx, fy,
+      r: F.r,
+      phase: rand(g) * TAU,
+      state: falling ? 'falling' : 'held',
+      t: 0,
+      rot: randRange(g, -0.35, 0.35),
+      spin: randRange(g, -2.5, 2.5),
+      eaten: false,
+    };
+    g.fruits.push(f);
+    pl.fruitId = f.id;
+    g.events.push({ type: 'fruitGrow', x, y, falling, plantId: pl.id });
+    return f;
+  }
+
+  /** Every tree and bush grows one fruit every 5 seconds (if it has none); falling fruit lands. */
+  function updateFruits(g, dt) {
+    const F = R.FRUIT;
+    for (const pl of g.plants) {
+      pl.timer -= dt;
+      if (pl.timer <= 0) {
+        pl.timer = F.produceEvery;
+        const has = g.fruits.some((f) => f.plantId === pl.id && !f.eaten);
+        if (!has) spawnFruit(g, pl);
+      }
+    }
+    for (const f of g.fruits) {
+      if (f.eaten) continue;
+      if (f.state === 'falling') {
+        f.t += dt;
+        if (f.t >= F.fallTime) { f.t = F.fallTime; f.state = 'ground'; }
+      }
+    }
+  }
+
+  function eatFruit(g, c, f) {
+    f.eaten = true;
+    g.fruitEaten++;
+    for (const pl of g.plants) if (pl.id === f.plantId) pl.fruitId = 0;
+    const xp = R.foodXpAt(R.FRUIT.xp, g.player.stage, c.kind === 'ally');
+    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: 'fruit', by: c.kind });
+    addXp(g, xp);
+  }
+
+  /** Land-walkers standing on an island munch ripe fruit nearby; fruit rolls toward them. */
+  function collectFruits(g, dt) {
+    if (!g.fruits.length) return;
+    const F = R.FRUIT;
+    const group = [g.player];
+    for (const a of g.allies) group.push(a);
+    for (const c of group) {
+      if (c.dead || !c.onLand) continue;
+      const st = R.STAGES[c.stage];
+      if (!st.walks) continue;
+      for (const f of g.fruits) {
+        if (f.eaten || f.state === 'falling') continue;
+        const dx = c.x - f.x, dy = c.y - f.y;
+        const d2 = dx * dx + dy * dy;
+        const eatR = c.r + f.r + 10;
+        if (d2 <= eatR * eatR) { eatFruit(g, c, f); continue; }
+        const pullR = c.r * F.ripple + F.ripplePad;
+        if (d2 <= pullR * pullR && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const step = Math.min(d * 0.5, 130 * dt * (1 - d / pullR + 0.4));
+          let nx = f.x + (dx / d) * step, ny = f.y + (dy / d) * step;
+          const isl = g.islands.find((i) => i.id === f.islandId);
+          if (isl) {
+            const ox = nx - isl.x, oy = ny - isl.y, od = Math.hypot(ox, oy) || 1;
+            const maxD = isl.r - 16;
+            if (od > maxD) { nx = isl.x + (ox / od) * maxD; ny = isl.y + (oy / od) * maxD; }
+          }
+          f.x = nx; f.y = ny;
+        }
+      }
+    }
+    if (g.fruits.some((f) => f.eaten)) g.fruits = g.fruits.filter((f) => !f.eaten);
   }
 
   function countFood(g, key) {
@@ -2495,16 +3059,50 @@ kbd {
     }
   }
 
+  /** Blood Moon: starts after moonNext seconds, lasts MOON.duration, then a short break. */
+  function updateMoon(g, dt) {
+    const M = R.MOON;
+    if (g.bloodMoon) {
+      g.moonLeft = Math.max(0, g.moonLeft - dt);
+      if (g.moonLeft <= 0) {
+        g.bloodMoon = false;
+        g.moonNext = randRange(g, M.breakMin, M.breakMax);
+        g.events.push({ type: 'moonEnd' });
+      }
+    } else {
+      g.moonNext = Math.max(0, g.moonNext - dt);
+      if (g.moonNext <= 0) {
+        g.bloodMoon = true;
+        g.moonLeft = M.duration;
+        g.moonCount++;
+        g.events.push({ type: 'moonStart', duration: M.duration, meatXpMul: M.meatXpMul, speedMul: M.speedMul });
+      }
+    }
+  }
+
   function updateRegen(g, dt) {
     const p = g.player;
-    if (p.hp > 0 && p.hp < p.maxHp && g.time - p.lastHurt >= R.REGEN.delay) {
+    const st = R.STAGES[p.stage];
+    if (!(p.hp > 0 && p.hp < p.maxHp)) return;
+    if (g.time - p.lastHurt >= R.REGEN.delay) {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * R.REGEN.perSec * dt);
+    }
+    // Clownfish ability — Anemone Home: slowly heals while hidden in an anemone cove.
+    if (p.hidden && st.anemoneHome && hideKind(g, g.hideSpotId) === 'anemone') {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * st.anemoneHome.regenPerSec * dt);
     }
   }
 
   // ---------------------------------------------------------------------------
   // Main step
   // ---------------------------------------------------------------------------
+
+  function cleanup(g) {
+    if (g.allies.some((a) => a.dead)) g.allies = g.allies.filter((a) => !a.dead);
+    if (g.bots.some((b) => b.dead)) g.bots = g.bots.filter((b) => !b.dead);
+    if (g.food.some((f) => f.eaten)) g.food = g.food.filter((f) => !f.eaten);
+    if (g.fruits.some((f) => f.eaten)) g.fruits = g.fruits.filter((f) => !f.eaten);
+  }
 
   function step(g, dt, input) {
     if (!g || g.status !== 'playing') return g;
@@ -2526,6 +3124,7 @@ kbd {
 
     updatePlayerMovement(g, dt, mx, my);
     updateAlliesMovement(g, dt);
+    updateLand(g);
     updateHide(g);
     updateBreath(g, dt);
 
@@ -2534,14 +3133,15 @@ kbd {
       updateBots(g, dt);
       if (g.status === 'playing') {
         updateFood(g, dt);
+        collectFruits(g, dt);
+        updateFruits(g, dt);
         updateSpawns(g, dt);
         updateRegen(g, dt);
+        updateMoon(g, dt);
       }
     }
 
-    if (g.allies.some((a) => a.dead)) g.allies = g.allies.filter((a) => !a.dead);
-    if (g.bots.some((b) => b.dead)) g.bots = g.bots.filter((b) => !b.dead);
-    if (g.food.some((f) => f.eaten)) g.food = g.food.filter((f) => !f.eaten);
+    cleanup(g);
     return g;
   }
 
@@ -2594,6 +3194,12 @@ kbd {
     const f = dropMeat(g, x, y);
     return f ? f.id : 0;
   }
+  function debugGrowFruit(g, plantIndex) {
+    const pl = g.plants[plantIndex | 0];
+    if (!pl) return 0;
+    const f = spawnFruit(g, pl);
+    return f ? f.id : 0;
+  }
 
   function summary(g) {
     return {
@@ -2609,6 +3215,7 @@ kbd {
       sparksEarned: g.sparksEarned,
       totalXp: g.totalXp,
       foodEaten: g.foodEaten,
+      fruitEaten: g.fruitEaten,
       botKills: g.botKills,
       clonesMade: g.clonesMade,
       evolves: g.evolves,
@@ -2618,12 +3225,17 @@ kbd {
       alliesLost: g.alliesLost,
       bots: g.bots.length,
       food: g.food.length,
+      fruits: g.fruits.length,
       damageTaken: g.damageTaken,
       hp: +g.player.hp.toFixed(1),
       maxHp: g.player.maxHp,
       oxygen: +g.player.oxygen.toFixed(1),
       hidden: !!g.player.hidden,
       airborne: !!g.player.airborne,
+      onLand: !!g.player.onLand,
+      bloodMoon: g.bloodMoon,
+      moonLeft: +g.moonLeft.toFixed(1),
+      moons: g.moonCount,
     };
   }
 
@@ -2637,7 +3249,7 @@ kbd {
     botCap,
     formationOffset,
     summary,
-    _internals: { endGame, aggro, makeBot, spawnPackAway },
+    _internals: { endGame, aggro, makeBot, spawnPackAway, spawnFruit, entityById },
     debug: {
       spawnBot: debugSpawnBot,
       spawnBotNearPlayer: debugSpawnBotNearPlayer,
@@ -2646,6 +3258,7 @@ kbd {
       spawnFoodAt: debugSpawnFoodAt,
       clearBots: debugClearBots,
       dropMeat: debugDropMeat,
+      growFruit: debugGrowFruit,
     },
   };
 })();
@@ -2663,7 +3276,7 @@ kbd {
     eat: 0.045, spark: 0.05, evolve: 0.1, clone: 0.03, bite: 0.05, kill: 0.05,
     hurt: 0.07, thorns: 0.05, echo: 0.16, gale: 0.16, alert: 0.25, allyDown: 0.06,
     hide: 0.12, boost: 0.06, ambush: 0.06, breath: 0.18, breathLow: 0.6, drowning: 0.5, drown: 0.14,
-    meatDrop: 0.07, deny: 0.25, ui: 0.03, victory: 0, gameover: 0,
+    meatDrop: 0.07, moonStart: 0.5, moonEnd: 0.5, poison: 0.14, zap: 0.07, splash: 0.12, deny: 0.25, ui: 0.03, victory: 0, gameover: 0,
   };
 
   function createAudio() {
@@ -2752,11 +3365,12 @@ kbd {
         const now = actx.currentTime;
         eatCombo = now - lastEat < 0.38 ? Math.min(7, eatCombo + 1) : 0;
         lastEat = now;
-        const base = ev.key === 'golden' ? 760 : ev.key === 'roe' ? 630 : ev.key === 'meat' ? 690 : ev.key === 'mote' ? 820 : 540;
+        const base = ev.key === 'golden' ? 760 : ev.key === 'roe' ? 630 : ev.key === 'meat' ? 690 : ev.key === 'fruit' ? 720 : ev.key === 'mote' ? 820 : 540;
         const f = base * Math.pow(1.0595, eatCombo);
         tone('triangle', f, f * 1.42, 0, 0.085, 0.11);
         if (ev.key === 'golden' || ev.key === 'meat') tone('sine', f * 2, f * 2.6, 0.04, 0.16, 0.07);
         if (ev.key === 'mote') tone('sine', f * 1.5, f * 2.2, 0.03, 0.18, 0.05);
+        if (ev.key === 'fruit') tone('triangle', f * 1.5, f * 1.8, 0.05, 0.12, 0.06);
       },
       spark() {
         tone('triangle', 784, 784, 0, 0.14, 0.13);
@@ -2839,6 +3453,33 @@ kbd {
         tone('sine', 300, 470, 0, 0.09, 0.12);
         tone('sine', 470, 360, 0.07, 0.09, 0.08);
       },
+      moonStart() {
+        tone('sawtooth', 98, 196, 0, 0.9, 0.06);
+        tone('triangle', 196, 294, 0.15, 0.8, 0.07);
+        noise(0, 1.0, 0.05, 380, 1300, 1.2);
+        tone('sine', 587, 587, 0.5, 0.5, 0.08);
+        tone('sine', 880, 880, 0.62, 0.6, 0.07);
+      },
+      moonEnd() {
+        tone('sine', 660, 440, 0, 0.35, 0.08);
+        tone('sine', 440, 330, 0.2, 0.5, 0.06);
+      },
+      poison() {
+        // queasy bubbling hiss
+        noise(0, 0.22, 0.05, 900, 380, 2.2);
+        tone('sine', 240, 170, 0, 0.12, 0.07);
+        tone('sine', 300, 210, 0.1, 0.14, 0.06);
+      },
+      zap() {
+        // quick cartoon electric crackle
+        for (let i = 0; i < 4; i++) tone('square', 1800 - i * 260, 900 - i * 120, i * 0.035, 0.045, 0.045);
+        noise(0, 0.12, 0.08, 2600, 900, 1.8);
+        tone('sawtooth', 140, 90, 0, 0.14, 0.09);
+      },
+      splash() {
+        noise(0, 0.26, 0.09, 400, 1500, 1.1);
+        tone('sine', 280, 150, 0.02, 0.16, 0.07);
+      },
       alert() {
         tone('square', 880, 880, 0, 0.045, 0.038);
         tone('square', 1100, 1100, 0.06, 0.05, 0.038);
@@ -2906,9 +3547,9 @@ kbd {
   const clamp = R.clamp;
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  const STAGE_ZOOM = [1, 0.96, 0.92, 0.88, 0.84, 0.81, 0.78, 0.75, 0.72];
-  const STAGE_COLORS = ['#ffb347', '#ffd76a', '#6fe0a8', '#8fd8ff', '#c3d8ef', '#f4f8ff', '#e3f4ff', '#6fc4ff', '#ffd27a'];
-  const FOOD_COLORS = { plankton: '#7ef7c8', roe: '#ffb454', golden: '#ffe36e', mote: '#bfe9ff', meat: '#ff9a86' };
+  const STAGE_ZOOM = [1, 0.965, 0.93, 0.9, 0.875, 0.85, 0.825, 0.8, 0.78, 0.76, 0.74, 0.72, 0.7];
+  const STAGE_COLORS = ['#ffb347', '#ffd76a', '#6fe0a8', '#ff9ad5', '#8fd8ff', '#e0b87a', '#c3d8ef', '#ffe66d', '#f4f8ff', '#9fd8ff', '#e3f4ff', '#6fc4ff', '#ffd27a'];
+  const FOOD_COLORS = { plankton: '#7ef7c8', roe: '#ffb454', golden: '#ffe36e', mote: '#bfe9ff', meat: '#ff9a86', fruit: '#ff9a8a' };
   const CORAL_COLORS = ['#ff6f9c', '#ff9a3d', '#b07cff', '#ffd23f', '#2fe0c0'];
   const STAR_COLORS = ['#ff7b7b', '#ffb02e', '#c07cff'];
   const SHELL_COLORS = ['#ffe9d6', '#ffd0e0', '#cfe9ff'];
@@ -2917,8 +3558,9 @@ kbd {
   const GRASS_COLORS = ['#3fd69b', '#2fc7b4', '#63e07a'];
   // [width, height] divisors for fitting each species into a portrait canvas.
   const PORTRAIT_FIT = {
-    clownfish: [3.9, 2.4], pufferfish: [3.2, 2.9], turtle: [3.7, 2.6], barracuda: [4.5, 2.1],
-    shark: [4.2, 3.1], orca: [3.9, 3.2], beluga: [4.0, 2.9], flyingfish: [2.8, 4.9], seaeagle: [3.5, 4.8],
+    clownfish: [3.9, 2.4], pufferfish: [3.2, 2.9], turtle: [3.7, 2.6], jellyfish: [4.3, 3.1], barracuda: [4.5, 2.1],
+    stonefish: [3.5, 2.9], shark: [4.2, 3.1], eel: [4.3, 2.8], orca: [3.9, 3.2], narwhal: [5.0, 2.9],
+    beluga: [4.0, 2.9], flyingfish: [2.8, 4.9], seaeagle: [3.5, 4.8],
   };
 
   // ---------------------------------------------------------------------------
@@ -3688,9 +4330,330 @@ kbd {
     }
   }
 
+  function drawJellyfish(ctx, u, o) {
+    const t = o.time;
+    const line = '#3a1550';
+    const lw = Math.max(1.5, u * 0.12);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const sway = t * (3.2 + o.speed * 0.012) + o.phase;
+    const tentacles = [
+      { y: -0.48, col: '#ff8ad4', len: 1.75, amp: 0.24, ph: 0.3, w: 0.1 },
+      { y: -0.24, col: '#c88bff', len: 2.05, amp: 0.3, ph: 1.4, w: 0.115 },
+      { y: 0.02, col: '#ff9ad9', len: 1.9, amp: 0.26, ph: 2.6, w: 0.11 },
+      { y: 0.28, col: '#b07cff', len: 2.1, amp: 0.3, ph: 3.5, w: 0.115 },
+      { y: 0.5, col: '#ff7ac8', len: 1.7, amp: 0.22, ph: 4.6, w: 0.1 },
+    ];
+    const traceTentacle = (te) => {
+      const x0 = -u * 0.42, y0 = te.y * u;
+      const N = 7;
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const k = i / N;
+        pts.push({
+          x: x0 - u * te.len * k * 0.95,
+          y: y0 + Math.sin(sway + te.ph + k * 5.2) * u * te.amp * k + y0 * (1 - k) * 0.2,
+        });
+      }
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < N; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      ctx.lineTo(pts[N].x, pts[N].y);
+      return pts;
+    };
+    for (const te of tentacles) {
+      ctx.strokeStyle = line; ctx.lineWidth = u * te.w + lw * 1.6;
+      traceTentacle(te); ctx.stroke();
+      ctx.strokeStyle = te.col; ctx.lineWidth = u * te.w;
+      const pts = traceTentacle(te); ctx.stroke();
+      ctx.fillStyle = '#fff0c2';
+      ctx.beginPath(); ctx.arc(pts[7].x, pts[7].y, u * 0.075, 0, TAU); ctx.fill();
+    }
+    // translucent bell with a scalloped rim
+    const pulse = 1 + Math.sin(t * 4 + o.phase) * 0.04;
+    const bellPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(u * 0.98, 0);
+      ctx.bezierCurveTo(u * 1.02, -u * 0.7, u * 0.5, -u * 0.96, 0, -u * 0.94);
+      ctx.bezierCurveTo(-u * 0.55, -u * 0.92, -u * 1.02, -u * 0.55, -u * 0.96, 0);
+      ctx.quadraticCurveTo(-u * 0.8, u * 0.26, -u * 0.62, u * 0.1);
+      ctx.quadraticCurveTo(-u * 0.44, u * 0.32, -u * 0.22, u * 0.1);
+      ctx.quadraticCurveTo(0, u * 0.34, u * 0.22, u * 0.1);
+      ctx.quadraticCurveTo(u * 0.44, u * 0.32, u * 0.62, u * 0.1);
+      ctx.quadraticCurveTo(u * 0.82, u * 0.26, u * 0.98, 0);
+      ctx.closePath();
+    };
+    ctx.save(); ctx.scale(pulse, 2 - pulse);
+    bellPath(); ctx.fillStyle = '#ff9ad8'; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createRadialGradient(u * 0.2, -u * 0.35, u * 0.05, 0, -u * 0.1, u * 1.15);
+    g.addColorStop(0, '#ffe6f7'); g.addColorStop(0.45, '#ff9ad8'); g.addColorStop(1, '#b072f0');
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.2, -u * 1.1, u * 2.4, u * 2.2);
+    ctx.fillStyle = 'rgba(255,255,255,.45)';
+    for (const s of [[-0.45, -0.5, 0.12], [0.1, -0.66, 0.08], [0.5, -0.4, 0.1], [-0.1, -0.28, 0.07], [-0.72, -0.15, 0.08]]) {
+      ctx.beginPath(); ctx.arc(u * s[0], u * s[1], u * s[2], 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    bellPath(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    // cute face
+    drawEye(ctx, u * 0.42, -u * 0.2, u * 0.2, u * 0.1, line, false);
+    drawEye(ctx, u * 0.74, -u * 0.12, u * 0.15, u * 0.075, line, false);
+    ctx.fillStyle = 'rgba(255,130,170,.45)';
+    ctx.beginPath(); ctx.ellipse(u * 0.2, u * 0.02, u * 0.15, u * 0.085, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = lw * 0.8;
+    ctx.beginPath(); ctx.moveTo(u * 0.72, u * 0.12); ctx.quadraticCurveTo(u * 0.5, u * 0.28, u * 0.32, u * 0.16); ctx.stroke();
+  }
+
+  function drawStonefish(ctx, u, o) {
+    const t = o.time;
+    const wag = Math.sin(t * (5 + o.speed * 0.012) + o.phase) * 0.22;
+    const line = '#3b2410';
+    const body = '#c9985b';
+    const bodyDark = '#946b39';
+    const belly = '#eed7a8';
+    const fin = '#b3824a';
+    const spike = '#ffe9b8';
+    const venom = '#ff6f8a';
+    const lw = Math.max(1.5, u * 0.125);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const bodyPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(u * 1.05, u * 0.04);
+      ctx.bezierCurveTo(u * 1.12, -u * 0.46, u * 0.5, -u * 0.82, -u * 0.1, -u * 0.8);
+      ctx.bezierCurveTo(-u * 0.7, -u * 0.78, -u * 1.02, -u * 0.42, -u * 1.02, 0);
+      ctx.bezierCurveTo(-u * 1.02, u * 0.44, -u * 0.66, u * 0.8, -u * 0.08, u * 0.8);
+      ctx.bezierCurveTo(u * 0.5, u * 0.8, u * 1.1, u * 0.5, u * 1.05, u * 0.04);
+      ctx.closePath();
+    };
+    // tail
+    ctx.save(); ctx.translate(-u * 0.96, 0); ctx.rotate(wag);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-u * 0.56, -u * 0.42); ctx.quadraticCurveTo(-u * 0.36, 0, -u * 0.56, u * 0.42); ctx.closePath();
+    ctx.fillStyle = fin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    // venom-tipped dorsal spines
+    for (let i = 0; i < 6; i++) {
+      const bx = (-0.62 + i * 0.24) * u;
+      const h = (0.34 + 0.16 * Math.sin((i / 5) * Math.PI)) * u;
+      ctx.beginPath();
+      ctx.moveTo(bx - u * 0.1, -u * 0.66);
+      ctx.lineTo(bx + u * 0.02, -u * 0.68 - h);
+      ctx.lineTo(bx + u * 0.12, -u * 0.62);
+      ctx.closePath();
+      ctx.fillStyle = spike; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw * 0.85; ctx.stroke();
+      ctx.fillStyle = venom;
+      ctx.beginPath(); ctx.arc(bx + u * 0.03, -u * 0.68 - h + u * 0.05, u * 0.055, 0, TAU); ctx.fill();
+    }
+    // pectoral fins like stubby legs
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(u * 0.3, side * u * 0.5);
+      ctx.quadraticCurveTo(u * 0.42, side * u * 1.02, -u * 0.12, side * u * 0.98);
+      ctx.quadraticCurveTo(u * 0.0, side * u * 0.7, -u * 0.06, side * u * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = fin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    }
+    // lumpy body
+    bodyPath(); ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(0, -u * 0.82, 0, u * 0.8);
+    g.addColorStop(0, bodyDark); g.addColorStop(0.42, 'rgba(150,105,55,0)'); g.addColorStop(0.7, belly); g.addColorStop(1, '#f7e6c0');
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.2, -u * 0.9, u * 2.4, u * 1.8);
+    ctx.fillStyle = 'rgba(90,55,20,.38)';
+    for (const s of [[-0.5, -0.35, 0.16], [-0.1, -0.52, 0.11], [0.3, -0.45, 0.12], [-0.72, 0.12, 0.12], [0.05, 0.0, 0.1], [0.5, 0.22, 0.09], [-0.3, 0.4, 0.1]]) {
+      ctx.beginPath(); ctx.arc(u * s[0], u * s[1], u * s[2], 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,235,190,.35)';
+    for (const s of [[-0.58, -0.5, 0.07], [0.02, -0.62, 0.05], [0.42, -0.32, 0.06], [-0.3, -0.15, 0.05]]) {
+      ctx.beginPath(); ctx.arc(u * s[0], u * s[1], u * s[2], 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    bodyPath(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    // grumpy-cute face
+    drawEye(ctx, u * 0.62, -u * 0.24, u * 0.2, u * 0.1, line, false);
+    drawEye(ctx, u * 0.66, u * 0.24, u * 0.17, u * 0.085, line, false);
+    ctx.strokeStyle = line; ctx.lineWidth = lw * 0.9;
+    ctx.beginPath(); ctx.moveTo(u * 0.62, -u * 0.46); ctx.lineTo(u * 0.86, -u * 0.38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(u * 0.64, u * 0.46); ctx.lineTo(u * 0.86, u * 0.38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(u * 0.98, u * 0.04); ctx.quadraticCurveTo(u * 0.88, u * 0.2, u * 0.72, u * 0.14); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,120,150,.35)';
+    ctx.beginPath(); ctx.ellipse(u * 0.42, u * 0.08, u * 0.16, u * 0.1, 0, 0, TAU); ctx.fill();
+  }
+
+  function drawElectricEel(ctx, u, o) {
+    const t = o.time;
+    const line = '#0a2540';
+    const body = '#3f6e9e';
+    const bodyDark = '#244a72';
+    const belly = '#ffe066';
+    const lw = Math.max(1.5, u * 0.12);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const swim = t * (4.6 + o.speed * 0.012) + o.phase;
+    const N = 12;
+    const xStart = -u * 1.72, xEnd = u * 0.5;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i / N;
+      const x = xStart + (xEnd - xStart) * k;
+      const env = Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.9 + 0.1);
+      const y = Math.sin(k * 5.4 - swim) * u * 0.24 * (0.25 + 0.75 * env);
+      pts.push({ x, y });
+    }
+    const widthAt = (k) => u * (0.12 + 0.3 * Math.pow(k, 0.75));
+    const strokeBody = (extra, color, widthMul) => {
+      ctx.strokeStyle = color;
+      for (let i = 0; i < N; i++) {
+        const k = (i + 0.5) / N;
+        ctx.lineWidth = widthAt(k) * 2 * widthMul + extra;
+        ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y); ctx.stroke();
+      }
+    };
+    strokeBody(lw * 2, line, 1); // ink silhouette
+    strokeBody(0, body, 1);
+    strokeBody(0, bodyDark, 0.42); // back shading
+    strokeBody(0, belly, 0.34); // bright belly stripe
+    // dark spots along the back
+    ctx.fillStyle = 'rgba(10,40,70,.5)';
+    for (let i = 2; i < N - 1; i += 2) {
+      const k = i / N;
+      ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y - widthAt(k) * 0.45, u * 0.07, 0, TAU); ctx.fill();
+    }
+    // yellow tail fan
+    const tail = pts[0], tailNext = pts[1];
+    const ta = Math.atan2(tail.y - tailNext.y, tail.x - tailNext.x);
+    ctx.save(); ctx.translate(tail.x, tail.y); ctx.rotate(ta);
+    ctx.beginPath();
+    ctx.moveTo(u * 0.05, 0);
+    ctx.quadraticCurveTo(-u * 0.22, -u * 0.34, -u * 0.5, -u * 0.36);
+    ctx.quadraticCurveTo(-u * 0.36, 0, -u * 0.5, u * 0.36);
+    ctx.quadraticCurveTo(-u * 0.22, u * 0.34, u * 0.05, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd84d'; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    // head
+    const neck = pts[N];
+    const headX = u * 0.9, headY = neck.y * 0.72;
+    const ang = Math.atan2(neck.y - pts[N - 1].y, neck.x - pts[N - 1].x);
+    ctx.save(); ctx.translate(headX, headY); ctx.rotate(ang * 0.7);
+    ctx.beginPath(); ctx.ellipse(0, 0, u * 0.5, u * 0.36, 0, 0, TAU);
+    ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = belly;
+    ctx.beginPath(); ctx.ellipse(u * 0.06, u * 0.2, u * 0.4, u * 0.2, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = line; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.ellipse(0, 0, u * 0.5, u * 0.36, 0, 0, TAU); ctx.stroke();
+    drawEye(ctx, u * 0.16, -u * 0.14, u * 0.17, u * 0.085, line, false);
+    ctx.fillStyle = 'rgba(255,120,160,.4)';
+    ctx.beginPath(); ctx.ellipse(u * 0.02, u * 0.06, u * 0.14, u * 0.08, 0, 0, TAU); ctx.fill();
+    // toothy grin
+    ctx.strokeStyle = line; ctx.lineWidth = lw * 0.85;
+    ctx.beginPath(); ctx.moveTo(u * 0.46, u * 0.06); ctx.quadraticCurveTo(u * 0.24, u * 0.26, -u * 0.02, u * 0.2); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 3; i++) {
+      const tx = u * (0.34 - i * 0.12);
+      ctx.beginPath(); ctx.moveTo(tx, u * 0.1); ctx.lineTo(tx - u * 0.05, u * 0.22); ctx.lineTo(tx + u * 0.05, u * 0.18); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // crackling sparks along the body
+    ctx.strokeStyle = 'rgba(255,236,110,' + (0.65 + 0.35 * Math.sin(t * 12 + o.phase)).toFixed(3) + ')';
+    ctx.lineWidth = Math.max(1.6, u * 0.06);
+    for (const idx of [3, 6, 9]) {
+      const k = idx / N;
+      const sx = pts[idx].x, sy = pts[idx].y;
+      const w = widthAt(k);
+      ctx.beginPath();
+      ctx.moveTo(sx - u * 0.16, sy - w - u * 0.24);
+      ctx.lineTo(sx, sy - w - u * 0.1);
+      ctx.lineTo(sx - u * 0.08, sy - w + u * 0.04);
+      ctx.lineTo(sx + u * 0.08, sy - w + u * 0.2);
+      ctx.stroke();
+    }
+  }
+
+  function drawNarwhal(ctx, u, o) {
+    const t = o.time;
+    const wag = Math.sin(t * (4.8 + o.speed * 0.012) + o.phase) * 0.22;
+    const line = '#12344f';
+    const body = '#8fb3d9';
+    const fin = '#7ea3cb';
+    const belly = '#d7e8f7';
+    const lw = Math.max(1.5, u * 0.115);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const bodyPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(u * 1.1, 0);
+      ctx.bezierCurveTo(u * 1.26, -u * 0.4, u * 0.84, -u * 0.72, u * 0.12, -u * 0.66);
+      ctx.quadraticCurveTo(-u * 0.5, -u * 0.58, -u * 1.06, -u * 0.18);
+      ctx.lineTo(-u * 1.06, u * 0.18);
+      ctx.quadraticCurveTo(-u * 0.5, u * 0.56, u * 0.15, u * 0.64);
+      ctx.bezierCurveTo(u * 0.86, u * 0.7, u * 1.24, u * 0.4, u * 1.1, 0);
+      ctx.closePath();
+    };
+    // fluke
+    ctx.save(); ctx.translate(-u * 1.02, 0); ctx.rotate(wag);
+    ctx.beginPath();
+    ctx.moveTo(0, -u * 0.16);
+    ctx.quadraticCurveTo(-u * 0.28, -u * 0.5, -u * 0.78, -u * 0.92);
+    ctx.quadraticCurveTo(-u * 0.52, -u * 0.36, -u * 0.38, 0);
+    ctx.quadraticCurveTo(-u * 0.52, u * 0.36, -u * 0.78, u * 0.92);
+    ctx.quadraticCurveTo(-u * 0.28, u * 0.5, 0, u * 0.16);
+    ctx.closePath();
+    ctx.fillStyle = fin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    // short rounded flippers (no dorsal fin, like its beluga cousin)
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(u * 0.38, side * u * 0.44); ctx.rotate(side * (0.55 + Math.sin(t * 6 + o.phase) * 0.14));
+      ctx.beginPath(); ctx.ellipse(-u * 0.02, side * u * 0.3, u * 0.23, u * 0.34, 0, 0, TAU);
+      ctx.fillStyle = fin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+      ctx.restore();
+    }
+    // long spiral tusk, drawn before the body so the head overlaps its base
+    ctx.beginPath();
+    ctx.moveTo(u * 0.86, -u * 0.13);
+    ctx.lineTo(u * 2.32, -u * 0.035);
+    ctx.lineTo(u * 2.32, u * 0.035);
+    ctx.lineTo(u * 0.86, u * 0.13);
+    ctx.closePath();
+    const tg = ctx.createLinearGradient(u * 0.86, 0, u * 2.32, 0);
+    tg.addColorStop(0, '#ffe6a8'); tg.addColorStop(0.6, '#fff6d8'); tg.addColorStop(1, '#ffffff');
+    ctx.fillStyle = tg; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw * 0.95; ctx.stroke();
+    ctx.strokeStyle = 'rgba(150,105,40,.55)'; ctx.lineWidth = lw * 0.55;
+    for (let i = 0; i < 5; i++) {
+      const tx = u * (1.14 + i * 0.24);
+      ctx.beginPath(); ctx.moveTo(tx, -u * (0.088 - i * 0.012)); ctx.lineTo(tx + u * 0.08, u * (0.078 - i * 0.011)); ctx.stroke();
+    }
+    // body
+    bodyPath(); ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(0, -u * 0.72, 0, u * 0.72);
+    g.addColorStop(0, '#b6d2ee');
+    g.addColorStop(0.35, 'rgba(140,180,220,0)');
+    g.addColorStop(0.62, 'rgba(215,232,247,.5)');
+    g.addColorStop(1, belly);
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.3, -u * 0.8, u * 2.8, u * 1.6);
+    ctx.fillStyle = 'rgba(60,105,150,.35)';
+    for (const s of [[-0.55, -0.34, 0.1], [-0.2, -0.46, 0.08], [0.2, -0.42, 0.09], [-0.8, -0.05, 0.08], [0.5, -0.36, 0.07], [-0.35, 0.02, 0.06]]) {
+      ctx.beginPath(); ctx.arc(u * s[0], u * s[1], u * s[2], 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    bodyPath(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    // smile, blush, eye
+    ctx.strokeStyle = line; ctx.lineWidth = lw * 0.9;
+    ctx.beginPath(); ctx.moveTo(u * 1.08, u * 0.14); ctx.quadraticCurveTo(u * 0.88, u * 0.34, u * 0.64, u * 0.24); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,140,170,.4)';
+    ctx.beginPath(); ctx.ellipse(u * 0.66, u * 0.08, u * 0.15, u * 0.09, 0, 0, TAU); ctx.fill();
+    drawEye(ctx, u * 0.72, -u * 0.2, u * 0.14, u * 0.07, line, false);
+  }
+
   function drawFish(ctx, key, u, o) {
     switch (key) {
       case 'pufferfish': drawPufferfish(ctx, u, o); break;
+      case 'jellyfish': drawJellyfish(ctx, u, o); break;
+      case 'stonefish': drawStonefish(ctx, u, o); break;
+      case 'eel': drawElectricEel(ctx, u, o); break;
+      case 'narwhal': drawNarwhal(ctx, u, o); break;
       case 'turtle': drawTurtle(ctx, u, o); break;
       case 'barracuda': drawBarracuda(ctx, u, o); break;
       case 'shark': drawShark(ctx, u, o); break;
@@ -3721,7 +4684,7 @@ kbd {
       decor: null, decorSeed: null,
       sprites: null,
       reducedMotion: false,
-      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null,
+      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null, skyGradRed: null,
     };
 
     function makeSprites() {
@@ -3758,7 +4721,7 @@ kbd {
 
     // --- decor -----------------------------------------------------------------
 
-    function buildDecor(seed) {
+    function buildDecor(seed, game) {
       const hash = (R.Rng.hashSeed(seed) ^ 0x9e3779b9) >>> 0;
       const r = mulberry32(hash);
       const W = R.WORLD.width, H = R.WORLD.height;
@@ -3766,6 +4729,13 @@ kbd {
       const items = [], vents = [], border = [], clouds = [];
       const rr2 = (a, b) => a + (b - a) * r();
       const away = (x, y, m) => Math.hypot(x - W / 2, y - R.WATER.cy) > m;
+      const islands = (game && game.islands) || [];
+      const hides = (game && game.hides) || [];
+      const blocked = (x, y, padIsland, padHide) => {
+        for (const isl of islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + (padIsland === undefined ? 30 : padIsland)) return true;
+        for (const h of hides) if (Math.hypot(x - h.x, y - h.y) < h.r + (padHide === undefined ? 14 : padHide)) return true;
+        return false;
+      };
       const wy = (lo, hi) => rr2(lo, hi);
 
       // sky band: drifting clouds
@@ -3776,46 +4746,52 @@ kbd {
         });
       }
 
-      for (let i = 0; i < 26; i++) {
-        items.push({ type: 'patch', x: rr2(60, W - 60), y: wy(waterTop + 30, H - 40), rx: rr2(110, 260), ry: rr2(60, 140), rot: rr2(0, Math.PI), tone: r() < 0.5 ? 0 : 1, alpha: rr2(0.05, 0.11) });
-      }
-      for (let i = 0; i < 90; i++) {
-        items.push({ type: 'grass', x: rr2(50, W - 50), y: wy(waterTop + 20, H - 30), h: rr2(16, 34), n: 3 + Math.floor(r() * 4), hue: Math.floor(r() * 3), phase: rr2(0, TAU), alpha: rr2(0.3, 0.55) });
-      }
       let guard = 0;
-      for (let i = 0; i < 30 && guard++ < 400; i++) {
+      for (let i = 0; i < 26 && guard++ < 800; i++) {
+        const x = rr2(60, W - 60), y = wy(waterTop + 30, H - 40);
+        if (blocked(x, y, 20, 6)) { i--; continue; }
+        items.push({ type: 'patch', x, y, rx: rr2(110, 260), ry: rr2(60, 140), rot: rr2(0, Math.PI), tone: r() < 0.5 ? 0 : 1, alpha: rr2(0.05, 0.11) });
+      }
+      guard = 0;
+      for (let i = 0; i < 90 && guard++ < 800; i++) {
+        const x = rr2(50, W - 50), y = wy(waterTop + 20, H - 30);
+        if (blocked(x, y, 16, 8)) { i--; continue; }
+        items.push({ type: 'grass', x, y, h: rr2(16, 34), n: 3 + Math.floor(r() * 4), hue: Math.floor(r() * 3), phase: rr2(0, TAU), alpha: rr2(0.3, 0.55) });
+      }
+      guard = 0;
+      for (let i = 0; i < 30 && guard++ < 800; i++) {
         const x = rr2(60, W - 60), y = wy(waterTop + 40, H - 50);
-        if (!away(x, y, 170)) { i--; continue; }
+        if (!away(x, y, 170) || blocked(x, y, 36, 20)) { i--; continue; }
         items.push({ type: 'rock', x, y, r: rr2(14, 38), seed: r(), tone: Math.floor(r() * 3) });
       }
       guard = 0;
-      for (let i = 0; i < 44 && guard++ < 400; i++) {
+      for (let i = 0; i < 44 && guard++ < 800; i++) {
         const x = rr2(60, W - 60), y = wy(waterTop + 90, H - 40);
-        if (!away(x, y, 210)) { i--; continue; }
+        if (!away(x, y, 210) || blocked(x, y, 40, 26)) { i--; continue; }
         items.push({ type: 'kelp', x, y, h: rr2(55, 120), n: 2 + Math.floor(r() * 2), hue: Math.floor(r() * 2), phase: rr2(0, TAU), sway: rr2(0.7, 1.3) });
       }
       guard = 0;
-      for (let i = 0; i < 48 && guard++ < 400; i++) {
+      for (let i = 0; i < 48 && guard++ < 800; i++) {
         const x = rr2(60, W - 60), y = wy(waterTop + 40, H - 50);
-        if (!away(x, y, 190)) { i--; continue; }
+        if (!away(x, y, 190) || blocked(x, y, 40, 26)) { i--; continue; }
         items.push({ type: 'coral', x, y, s: rr2(0.75, 1.35), hue: Math.floor(r() * CORAL_COLORS.length), seed: r(), flip: r() < 0.5 ? -1 : 1, phase: rr2(0, TAU) });
       }
       guard = 0;
-      for (let i = 0; i < 14 && guard++ < 400; i++) {
+      for (let i = 0; i < 14 && guard++ < 800; i++) {
         const x = rr2(70, W - 70), y = wy(waterTop + 40, H - 60);
-        if (!away(x, y, 160)) { i--; continue; }
+        if (!away(x, y, 160) || blocked(x, y, 26, 26)) { i--; continue; }
         items.push({ type: 'star', x, y, s: rr2(6, 11), rot: rr2(0, TAU), hue: Math.floor(r() * STAR_COLORS.length) });
       }
       guard = 0;
-      for (let i = 0; i < 14 && guard++ < 400; i++) {
+      for (let i = 0; i < 14 && guard++ < 800; i++) {
         const x = rr2(70, W - 70), y = wy(waterTop + 40, H - 60);
-        if (!away(x, y, 160)) { i--; continue; }
+        if (!away(x, y, 160) || blocked(x, y, 26, 26)) { i--; continue; }
         items.push({ type: 'shell', x, y, s: rr2(7, 12), rot: rr2(0, TAU), hue: Math.floor(r() * SHELL_COLORS.length) });
       }
       guard = 0;
-      for (let i = 0; i < 6 && guard++ < 200; i++) {
+      for (let i = 0; i < 6 && guard++ < 400; i++) {
         const x = rr2(180, W - 180), y = wy(waterTop + 170, H - 180);
-        if (!away(x, y, 240)) { i--; continue; }
+        if (!away(x, y, 240) || blocked(x, y, 50, 30)) { i--; continue; }
         const v = { type: 'vent', x, y, r: rr2(12, 18), rate: rr2(0.55, 1.05), t: rr2(0, 2) };
         items.push(v); vents.push(v);
       }
@@ -3846,7 +4822,7 @@ kbd {
 
     function ensureDecor(game) {
       if (!st.decor || st.decorSeed !== game.seed) {
-        st.decor = buildDecor(game.seed);
+        st.decor = buildDecor(game.seed, game);
         st.decorSeed = game.seed;
         st.bubbles.length = 0;
       }
@@ -4083,18 +5059,22 @@ kbd {
       switch (ev.type) {
         case 'eat': {
           const col = FOOD_COLORS[ev.key] || '#9fefff';
-          const big = ev.key === 'golden' || ev.key === 'mote' || ev.key === 'meat';
-          addParticles(ev.x, ev.y, ev.key === 'meat' ? 10 : big ? 7 : 3, col, { speed: ev.key === 'meat' ? 70 : 46, life: 0.42, size: 2.2 });
+          const big = ev.key === 'golden' || ev.key === 'mote' || ev.key === 'meat' || ev.key === 'fruit';
+          const fruit = ev.key === 'fruit';
+          addParticles(ev.x, ev.y, ev.key === 'meat' ? 10 : fruit ? 8 : big ? 7 : 3, col, { speed: ev.key === 'meat' ? 70 : 46, life: 0.42, size: 2.2 });
+          if (fruit) addParticles(ev.x, ev.y, 4, '#7dff9a', { speed: 60, life: 0.45, size: 2.2 });
           if (ev.by === 'player' || ev.key !== 'plankton') {
-            addText(ev.x, ev.y - 10, '+' + ev.xp, col, { size: ev.key === 'meat' ? 17 : ev.key === 'golden' ? 14 : big ? 12 : 11, life: ev.key === 'meat' ? 0.85 : 0.6, vy: -34 });
+            addText(ev.x, ev.y - 10, '+' + ev.xp, col, { size: ev.key === 'meat' ? 17 : fruit ? 15 : ev.key === 'golden' ? 14 : big ? 12 : 11, life: ev.key === 'meat' ? 0.85 : fruit ? 0.75 : 0.6, vy: -34 });
           }
           if (big) addRing(ev.x, ev.y, 5, ev.key === 'meat' ? 40 : 30, rgba(col, 0.75), 0.32, 2);
           break;
         }
         case 'hit': {
-          const col = ev.cause === 'pulse' ? '#bfe8ff' : ev.cause === 'thorns' ? '#ffd166' : ev.cause === 'boost' ? '#fff0b8' : '#ffffff';
-          addParticles(ev.x, ev.y, ev.cause === 'boost' ? 5 : 3, '#ffd9c8', { speed: ev.cause === 'boost' ? 95 : 66, life: 0.34, size: 2 });
-          addText(ev.x, ev.y - 14, String(ev.dmg), col, { size: ev.cause === 'bite' ? 14 : ev.cause === 'boost' ? 17 : 12, life: 0.62, vy: -40 });
+          const poison = ev.cause === 'poison';
+          const col = ev.pierce ? '#ffd0f0' : ev.dive ? '#ffe066' : poison ? '#8dff9a' : ev.cause === 'pulse' ? '#bfe8ff' : ev.cause === 'thorns' ? '#ffd166' : ev.cause === 'boost' ? '#fff0b8' : '#ffffff';
+          const big = ev.pierce || ev.dive || ev.cause === 'boost';
+          addParticles(ev.x, ev.y, poison ? 2 : big ? 6 : 3, poison ? '#8dff9a' : '#ffd9c8', { speed: big ? 100 : 66, life: 0.34, size: 2 });
+          addText(ev.x, ev.y - 14, String(ev.dmg), col, { size: big ? 17 : poison ? 11 : ev.cause === 'bite' ? 14 : 12, life: poison ? 0.5 : 0.62, vy: -40 });
           addRing(ev.x, ev.y, 3, 14 + Math.min(12, ev.dmg * 0.25), 'rgba(255,240,220,.55)', 0.18, 2);
           break;
         }
@@ -4109,7 +5089,7 @@ kbd {
           break;
         }
         case 'bite':
-          addRing(ev.x, ev.y, 2, ev.by === 'player' ? 18 : 13, 'rgba(255,250,235,.5)', 0.16, 2);
+          addRing(ev.x, ev.y, 2, ev.dive ? 28 : ev.by === 'player' ? 18 : 13, ev.dive ? 'rgba(255,224,102,.8)' : 'rgba(255,250,235,.5)', ev.dive ? 0.22 : 0.16, ev.dive ? 3 : 2);
           break;
         case 'hurt': {
           const isP = ev.target === 'player';
@@ -4149,6 +5129,29 @@ kbd {
           addText(ev.x, ev.y - p.r - 20, '+1', '#bff4ff', { size: 15, life: 0.8, vy: -34 });
           break;
         case 'pulse': {
+          if (ev.kind === 'zap') {
+            const len = ev.by === 'player' ? 1 : 0.55;
+            addRing(ev.x, ev.y, ev.r * 0.3, ev.r * 1.04, `rgba(255,236,90,${(0.85 * len).toFixed(2)})`, 0.42, 4.5);
+            addRing(ev.x, ev.y, ev.r * 0.2, ev.r * 0.84, `rgba(190,240,255,${(0.55 * len).toFixed(2)})`, 0.32, 3);
+            // crackling bolts around the ring
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * TAU + st.clock * 3 + ev.x;
+              const r0 = ev.r * 0.45, r1 = ev.r * 0.98;
+              const sx = ev.x + Math.cos(a) * r0, sy = ev.y + Math.sin(a) * r0;
+              const ex = ev.x + Math.cos(a) * r1, ey = ev.y + Math.sin(a) * r1;
+              ctx.strokeStyle = `rgba(255,236,90,${(0.85 * len).toFixed(2)})`;
+              ctx.lineWidth = 3.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(sx + (ex - sx) * 0.4 + Math.cos(a + 1.6) * 9, sy + (ey - sy) * 0.4 + Math.sin(a + 1.6) * 9);
+              ctx.lineTo(sx + (ex - sx) * 0.72 - Math.cos(a + 1.6) * 7, sy + (ey - sy) * 0.72 - Math.sin(a + 1.6) * 7);
+              ctx.lineTo(ex, ey);
+              ctx.stroke();
+            }
+            addParticles(ev.x, ev.y, 8, '#ffe64d', { speed: 150, life: 0.4, size: 2.4 });
+            shake(2);
+            break;
+          }
           const echo = ev.kind === 'echo';
           const col = echo ? 'rgba(170,225,255,.8)' : 'rgba(255,232,170,.82)';
           const len = ev.by === 'player' ? 1 : 0.55;
@@ -4175,10 +5178,24 @@ kbd {
           addRing(ev.x, ev.y, p.r * 0.5, p.r * (ev.ambush ? 3.6 : 2.6), ev.ambush ? 'rgba(255,228,138,.9)' : 'rgba(160,240,255,.7)', ev.ambush ? 0.5 : 0.36, ev.ambush ? 3.5 : 2.5);
           if (ev.ambush) {
             addText(ev.x, ev.y - p.r - 30, ev.hits > 0 ? 'AMBUSH!' : 'BREAK COVER!', '#ffe48a', { size: 19, life: 1.0, vy: -26 });
+          } else if (ev.pierce) {
+            // extra reach streak in the dash direction for the narwhal's tusk
+            const ex = ev.x + ev.dirX * p.r * 3.2, ey = ev.y + ev.dirY * p.r * 3.2;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255,208,240,.85)'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(ev.x + ev.dirX * p.r * 0.6, ev.y + ev.dirY * p.r * 0.6); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(ev.x + ev.dirX * p.r * 0.6, ev.y + ev.dirY * p.r * 0.6); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.restore();
+            addText(ev.x + ev.dirX * p.r, ev.y - p.r - 30, ev.hits > 0 ? 'PIERCE!' : 'TUSK DASH!', '#ffd0f0', { size: 20, life: 1.0, vy: -26 });
+            addRing(ex, ey, 4, p.r * 1.2, 'rgba(255,208,240,.8)', 0.3, 3);
+          } else if (ev.dive && ev.hits > 0) {
+            addText(ev.x, ev.y - p.r - 30, 'DIVE!', '#ffe066', { size: 19, life: 0.9, vy: -26 });
           } else if (ev.hits > 0) {
             addRing(ev.x + ev.dirX * p.r * 1.2, ev.y + ev.dirY * p.r * 1.2, 4, p.r * 1.5, 'rgba(255,250,225,.6)', 0.22, 2.5);
           }
-          shake(ev.ambush ? 6 : 3);
+          shake(ev.ambush || ev.pierce ? 6 : 3);
           break;
         }
         case 'breath':
@@ -4204,6 +5221,36 @@ kbd {
         case 'meatDrop':
           addRing(ev.x, ev.y, 6, 30, 'rgba(255,160,145,.75)', 0.32, 2.5);
           addParticles(ev.x, ev.y, 7, '#ffb09a', { speed: 70, life: 0.45, size: 2.4 });
+          break;
+        case 'moonStart':
+          addRing(p.x, p.y, p.r * 0.6, p.r * 5.5, 'rgba(255,150,90,.9)', 0.9, 4);
+          addRing(p.x, p.y, p.r * 0.3, p.r * 3.4, 'rgba(255,224,160,.85)', 0.7, 3);
+          addParticles(p.x, p.y, 26, '#ff9a6a', { speed: 200, life: 1.0, size: 3, drag: 1.8 });
+          addParticles(p.x, p.y, 14, '#ffe2a8', { speed: 150, life: 0.9, size: 2.6, drag: 1.8 });
+          addText(p.x, p.y - p.r - 42, 'BLOOD MOON!', '#ffb07a', { size: 22, life: 2.0, vy: -18 });
+          shake(7);
+          break;
+        case 'moonEnd':
+          addRing(p.x, p.y, p.r * 0.6, p.r * 3.2, 'rgba(255,190,150,.6)', 0.6, 3);
+          addText(p.x, p.y - p.r - 36, 'The moon calms', '#ffe2c4', { size: 14, life: 1.4, vy: -24 });
+          break;
+        case 'poisoned':
+          addRing(ev.x, ev.y, 6, 26, 'rgba(141,255,154,.75)', 0.35, 2.5);
+          for (let k = 0; k < 4; k++) addParticles(ev.x, ev.y, 1, '#9dff8a', { speed: 42, life: 0.6, size: 2.6, grav: -70 });
+          break;
+        case 'stunned':
+          addRing(ev.x, ev.y, 6, 30, 'rgba(255,236,90,.85)', 0.32, 3);
+          addParticles(ev.x, ev.y, 6, '#ffe64d', { speed: 110, life: 0.35, size: 2.2 });
+          break;
+        case 'fruitGrow':
+          addRing(ev.x, ev.y, 4, 22, 'rgba(255,170,150,.55)', 0.3, 2);
+          break;
+        case 'hideTooBig':
+          addRing(ev.x, ev.y, p.r * 0.9, p.r * 2.1, 'rgba(255,210,120,.6)', 0.35, 2.5);
+          break;
+        case 'land':
+          addParticles(ev.x, ev.y + 10, 8, '#ffe6b0', { speed: 60, life: 0.45, size: 2.4, grav: 60 });
+          addRing(ev.x, ev.y, 6, p.r * 2.2, 'rgba(255,240,200,.6)', 0.35, 2.5);
           break;
         case 'alert':
           addRing(ev.x, ev.y, 6, 26, 'rgba(255,150,110,.55)', 0.35, 2);
@@ -4318,7 +5365,7 @@ kbd {
       }
     }
 
-    function drawCloud(x, y, s, alpha) {
+    function drawCloud(x, y, s, alpha, tint) {
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
@@ -4330,25 +5377,25 @@ kbd {
         ctx.ellipse(38, 6, 32, 16, 0, 0, TAU);
         ctx.ellipse(6, 10, 48, 14, 0, 0, TAU);
       };
-      ctx.fillStyle = 'rgba(12,72,124,.28)';
+      ctx.fillStyle = tint ? 'rgba(70,10,28,.42)' : 'rgba(12,72,124,.28)';
       ctx.save(); ctx.translate(0, 6); blob(); ctx.fill(); ctx.restore();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = tint ? '#ffc6ba' : '#ffffff';
       blob(); ctx.fill();
       ctx.restore();
     }
 
-    function drawFoam() {
+    function drawFoam(red) {
       const W = R.WORLD.width, sk = R.WORLD.skyH, t = st.clock;
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5;
+      ctx.strokeStyle = red ? 'rgba(255,222,208,.92)' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 5;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {
         const y = sk + Math.sin(x * 0.018 + t * 1.3) * 4 + Math.sin(x * 0.007 - t * 0.8) * 3;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(180,242,255,.5)'; ctx.lineWidth = 3;
+      ctx.strokeStyle = red ? 'rgba(255,180,170,.55)' : 'rgba(180,242,255,.5)'; ctx.lineWidth = 3;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {
         const y = sk + 11 + Math.sin(x * 0.022 - t * 1.1 + 1.4) * 4;
@@ -4358,7 +5405,42 @@ kbd {
       ctx.restore();
     }
 
-    function drawWorldFloor(view) {
+    function drawBloodMoon(x, y, s, t) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      const halo = ctx.createRadialGradient(0, 0, 20, 0, 0, 170);
+      halo.addColorStop(0, 'rgba(255,150,90,.55)');
+      halo.addColorStop(0.4, 'rgba(255,110,80,.22)');
+      halo.addColorStop(1, 'rgba(255,90,70,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(0, 0, 170, 0, TAU); ctx.fill();
+      // chunky ink outline + glowing red-orange body
+      ctx.fillStyle = '#3a120c';
+      ctx.beginPath(); ctx.arc(0, 0, 62, 0, TAU); ctx.fill();
+      const g = ctx.createRadialGradient(-18, -20, 6, 0, 0, 58);
+      g.addColorStop(0, '#ffe6b0');
+      g.addColorStop(0.45, '#ff9d5c');
+      g.addColorStop(1, '#f2543f');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, 57, 0, TAU); ctx.fill();
+      // craters
+      ctx.fillStyle = 'rgba(150,40,30,.32)';
+      for (const c of [[-20, -12, 11], [16, -22, 7], [22, 14, 12], [-12, 24, 8], [-30, 16, 5]]) {
+        ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, TAU); ctx.fill();
+      }
+      // glossy highlight + drifting embers
+      ctx.fillStyle = 'rgba(255,245,215,.85)';
+      ctx.beginPath(); ctx.ellipse(-22, -30, 11, 7, -0.6, 0, TAU); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const a = t * 0.3 + i * 1.3;
+        ctx.fillStyle = `rgba(255,190,110,${0.35 + 0.25 * Math.sin(t * 2 + i)})`;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * (92 + i * 9), Math.sin(a * 1.3) * 34, 3.2, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawWorldFloor(view, game) {
       const W = R.WORLD.width, H = R.WORLD.height, sk = R.WORLD.skyH;
       // open sky continues far above the playfield so flying high never shows a dark edge
       if (!st.skyGrad) {
@@ -4369,8 +5451,25 @@ kbd {
         g.addColorStop(1, '#a8e9fb');
         st.skyGrad = g;
       }
-      ctx.fillStyle = st.skyGrad;
+      if (!st.skyGradRed) {
+        const g = ctx.createLinearGradient(0, -340, 0, sk);
+        g.addColorStop(0, '#4a0b1f');
+        g.addColorStop(0.45, '#8f1830');
+        g.addColorStop(0.8, '#d63a3f');
+        g.addColorStop(1, '#ff8a5c');
+        st.skyGradRed = g;
+      }
+      const mooning = !!(game && game.bloodMoon);
+      ctx.fillStyle = mooning ? st.skyGradRed : st.skyGrad;
       ctx.fillRect(-900, -2200, W + 1800, 2200 + sk);
+      if (mooning) {
+        // crimson glow hugging the horizon
+        const hg = ctx.createLinearGradient(0, sk - 150, 0, sk);
+        hg.addColorStop(0, 'rgba(255,150,90,0)');
+        hg.addColorStop(1, 'rgba(255,150,90,.42)');
+        ctx.fillStyle = hg;
+        ctx.fillRect(-900, sk - 150, W + 1800, 150);
+      }
 
       // soft deep-water halo under the reef edges (kept below the waterline so it never tints the sky)
       rr(ctx, -170, sk - 4, W + 340, H - sk + 330, 150);
@@ -4399,7 +5498,7 @@ kbd {
       ctx.save();
       ctx.beginPath(); ctx.rect(-900, -2200, W + 1800, 2200 + sk); ctx.clip();
       const sunX = W * 0.8, sunY = 90;
-      if (view.x0 < sunX + 250 && view.x1 > sunX - 250 && view.y0 < 360) {
+      if (!mooning && view.x0 < sunX + 250 && view.x1 > sunX - 250 && view.y0 < 360) {
         const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 230);
         sg.addColorStop(0, 'rgba(255,255,225,1)');
         sg.addColorStop(0.16, 'rgba(255,246,180,.85)');
@@ -4415,92 +5514,286 @@ kbd {
           const drift = Math.sin(st.clock * 0.06 * c.speed + c.phase) * 46 + st.clock * 2.2 * c.speed;
           const cx = ((c.x + drift) % (W + 320) + (W + 320)) % (W + 320) - 160;
           if (cx < view.x0 - 180 || cx > view.x1 + 180) continue;
-          drawCloud(cx, c.y, c.s, c.alpha);
+          drawCloud(cx, c.y, c.s, c.alpha, mooning);
         }
       }
+      // the Blood Moon hangs in the sky band while the event is active
+      if (mooning) {
+        const mx = W * 0.24, my = 118;
+        if (view.x0 < mx + 230 && view.x1 > mx - 230 && view.y0 < 340) drawBloodMoon(mx, my, 1, st.clock);
+      }
       ctx.restore();
-      drawFoam();
+      drawFoam(mooning);
     }
 
-    /** Anemone coves: hiding spots. Tentacles in the bottom half are drawn in the front pass. */
+    /** Hiding places: anemone coves and big seaweed patches. Front fronds are drawn in the front pass. */
     function drawHides(layer, game, view) {
       const t = st.clock;
+      const pr = game.player.r;
       for (const h of game.hides) {
-        if (h.x < view.x0 - h.r - 50 || h.x > view.x1 + h.r + 50 || h.y < view.y0 - h.r - 50 || h.y > view.y1 + h.r + 50) continue;
+        if (h.x < view.x0 - h.r - 60 || h.x > view.x1 + h.r + 60 || h.y < view.y0 - h.r - 60 || h.y > view.y1 + h.r + 60) continue;
+        const fits = pr <= h.maxR;
         const inside = game.insideHideId === h.id;
         const hiddenHere = game.player.hidden && game.hideSpotId === h.id;
         const r = h.r;
+        const seaweed = h.kind === 'seaweed';
         if (layer === 'back') {
           const pulse = 1 + Math.sin(t * 2 + h.phase) * 0.04;
-          const g = ctx.createRadialGradient(h.x, h.y, r * 0.15, h.x, h.y, r * 1.4 * pulse);
-          g.addColorStop(0, hiddenHere ? 'rgba(90,235,215,.34)' : 'rgba(36,160,180,.3)');
-          g.addColorStop(0.62, 'rgba(22,110,150,.15)');
+          const g = ctx.createRadialGradient(h.x, h.y, r * 0.15, h.x, h.y, r * 1.35 * pulse);
+          if (hiddenHere) g.addColorStop(0, 'rgba(110,255,205,.34)');
+          else if (seaweed) g.addColorStop(0, fits ? 'rgba(60,220,150,.3)' : 'rgba(130,150,165,.22)');
+          else g.addColorStop(0, fits ? 'rgba(150,110,255,.28)' : 'rgba(130,150,165,.22)');
+          g.addColorStop(0.62, 'rgba(20,120,150,.14)');
           g.addColorStop(1, 'rgba(10,80,120,0)');
           ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(h.x, h.y, r * 1.4 * pulse, 0, TAU); ctx.fill();
-          const g2 = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, r * 0.86);
-          g2.addColorStop(0, 'rgba(8,30,52,.8)');
-          g2.addColorStop(0.68, 'rgba(12,46,70,.6)');
+          ctx.beginPath(); ctx.arc(h.x, h.y, r * 1.35 * pulse, 0, TAU); ctx.fill();
+          const g2 = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, r * 0.8);
+          g2.addColorStop(0, seaweed ? 'rgba(5,56,42,.84)' : 'rgba(30,14,58,.8)');
+          g2.addColorStop(0.68, seaweed ? 'rgba(8,70,52,.62)' : 'rgba(48,22,84,.6)');
           g2.addColorStop(1, 'rgba(18,70,95,0)');
           ctx.fillStyle = g2;
-          ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.86, 0, TAU); ctx.fill();
-          // safe-cove ring
+          ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.8, 0, TAU); ctx.fill();
+          // safe-place ring: bright when you fit, dull and dotted when you are too big
           ctx.save();
-          ctx.strokeStyle = hiddenHere ? 'rgba(150,255,230,.9)' : inside ? 'rgba(150,255,230,.6)' : 'rgba(140,235,255,.34)';
-          ctx.lineWidth = hiddenHere ? 3 : 2;
-          ctx.setLineDash([10, 8]);
-          ctx.lineDashOffset = -t * 12;
-          ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.97, 0, TAU); ctx.stroke();
+          ctx.lineWidth = hiddenHere ? 3.5 : 2.6;
+          if (!fits) {
+            ctx.strokeStyle = 'rgba(200,212,222,.48)';
+            ctx.setLineDash([5, 9]);
+          } else {
+            ctx.strokeStyle = hiddenHere ? 'rgba(160,255,225,.95)' : inside ? 'rgba(160,255,225,.65)' : 'rgba(150,240,255,.46)';
+            ctx.setLineDash([12, 8]);
+            ctx.lineDashOffset = -t * 14;
+          }
+          ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.96, 0, TAU); ctx.stroke();
           ctx.restore();
         }
-        const N = 20;
-        for (let i = 0; i < N; i++) {
-          const base = (i / N) * TAU + h.phase * 0.3;
-          const front = Math.sin(base) > 0.12;
-          if ((layer === 'front') !== front) continue;
-          const sway = Math.sin(t * 1.6 + i * 1.3 + h.phase) * 0.08;
-          const a = base + sway;
-          const reach = r * (1.0 + 0.06 * Math.sin(t * 1.3 + i * 2.1 + h.phase));
-          const bx = h.x + Math.cos(base) * r * 0.56, by = h.y + Math.sin(base) * r * 0.56;
-          const mx = h.x + Math.cos(base + sway * 2) * r * 0.82, my = h.y + Math.sin(base + sway * 2) * r * 0.82;
-          const tx = h.x + Math.cos(a) * reach, ty = h.y + Math.sin(a) * reach;
-          const col = i % 3 === 0 ? '#ff7ac8' : i % 3 === 1 ? '#c37dff' : '#59e3e0';
-          ctx.save();
-          ctx.lineCap = 'round';
-          ctx.globalAlpha = layer === 'front' ? 0.96 : 0.9;
-          ctx.strokeStyle = '#06283f'; ctx.lineWidth = 12.5;
-          ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-          ctx.strokeStyle = col; ctx.lineWidth = 8.2;
-          ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 2.6;
-          ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
-          ctx.fillStyle = '#06283f'; ctx.globalAlpha = 0.96;
-          ctx.beginPath(); ctx.arc(tx, ty, 6.2, 0, TAU); ctx.fill();
-          ctx.fillStyle = '#fff3a8';
-          ctx.beginPath(); ctx.arc(tx, ty, 3.7, 0, TAU); ctx.fill();
-          ctx.restore();
+        if (seaweed) {
+          const N = 22;
+          for (let i = 0; i < N; i++) {
+            const base = (i / N) * TAU + h.phase * 0.3;
+            const front = Math.sin(base) > 0.1;
+            if ((layer === 'front') !== front) continue;
+            const sway = Math.sin(t * 1.5 + i * 1.1 + h.phase) * 0.09;
+            const a = base + sway;
+            const reachBase = r * (0.98 + 0.06 * Math.sin(t * 1.2 + i * 2.3 + h.phase));
+            const bx = h.x + Math.cos(base) * r * 0.5, by = h.y + Math.sin(base) * r * 0.5;
+            const mx = h.x + Math.cos(base + sway * 1.6) * (r * 0.78), my = h.y + Math.sin(base + sway * 1.6) * (r * 0.78);
+            const tx = h.x + Math.cos(a) * reachBase, ty = h.y + Math.sin(a) * reachBase;
+            const col = i % 3 === 0 ? '#4fe08a' : i % 3 === 1 ? '#2fc7a4' : '#8ce85a';
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = layer === 'front' ? 0.97 : 0.92;
+            ctx.strokeStyle = '#063326'; ctx.lineWidth = 17;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = 11.5;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,.36)'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            // leafy bulb near the tip
+            ctx.fillStyle = col; ctx.strokeStyle = '#063326'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(mx + (tx - mx) * 0.8, my + (ty - my) * 0.8, 12, 8, a, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          const N = 20;
+          for (let i = 0; i < N; i++) {
+            const base = (i / N) * TAU + h.phase * 0.3;
+            const front = Math.sin(base) > 0.12;
+            if ((layer === 'front') !== front) continue;
+            const sway = Math.sin(t * 1.6 + i * 1.3 + h.phase) * 0.08;
+            const a = base + sway;
+            const reach = r * (1.0 + 0.06 * Math.sin(t * 1.3 + i * 2.1 + h.phase));
+            const bx = h.x + Math.cos(base) * r * 0.56, by = h.y + Math.sin(base) * r * 0.56;
+            const mx = h.x + Math.cos(base + sway * 2) * r * 0.82, my = h.y + Math.sin(base + sway * 2) * r * 0.82;
+            const tx = h.x + Math.cos(a) * reach, ty = h.y + Math.sin(a) * reach;
+            const col = i % 3 === 0 ? '#ff7ac8' : i % 3 === 1 ? '#c37dff' : '#59e3e0';
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = layer === 'front' ? 0.96 : 0.9;
+            ctx.strokeStyle = '#3a1550'; ctx.lineWidth = 12.5;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = 8.2;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,.42)'; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, tx, ty); ctx.stroke();
+            ctx.fillStyle = '#06283f'; ctx.globalAlpha = 0.96;
+            ctx.beginPath(); ctx.arc(tx, ty, 6.2, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#fff3a8';
+            ctx.beginPath(); ctx.arc(tx, ty, 3.7, 0, TAU); ctx.fill();
+            ctx.restore();
+          }
         }
         if (layer === 'back') {
-          // friendly anemone eyes peeking out of the middle
+          // friendly eyes peeking out of the middle of the hiding place
           const ex = h.x, ey = h.y - r * 0.16;
           const lookX = clamp((game.player.x - ex) / 200, -1, 1) * 2.4;
           const lookY = clamp((game.player.y - ey) / 200, -1, 1) * 2.0;
           const blink = Math.sin(t * 0.9 + h.phase * 3) > 0.96 ? 0.15 : 1;
           for (const sgn of [-1, 1]) {
             ctx.save();
-            ctx.translate(ex + sgn * r * 0.17, ey);
+            ctx.translate(ex + sgn * r * 0.16, ey);
             ctx.scale(1, blink);
             ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#06283f'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(0, 0, r * 0.11, r * 0.13, 0, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(0, 0, r * 0.095, r * 0.115, 0, 0, TAU); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#06283f';
-            ctx.beginPath(); ctx.arc(lookX, lookY, r * 0.055, 0, TAU); ctx.fill();
+            ctx.beginPath(); ctx.arc(lookX, lookY, r * 0.048, 0, TAU); ctx.fill();
             ctx.fillStyle = '#ffffff';
-            ctx.beginPath(); ctx.arc(lookX - r * 0.018, lookY - r * 0.02, r * 0.02, 0, TAU); ctx.fill();
+            ctx.beginPath(); ctx.arc(lookX - r * 0.016, lookY - r * 0.018, r * 0.018, 0, TAU); ctx.fill();
             ctx.restore();
           }
         }
       }
       ctx.globalAlpha = 1;
+    }
+
+    // -------------------------------------------------------------------------
+    // Islands, plants and fruit
+    // -------------------------------------------------------------------------
+
+    function drawIsland(isl, t) {
+      const x = isl.x, y = isl.y, r = isl.r;
+      // shallow turquoise water halo around the shore
+      const halo = ctx.createRadialGradient(x, y, r * 0.86, x, y, r * 1.42);
+      halo.addColorStop(0, 'rgba(160,248,255,.55)');
+      halo.addColorStop(0.45, 'rgba(120,232,250,.22)');
+      halo.addColorStop(1, 'rgba(120,232,250,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(x, y, r * 1.42, 0, TAU); ctx.fill();
+      // animated foam ring
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+      ctx.setLineDash([26, 20]);
+      ctx.lineDashOffset = -t * 16;
+      ctx.beginPath(); ctx.arc(x, y, r + 9 + Math.sin(t * 1.4 + isl.id) * 2.5, 0, TAU); ctx.stroke();
+      ctx.restore();
+      // sandy beach
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+      const sg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+      sg.addColorStop(0, '#fff1c4');
+      sg.addColorStop(0.55, '#ffd98a');
+      sg.addColorStop(1, '#f2b45f');
+      ctx.fillStyle = sg; ctx.fill();
+      ctx.strokeStyle = '#05263f'; ctx.lineWidth = 7; ctx.stroke();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, r - 4, 0, TAU); ctx.clip();
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(x, y, r - 12, 0, TAU); ctx.stroke();
+      // grassy patch
+      ctx.fillStyle = '#5fd67a';
+      ctx.beginPath();
+      for (let i = 0; i <= 18; i++) {
+        const a = (i / 18) * TAU;
+        const rr2 = r * (0.6 + 0.07 * Math.sin(a * 3 + isl.id * 1.7) + 0.04 * Math.sin(a * 5 + isl.id));
+        const px = x + Math.cos(a) * rr2, py = y + Math.sin(a) * rr2 * 0.9 + r * 0.06;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#05263f'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.fillStyle = 'rgba(190,255,170,.32)';
+      ctx.beginPath(); ctx.ellipse(x - r * 0.15, y - r * 0.08, r * 0.32, r * 0.2, -0.3, 0, TAU); ctx.fill();
+      // pebbles on the sand
+      ctx.fillStyle = 'rgba(160,110,50,.32)';
+      for (const s of [[-0.74, 0.42, 3], [0.68, 0.52, 2.4], [0.8, -0.32, 2.8], [-0.42, -0.7, 2.2], [-0.82, -0.2, 2.6], [0.3, 0.78, 2.2]]) {
+        ctx.beginPath(); ctx.arc(x + s[0] * r, y + s[1] * r, s[2] * 1.6, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawPlant(pl, t) {
+      const x = pl.x, y = pl.y, s = pl.s;
+      const sway = Math.sin(t * 1.3 + pl.phase) * 4 * s;
+      if (pl.kind === 'tree') {
+        ctx.fillStyle = 'rgba(6,40,60,.28)';
+        ctx.beginPath(); ctx.ellipse(x + 4, y + 6, 32 * s, 13 * s, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#8a5a2c'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+        rr(ctx, x - 9 * s, y - 24 * s, 18 * s, 32 * s, 7 * s); ctx.fill(); ctx.stroke();
+        const cy = y - pl.lift - 6 * s;
+        const puff = (px, py, pr) => { ctx.beginPath(); ctx.arc(x + px * s + sway * 0.4, cy + py * s, pr * s, 0, TAU); };
+        ctx.fillStyle = '#05263f';
+        puff(-24, 6, 27); ctx.fill(); puff(24, 6, 27); ctx.fill(); puff(0, -10, 32); ctx.fill(); puff(0, 12, 28); ctx.fill();
+        ctx.fillStyle = '#3fc46c';
+        puff(-24, 6, 22.5); ctx.fill(); puff(24, 6, 22.5); ctx.fill(); puff(0, -10, 27.5); ctx.fill(); puff(0, 12, 23.5); ctx.fill();
+        ctx.fillStyle = '#6fe08a';
+        puff(-8, -14, 16); ctx.fill(); puff(16, -2, 13); ctx.fill();
+        ctx.fillStyle = 'rgba(210,255,180,.55)';
+        ctx.beginPath(); ctx.ellipse(x - 13 * s + sway * 0.4, cy - 16 * s, 10 * s, 5.5 * s, -0.5, 0, TAU); ctx.fill();
+      } else {
+        ctx.fillStyle = 'rgba(6,40,60,.25)';
+        ctx.beginPath(); ctx.ellipse(x + 3, y + 4, 26 * s, 11 * s, 0, 0, TAU); ctx.fill();
+        const cy = y - pl.lift - 2 * s;
+        const puff = (px, py, pr) => { ctx.beginPath(); ctx.arc(x + px * s + sway * 0.5, cy + py * s, pr * s, 0, TAU); };
+        ctx.fillStyle = '#05263f';
+        puff(-17, 2, 17); ctx.fill(); puff(17, 2, 17); ctx.fill(); puff(0, -8, 21); ctx.fill();
+        ctx.fillStyle = '#52cf7b';
+        puff(-17, 2, 13.2); ctx.fill(); puff(17, 2, 13.2); ctx.fill(); puff(0, -8, 17); ctx.fill();
+        ctx.fillStyle = '#86e88e';
+        puff(-4, -11, 9.5); ctx.fill();
+        // flowers
+        for (const f of [[-12, -6], [10, -10], [4, 4]]) {
+          ctx.fillStyle = '#ff7aa8';
+          ctx.beginPath(); ctx.arc(x + f[0] * s + sway * 0.5, cy + f[1] * s, 4.4 * s, 0, TAU); ctx.fill();
+          ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = '#ffe066';
+          ctx.beginPath(); ctx.arc(x + f[0] * s + sway * 0.5, cy + f[1] * s, 1.9 * s, 0, TAU); ctx.fill();
+        }
+      }
+    }
+
+    function drawFruit(f, t) {
+      let x = f.x, y = f.y, rot = f.rot;
+      if (f.state === 'falling') {
+        const k = clamp(f.t / R.FRUIT.fallTime, 0, 1);
+        x = lerp(f.fx, f.x, k);
+        const bounce = k > 0.82 ? Math.sin(((k - 0.82) / 0.18) * Math.PI) * 9 : 0;
+        y = lerp(f.fy, f.y, k * k) - bounce;
+        rot = f.rot - f.spin * (1 - k) * 2.2;
+      } else {
+        y += Math.sin(t * 2.6 + f.phase) * 1.6;
+        rot = f.rot + Math.sin(t * 1.4 + f.phase) * 0.08;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      if (f.state !== 'held') {
+        ctx.fillStyle = 'rgba(60,40,10,.22)';
+        ctx.beginPath(); ctx.ellipse(0, 13, 10, 4.5, 0, 0, TAU); ctx.fill();
+      }
+      const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+      halo.addColorStop(0, 'rgba(255,150,120,.5)');
+      halo.addColorStop(0.55, 'rgba(255,150,120,.18)');
+      halo.addColorStop(1, 'rgba(255,150,120,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill();
+      ctx.rotate(rot);
+      const g = ctx.createRadialGradient(-5, -6, 1, 0, 0, 15);
+      g.addColorStop(0, '#ffd3bb'); g.addColorStop(0.35, '#ff7a72'); g.addColorStop(1, '#e23d55');
+      ctx.fillStyle = g; ctx.strokeStyle = '#3a120c'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.bezierCurveTo(8, -15, 16, -7, 13, 2);
+      ctx.bezierCurveTo(11, 11, 3, 14, 0, 11);
+      ctx.bezierCurveTo(-3, 14, -11, 11, -13, 2);
+      ctx.bezierCurveTo(-16, -7, -8, -15, 0, -9);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.78)';
+      ctx.beginPath(); ctx.ellipse(-5, -4, 3.6, 2.2, -0.6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#4a2a12'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -9); ctx.quadraticCurveTo(2, -15, 5, -17); ctx.stroke();
+      ctx.fillStyle = '#5fd67a'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(10, -17, 8, 4, -0.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawIslands(view, game) {
+      const t = st.clock;
+      for (const isl of game.islands) {
+        if (isl.x < view.x0 - isl.r * 1.6 || isl.x > view.x1 + isl.r * 1.6 || isl.y < view.y0 - isl.r * 1.7 || isl.y > view.y1 + isl.r * 1.6) continue;
+        drawIsland(isl, t);
+        const plants = game.plants.filter((p) => p.islandId === isl.id).sort((a, b) => a.y - b.y);
+        for (const pl of plants) drawPlant(pl, t);
+        for (const f of game.fruits) {
+          if (f.islandId !== isl.id || f.eaten) continue;
+          drawFruit(f, t);
+        }
+      }
     }
 
     function drawRings() {
@@ -4655,6 +5948,61 @@ kbd {
       ctx.restore();
       ctx.restore(); // hidden dim
 
+      // clownfish status effects: poison bubbles and paralysis sparks
+      if (isBot && (e.poisonT > 0 || e.stunT > 0)) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (e.poisonT > 0) {
+          const pg = ctx.createRadialGradient(0, 0, e.r * 0.4, 0, 0, e.r * 1.9);
+          pg.addColorStop(0, 'rgba(120,255,150,.3)');
+          pg.addColorStop(1, 'rgba(120,255,150,0)');
+          ctx.fillStyle = pg;
+          ctx.beginPath(); ctx.arc(0, 0, e.r * 1.9, 0, TAU); ctx.fill();
+          for (let k = 0; k < 4; k++) {
+            const kk = ((time * 0.9 + k * 0.25 + e.phase) % 1 + 1) % 1;
+            const bx = Math.sin(time * 2 + k * 2.1 + e.phase) * e.r * 0.9;
+            const by = -e.r * 0.3 - kk * e.r * 1.9;
+            ctx.globalAlpha = (1 - kk) * 0.9;
+            ctx.fillStyle = '#9dff8a';
+            ctx.strokeStyle = '#0a3a1c'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(bx, by, 3 + k * 0.5, 0, TAU); ctx.fill(); ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (e.stunT > 0) {
+          ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+          for (let pass = 0; pass < 2; pass++) {
+            ctx.strokeStyle = pass === 0 ? '#05263f' : '#ffe64d';
+            ctx.lineWidth = pass === 0 ? 5.4 : 2.6;
+            for (let k = 0; k < 3; k++) {
+              const a = time * 7 + k * (TAU / 3) + e.phase;
+              const rr2 = e.r * 1.58;
+              const ox = Math.cos(a) * rr2, oy = Math.sin(a) * rr2;
+              ctx.beginPath();
+              ctx.moveTo(ox - 6, oy - 8);
+              ctx.lineTo(ox + 2, oy - 2);
+              ctx.lineTo(ox - 3, oy + 2);
+              ctx.lineTo(ox + 6, oy + 9);
+              ctx.stroke();
+            }
+          }
+          // little dizzy stars above a stunned bot
+          for (let k = 0; k < 2; k++) {
+            const a = time * 5 + k * Math.PI + e.phase;
+            const sx = Math.cos(a) * e.r * 0.8, sy = -e.r * 1.5 + Math.sin(a * 2) * 3;
+            ctx.fillStyle = '#ffe64d'; ctx.strokeStyle = '#05263f'; ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const aa = (i / 8) * TAU, rad = i % 2 === 0 ? 6 : 2.6;
+              const px = sx + Math.cos(aa) * rad, py = sy + Math.sin(aa) * rad;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       // health bar
       const ratio = clamp(e.hp / e.maxHp, 0, 1);
       if (ratio < 0.999 && !hiddenSchool) {
@@ -4776,6 +6124,18 @@ kbd {
         const my = ((i * 291.3 + t * (2 + (i % 2) * 3) + Math.cos(t * 0.3 + i * 2) * 18) % (h + 40) + (h + 40)) % (h + 40) - 20;
         ctx.fillStyle = `rgba(185,236,255,${0.09 + 0.07 * (i % 3)})`;
         ctx.beginPath(); ctx.arc(mx, my, 1 + (i % 2) * 0.7, 0, TAU); ctx.fill();
+      }
+
+      // Blood Moon warm tint over the whole scene
+      if (game.bloodMoon) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 1.5);
+        ctx.fillStyle = `rgba(255,86,64,${0.085 + 0.03 * pulse})`;
+        ctx.fillRect(0, 0, w, h);
+        const mg = ctx.createLinearGradient(0, 0, 0, h * 0.75);
+        mg.addColorStop(0, `rgba(255,110,70,${0.17 + 0.05 * pulse})`);
+        mg.addColorStop(1, 'rgba(255,110,70,0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(0, 0, w, h * 0.75);
       }
 
       // off-screen indicators for clownfish that are actively hunting you
@@ -4910,9 +6270,10 @@ kbd {
         y1: st.cam.y + st.height / 2 / zoom + 30,
       };
 
-      drawWorldFloor(view);
+      drawWorldFloor(view, game);
       drawHides('back', game, view);
       drawDecor(view);
+      drawIslands(view, game);
       drawRings();
       drawFood(game, view);
       drawEntities(game, alpha);
@@ -5137,6 +6498,8 @@ kbd {
     schoolChip: $('schoolChip'),
     schoolText: $('schoolText'),
     stealthChip: $('stealthChip'),
+    moonChip: $('moonChip'),
+    moonTime: $('moonTime'),
     btnEvolve: $('btnEvolve'),
     btnMultiply: $('btnMultiply'),
     btnBoost: $('btnBoost'),
@@ -5165,6 +6528,8 @@ kbd {
     hide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     air: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="2" fill="currentColor"/><path d="M12 12h5a2.5 2.5 0 11-2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     bots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></svg>',
+    tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="8" r="5.4" fill="currentColor"/><circle cx="6.8" cy="11.6" r="3.6" fill="currentColor"/><circle cx="17.2" cy="11.6" r="3.6" fill="currentColor"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>',
   };
 
   // ---------------------------------------------------------------------------
@@ -5180,6 +6545,8 @@ kbd {
     lastRunWasBest: false,
     best: loadBest(),
     joystickUsed: false,
+    landTipShown: false,
+    lastTooBigToast: 0,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -5296,12 +6663,14 @@ kbd {
       <p class="tagline">${esc(R.TAGLINE)}</p>
       <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
       <div class="rules">
-        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food to fill your XP bar. Every full bar earns a <b>✦ Spark</b> — and snacks are everywhere!</span></div>
-        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal: bigger, tougher and with a cool new power. Evolving gives you a full heal!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, munch snacks, help with wild clownfish — and evolve right along with you.</span></div>
-        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in the glowing anemones: nobody can see or bump you, and you will not bite either. Press <b>Boost</b> to pop out with a surprise chomp (and become unhidden).</span></div>
-        <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Belugas need to surface for air. Flying Fish and Sea Eagles can soar through the sky band at the top, and must hold their breath when they dive — watch your <b>oxygen</b> bar!</span></div>
+        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by clownfish!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
+        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks, help with clownfish — and evolve with you.</span></div>
+        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
+        <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild clownfish</b> are always the weakest first stage, but they swim in packs. If one spots you, it calls its friends over!</span></div>
+        <div class="rule rule-wide"><span class="rule-ico moon">${ICON.moon}</span><span><b>Blood Moon:</b> now and then the sky turns red for 4 minutes. Drumsticks give <b>×2 XP</b> and your whole school swims <b>10% faster</b>!</span></div>
       </div>
       ${controlsHtml('')}
       ${best}
@@ -5383,6 +6752,8 @@ kbd {
     app.accumulator = 0;
     app.victoryShown = false;
     app.lastRunWasBest = false;
+    app.landTipShown = false;
+    app.lastTooBigToast = 0;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -5515,8 +6886,14 @@ kbd {
       case 'botDied': return 'kill';
       case 'hurt': return 'hurt';
       case 'allyDied': return 'allyDown';
-      case 'pulse': return ev.kind === 'echo' ? 'echo' : 'gale';
+      case 'pulse': return ev.kind === 'echo' ? 'echo' : ev.kind === 'zap' ? 'zap' : 'gale';
+      case 'poisoned': return 'poison';
+      case 'stunned': return 'zap';
+      case 'land': return 'splash';
+      case 'hideTooBig': return 'deny';
       case 'hide': return 'hide';
+      case 'moonStart': return 'moonStart';
+      case 'moonEnd': return 'moonEnd';
       case 'boost': return ev.ambush ? 'ambush' : 'boost';
       case 'breath': return 'breath';
       case 'breathLow': return 'breathLow';
@@ -5539,7 +6916,8 @@ kbd {
         const st = STAGES[ev.stage];
         let extra = '';
         if (st.breathes) extra = st.canFly ? ' Soar in the sky band — and watch your air when you dive!' : ' You breathe air now: surface at the top before your air runs out!';
-        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes ? 3600 : 2600, 'gold');
+        else if (st.walks && !app.landTipShown) extra = ' You can walk onto islands and munch their fruit!';
+        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes || st.walks ? 3600 : 2600, 'gold');
         break;
       }
       case 'clone':
@@ -5547,6 +6925,29 @@ kbd {
         break;
       case 'hide':
         toast('Hidden! Clownfish cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        break;
+      case 'moonStart':
+        toast('Blood Moon! Drumsticks give ×2 XP and you swim 10% faster for 4:00!', 3600, 'moon');
+        break;
+      case 'moonEnd':
+        toast('The Blood Moon fades — back to normal speed.', 2200);
+        break;
+      case 'hideTooBig': {
+        const now = performance.now();
+        if (now - app.lastTooBigToast > 2800) {
+          app.lastTooBigToast = now;
+          const msg = ev.kind === 'seaweed'
+            ? 'Too big even for this seaweed patch! Only smaller animals fit here.'
+            : 'Too big for this anemone! Try a big seaweed patch — if you fit!';
+          toast(msg, 2400, 'warn');
+        }
+        break;
+      }
+      case 'land':
+        if (!app.landTipShown) {
+          app.landTipShown = true;
+          toast('Island time! The trees and bush grow fruit every 5 seconds — munch them for XP!', 3400, 'gold');
+        }
         break;
       case 'breathLow':
         toast('Running low on air! Swim up to the surface or the sky band!', 2600, 'warn');
@@ -5658,9 +7059,11 @@ kbd {
     setClass(els.sparkBadge, 'sparkBadge', 'has', sparks > 0);
     setClass(els.statusCard, 'statusCard', 'has-spark', sparks > 0);
 
-    // School + stealth chip
+    // School + stealth + Blood Moon chips
     setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (MAX_SCHOOL + 1));
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
+    setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);
+    if (g.bloodMoon) setText(els.moonTime, 'moonTime', fmtTime(Math.ceil(g.moonLeft)));
 
     // Evolve button
     const canEvolve = g.stage < MAX_STAGE && sparks > 0;
@@ -5683,12 +7086,14 @@ kbd {
     setDisabled(els.btnBoost, 'boostDisabled', !canBoost);
     setClass(els.btnBoost, 'btnBoost', 'ambush', canBoost && hidden);
     setClass(els.btnBoost, 'btnBoost', 'flying', airborne);
-    const boostFrac = cooling ? clamp(p.boostCd / R.BOOST.cooldown, 0, 1) : 0;
+    const boostMax = R.boostCooldown(st);
+    const boostFrac = cooling ? clamp(p.boostCd / boostMax, 0, 1) : 0;
     setScale(els.boostCd, 'boostCd', boostFrac);
     let boostSub = 'Dash + chomp!';
     if (hidden && !cooling) boostSub = 'Surprise chomp!';
     else if (cooling) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
     else if (airborne) boostSub = 'Air dash';
+    else if (p.onLand) boostSub = 'Island hop';
     setText(els.boostSub, 'boostSub', boostSub);
     setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby clownfish');
   }
@@ -5800,6 +7205,7 @@ kbd {
       version: R.VERSION,
       state() {
         const g = app.game;
+        const p = g.player;
         const st = STAGES[g.stage];
         return {
           screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
@@ -5810,12 +7216,17 @@ kbd {
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
           boostCd: g.player.boostCd, boostT: g.player.boostT,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
-          hides: g.hides.map((h) => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), r: h.r })),
+          onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
+          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),
+          islands: g.islands.map((i) => ({ id: i.id, x: Math.round(i.x), y: Math.round(i.y), r: i.r })),
+          plants: g.plants.map((pl) => ({ id: pl.id, islandId: pl.islandId, kind: pl.kind, x: Math.round(pl.x), y: Math.round(pl.y) })),
+          fruitsDetail: g.fruits.map((f) => ({ id: f.id, plantId: f.plantId, islandId: f.islandId, state: f.state, x: Math.round(f.x), y: Math.round(f.y), t: f.t })),
           botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
           foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
           boosts: g.boosts, ambushes: g.ambushes,
+          bloodMoon: g.bloodMoon, moonLeft: g.moonLeft, moonNext: g.moonNext, moonCount: g.moonCount,
         };
       },
       addXp(n) { Engine.addXp(app.game, n); drainEvents(); if (app.game.won && !app.victoryShown && app.screen === 'playing') onVictory(); updateHud(true); return app.game.sparks; },
@@ -5826,6 +7237,17 @@ kbd {
       hurt(n) { Engine.debug.hurtPlayer(app.game, n); drainEvents(); if (app.game.status === 'over' && app.screen === 'playing') onGameOver(); updateHud(true); return app.game.player.hp; },
       spawnBot(dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy); },
       spawnBotAt(x, y) { return Engine.debug.spawnBot(app.game, x, y); },
+      growFruit(plantIndex) { const id = Engine.debug.growFruit(app.game, plantIndex === undefined ? 0 : plantIndex); drainEvents(); return id; },
+      startMoon() {
+        const g = app.game;
+        if (!g.bloodMoon) {
+          g.bloodMoon = true; g.moonLeft = R.MOON.duration; g.moonCount++;
+          g.events.push({ type: 'moonStart', duration: R.MOON.duration, meatXpMul: R.MOON.meatXpMul, speedMul: R.MOON.speedMul });
+          drainEvents(); updateHud(true);
+        }
+        return g.moonLeft;
+      },
+      endMoon() { if (app.game.bloodMoon) app.game.moonLeft = 0.001; return true; },
       teleport(x, y) { Engine.debug.teleport(app.game, x, y); return { x: app.game.player.x, y: app.game.player.y }; },
       clearBots() { Engine.debug.clearBots(app.game); return true; },
       setInvincible(on) { app.game.player.invincible = !!on; return app.game.player.invincible; },

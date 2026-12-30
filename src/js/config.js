@@ -8,14 +8,14 @@
 (function () {
   const R = (globalThis.Reefborn = globalThis.Reefborn || {});
 
-  R.VERSION = '0.1.0';
+  R.VERSION = '0.2.0';
   R.TITLE = 'Reefborn';
   R.TAGLINE = 'Eat. Evolve. Multiply. Rule the reef.';
 
   // The world is a top-down reef: water fills most of it, with a sunlit "sky band"
   // across the top (the surface / air). Winged stages can fly in the sky band and
-  // must hold their breath when they dive; the Beluga stays in the water and must
-  // surface in the top water band to breathe.
+  // must hold their breath when they dive; whale stages (Narwhal, Beluga) stay in
+  // the water and must surface in the top water band to breathe.
   R.WORLD = Object.freeze({
     width: 2400,
     height: 2400,
@@ -35,25 +35,33 @@
   R.FIXED_DT = 1 / 60;
   R.MAX_SCHOOL = 8; // allies; the player + 8 copies = a school of 9
 
-  // XP needed to earn one Evolution Spark while at each stage (one per stage).
-  R.XP_PER_SPARK = Object.freeze([14, 24, 36, 50, 66, 84, 104, 126, 150]);
-  R.XP_STAGE_SCALE = 0.4; // food XP grows with stage to keep pace with larger bars
+  // XP needed to earn one Evolution Spark at each stage (one entry per stage).
+  R.XP_PER_SPARK = Object.freeze([26, 44, 66, 94, 128, 168, 214, 270, 336, 414, 506, 614, 740]);
+  R.XP_STAGE_SCALE = 0.12; // food XP grows gently with stage
 
   /*
    * Evolution ladder. Bots are always the first stage (Clownfish) and never evolve.
-   * reach: bite range as a multiple of body radius (+ target radius).
-   * arc: half-angle in radians of the bite cone.
-   * breathes: needs air; `oxygen` is seconds of air before drowning while submerged.
-   * canFly: may enter the sky band (y < WORLD.skyH) and is untouchable there.
-   * pulse: periodic area damage: { kind, every, mul, range }.
+   *   reach / arc   bite range (× body radius + target radius) and cone half-angle (radians)
+   *   thorns        bots that bite this stage take this much damage back
+   *   armor         damage taken multiplier (Sea Turtle 0.65, Stonefish 0.8)
+   *   feast         fraction of max HP healed when this stage defeats a clownfish
+   *   pulse         periodic area attack: { kind, every, mul, range }
+   *   venom         poison: { biteDps, biteTime, touchDps, touchTime }
+   *                 bites poison the victim; touchDps poisons bots that bite this stage
+   *   paralyze      { time }: bites / boosts / pulses stun clownfish for this many seconds
+   *   breathes      needs air; `oxygen` is seconds of air before drowning while submerged
+   *   canFly        may enter the sky band (y < WORLD.skyH) and is untouchable there
+   *   pierce        Boost drives the tusk through an extended reach for bonus damage
+   *   dive          bites and boosts deal `diveMul` damage while swooping downward
    */
   R.STAGES = Object.freeze([
     Object.freeze({
       key: 'clownfish',
       name: 'Clownfish',
-      power: 'Underdog',
-      blurb: 'Tiny, scrappy and bottom of the food chain. Every legend starts here.',
+      power: 'Anemone Home',
+      blurb: 'Anemone Home: feels safe in anemone coves — swims faster and slowly heals while hidden in one. Every legend starts here.',
       r: 15, speed: 212, hp: 34, dmg: 6, biteCd: 0.42, reach: 1.15, arc: 0.95,
+      anemoneHome: Object.freeze({ speedMul: 1.15, regenPerSec: 0.03 }),
     }),
     Object.freeze({
       key: 'pufferfish',
@@ -67,38 +75,73 @@
       key: 'turtle',
       name: 'Sea Turtle',
       power: 'Shell',
-      blurb: 'Shell: takes 35% less damage from every bite.',
+      blurb: 'Shell: takes 35% less damage from every bite. Sea Turtles can walk onto islands and munch the fruit that grows there.',
       r: 24, speed: 186, hp: 92, dmg: 12, biteCd: 0.52, reach: 1.15, arc: 1.0,
-      armor: 0.65,
+      armor: 0.65, walks: true,
+    }),
+    Object.freeze({
+      key: 'jellyfish',
+      name: 'Jellyfish',
+      power: 'Venom',
+      blurb: 'Venom: its stinging tentacles poison clownfish it bites, and any clownfish that bites it gets poisoned too.',
+      r: 25, speed: 196, hp: 112, dmg: 13, biteCd: 0.5, reach: 1.2, arc: 1.05,
+      venom: Object.freeze({ biteDps: 4, biteTime: 4, touchDps: 2.5, touchTime: 3 }),
     }),
     Object.freeze({
       key: 'barracuda',
       name: 'Barracuda',
       power: 'Swift',
-      blurb: 'Swift: the fastest hunter in the reef. Strike first, strike fast.',
-      r: 27, speed: 244, hp: 104, dmg: 17, biteCd: 0.38, reach: 1.2, arc: 0.95,
+      blurb: 'Swift: the fastest hunter in the reef, and its Boost recharges 40% faster. Strike first, strike fast.',
+      r: 27, speed: 244, hp: 128, dmg: 17, biteCd: 0.38, reach: 1.2, arc: 0.95,
+      boostCdMul: 0.6,
+    }),
+    Object.freeze({
+      key: 'stonefish',
+      name: 'Stonefish',
+      power: 'Poison Spines',
+      blurb: 'Poison Spines: tough and slow, with venomous bites — and any clownfish that bites it gets badly poisoned.',
+      r: 31, speed: 172, hp: 196, dmg: 22, biteCd: 0.55, reach: 1.25, arc: 1.1,
+      armor: 0.8,
+      venom: Object.freeze({ biteDps: 3, biteTime: 4, touchDps: 6, touchTime: 5 }),
     }),
     Object.freeze({
       key: 'shark',
       name: 'Shark',
       power: 'Feast',
       blurb: 'Feast: heals 8% of its health every time it munches a clownfish.',
-      r: 33, speed: 222, hp: 156, dmg: 26, biteCd: 0.44, reach: 1.22, arc: 1.05,
+      r: 33, speed: 222, hp: 214, dmg: 27, biteCd: 0.44, reach: 1.22, arc: 1.05,
       feast: 0.08,
+    }),
+    Object.freeze({
+      key: 'eel',
+      name: 'Electric Eel',
+      power: 'Paralyze',
+      blurb: 'Paralyze: its bites stun clownfish and it zaps everything nearby with a shocking pulse, leaving them unable to move or bite.',
+      r: 35, speed: 224, hp: 244, dmg: 29, biteCd: 0.46, reach: 1.45, arc: 1.1,
+      paralyze: Object.freeze({ time: 1.5 }),
+      pulse: Object.freeze({ kind: 'zap', every: 1.6, mul: 0.32, range: 2.2 }),
     }),
     Object.freeze({
       key: 'orca',
       name: 'Orca',
       power: 'Cleave',
       blurb: 'Cleave: bites every enemy caught in a wide arc.',
-      r: 40, speed: 210, hp: 232, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 1.25,
+      r: 40, speed: 210, hp: 290, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 1.25,
+    }),
+    Object.freeze({
+      key: 'narwhal',
+      name: 'Narwhal',
+      power: 'Pierce',
+      blurb: 'Pierce: its tusk skewers clownfish when it Boosts, dealing double Boost damage and sending them flying. Breathes air — surface at the top of the water before your oxygen runs out.',
+      r: 42, speed: 226, hp: 336, dmg: 37, biteCd: 0.46, reach: 1.32, arc: 1.25,
+      breathes: true, oxygen: 22, pierce: true,
     }),
     Object.freeze({
       key: 'beluga',
       name: 'Beluga',
       power: 'Echo',
       blurb: 'Echo: sonar pulses sting nearby clownfish. Breathes air — surface at the top of the water before your oxygen runs out.',
-      r: 44, speed: 216, hp: 292, dmg: 40, biteCd: 0.48, reach: 1.34, arc: 1.3,
+      r: 44, speed: 216, hp: 384, dmg: 41, biteCd: 0.48, reach: 1.34, arc: 1.3,
       breathes: true, oxygen: 24,
       pulse: Object.freeze({ kind: 'echo', every: 1.1, mul: 0.3, range: 2.3 }),
     }),
@@ -106,23 +149,23 @@
       key: 'flyingfish',
       name: 'Flying Fish',
       power: 'Flight',
-      blurb: 'Flight: spreads its fins and soars through the sky band. It holds its breath underwater, so watch your oxygen when you dive.',
-      r: 45, speed: 240, hp: 320, dmg: 44, biteCd: 0.42, reach: 1.3, arc: 1.2,
-      breathes: true, oxygen: 20, canFly: true,
+      blurb: 'Flight: glides through the sky band 25% faster and munches Sky Motes up there. Holds its breath underwater, so watch your oxygen when you dive.',
+      r: 45, speed: 240, hp: 424, dmg: 45, biteCd: 0.42, reach: 1.3, arc: 1.2,
+      breathes: true, oxygen: 20, canFly: true, airSpeedMul: 1.25,
     }),
     Object.freeze({
       key: 'seaeagle',
       name: 'Sea Eagle',
-      power: 'Skybound',
-      blurb: 'Skybound: rules the sky and the sea, with a buffeting Gale around it. Breathes air in the sky and holds its breath underwater.',
-      r: 52, speed: 228, hp: 390, dmg: 52, biteCd: 0.44, reach: 1.42, arc: 1.4,
-      breathes: true, oxygen: 26, canFly: true,
+      power: 'Dive',
+      blurb: 'Dive: bites deal 75% more damage while swooping downward, and its Gale buffets nearby clownfish. Soars in the sky, breathes air and holds its breath underwater.',
+      r: 52, speed: 228, hp: 486, dmg: 50, biteCd: 0.44, reach: 1.42, arc: 1.4,
+      breathes: true, oxygen: 26, canFly: true, walks: true, dive: true, diveMul: 1.75,
       pulse: Object.freeze({ kind: 'gale', every: 1.0, mul: 0.34, range: 2.35 }),
     }),
   ]);
   R.MAX_STAGE = R.STAGES.length - 1;
 
-  // Oxygen tuning for air-breathing stages (Beluga, Flying Fish, Sea Eagle).
+  // Oxygen tuning for air-breathing stages (Narwhal, Beluga, Flying Fish, Sea Eagle).
   R.OXYGEN = Object.freeze({
     refillPerSec: 45, // seconds of air gained per second at the surface / in the sky
     drownFracPerSec: 0.07, // fraction of max HP lost per second once oxygen hits 0
@@ -133,7 +176,7 @@
   R.ALLY = Object.freeze({
     hpMul: 0.7,
     dmgMul: 0.78,
-    foodXpMul: 0.65,
+    foodXpMul: 0.3,
     healOnClone: 0.15,
   });
 
@@ -167,6 +210,12 @@
     spawnMinDist: 760,
   });
 
+  // Status effects applied to clownfish.
+  R.STATUS = Object.freeze({
+    poisonTick: 2, // poison damage is dealt in chunks of this much (one floating number per chunk)
+    stunMax: 3, // sanity bound for stacked paralysis
+  });
+
   R.FOOD = Object.freeze({
     types: Object.freeze([
       Object.freeze({ key: 'plankton', name: 'Plankton', xp: 1, r: 6.5, weight: 70, color: '#7dffc4', glow: '#16d99a' }),
@@ -192,15 +241,48 @@
     max: 24, // oldest uneaten drumstick is removed beyond this count
   });
 
-  // Hiding spots (anemone coves): inside one you are hidden — nobody can see or bite
-  // you, and you will not auto-attack. Boosting breaks cover with an ambush strike.
+  // Hiding places: 3 big seaweed patches, 2 large anemone coves and 2 small anemone
+  // coves. Inside one you are hidden — nobody can see or bite you, and you will not
+  // auto-attack. Boosting breaks cover with an ambush strike.
+  // Each spot has a maximum creature radius (maxR): bigger animals only fit in the big
+  // seaweed patches, and the Sea Eagle (r 52) is too big to hide anywhere.
   R.HIDE = Object.freeze({
+    groups: Object.freeze([
+      Object.freeze({ kind: 'seaweed', r: 112, maxR: 46, count: 3 }),
+      Object.freeze({ kind: 'anemone', r: 94, maxR: 36, count: 2 }),
+      Object.freeze({ kind: 'anemone', r: 74, maxR: 26, count: 2 }),
+    ]),
     count: 7,
-    radius: 84,
-    minSpacing: 470,
+    minSpacing: 430,
     edgeMargin: 280,
     startClear: 380,
     speedMul: 0.9,
+  });
+
+  // Islands: sandy land with two trees and one bush. Only stages with walks: true
+  // (Sea Turtle, Sea Eagle) can climb onto land; swimmers and clownfish bump into the
+  // shore. Each tree/bush grows one fruit every 5 seconds (when it has none), and half
+  // of the fruit falls to the ground.
+  R.ISLAND = Object.freeze({
+    count: 2,
+    radius: 156,
+    minSpacing: 760,
+    edgeMargin: 330,
+    startClear: 440,
+    spotClear: 70, // gap between an island shore and a hiding spot
+    landSpeedMul: 0.88,
+  });
+  R.FRUIT = Object.freeze({
+    xp: 6,
+    r: 11,
+    produceEvery: 5,
+    fallChance: 0.5,
+    fallTime: 0.55,
+    heldOffset: 24,
+    fallDistMin: 26,
+    fallDistMax: 58,
+    ripple: 1.8, // fruit rolls toward a land-walker within this × body radius
+    ripplePad: 34,
   });
 
   // Boost: a short dash + strike on a cooldown. From hiding it is an ambush (extra damage)
@@ -215,6 +297,24 @@
     reachMul: 1.3,
     arcMul: 1.35,
     knockback: 430,
+    // Narwhal Pierce: Boost damage multiplier, extra reach and knockback.
+    pierceMul: 2.0,
+    pierceReachMul: 1.55,
+    pierceKbMul: 1.5,
+  });
+
+  // Blood Moon: a recurring event. While it glows, the sky turns red, drumsticks from
+  // defeated clownfish are worth 2× XP and the whole school swims 10% faster. Lasts
+  // 4 minutes; the first one arrives within the first minute or so, later ones return
+  // after a short break.
+  R.MOON = Object.freeze({
+    firstMin: 50,
+    firstMax: 80,
+    duration: 240,
+    breakMin: 45,
+    breakMax: 85,
+    meatXpMul: 2,
+    speedMul: 1.1,
   });
 
   // Catch your breath: out-of-combat regeneration for the player.
@@ -222,10 +322,6 @@
 
   R.getStage = function (index) {
     return R.STAGES[Math.max(0, Math.min(R.STAGES.length - 1, index | 0))];
-  };
-  /** True when this stage needs to breathe air (Beluga and the winged stages). */
-  R.stageBreathes = function (st) {
-    return !!st.breathes;
   };
   R.allyMaxHp = function (st) {
     return Math.max(1, Math.round(st.hp * R.ALLY.hpMul));
@@ -235,6 +331,10 @@
   };
   R.thornsFor = function (st) {
     return Math.max(1, Math.round(st.dmg * 0.8));
+  };
+  /** Effective Boost cooldown for a stage (Barracuda's Swift shortens it). */
+  R.boostCooldown = function (st) {
+    return R.BOOST.cooldown * (st && st.boostCdMul ? st.boostCdMul : 1);
   };
   R.foodXpAt = function (baseXp, stage, isAlly) {
     let xp = Math.max(1, Math.round(baseXp * (1 + R.XP_STAGE_SCALE * stage)));

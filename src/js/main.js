@@ -35,6 +35,8 @@
     schoolChip: $('schoolChip'),
     schoolText: $('schoolText'),
     stealthChip: $('stealthChip'),
+    moonChip: $('moonChip'),
+    moonTime: $('moonTime'),
     btnEvolve: $('btnEvolve'),
     btnMultiply: $('btnMultiply'),
     btnBoost: $('btnBoost'),
@@ -63,6 +65,8 @@
     hide: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     air: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.5" cy="9.5" r="2" fill="currentColor"/><path d="M12 12h5a2.5 2.5 0 11-2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     bots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></svg>',
+    tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="8" r="5.4" fill="currentColor"/><circle cx="6.8" cy="11.6" r="3.6" fill="currentColor"/><circle cx="17.2" cy="11.6" r="3.6" fill="currentColor"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>',
   };
 
   // ---------------------------------------------------------------------------
@@ -78,6 +82,8 @@
     lastRunWasBest: false,
     best: loadBest(),
     joystickUsed: false,
+    landTipShown: false,
+    lastTooBigToast: 0,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -194,12 +200,14 @@
       <p class="tagline">${esc(R.TAGLINE)}</p>
       <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
       <div class="rules">
-        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food to fill your XP bar. Every full bar earns a <b>✦ Spark</b> — and snacks are everywhere!</span></div>
-        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal: bigger, tougher and with a cool new power. Evolving gives you a full heal!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, munch snacks, help with wild clownfish — and evolve right along with you.</span></div>
-        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in the glowing anemones: nobody can see or bump you, and you will not bite either. Press <b>Boost</b> to pop out with a surprise chomp (and become unhidden).</span></div>
-        <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Belugas need to surface for air. Flying Fish and Sea Eagles can soar through the sky band at the top, and must hold their breath when they dive — watch your <b>oxygen</b> bar!</span></div>
+        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by clownfish!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
+        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks, help with clownfish — and evolve with you.</span></div>
+        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
+        <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild clownfish</b> are always the weakest first stage, but they swim in packs. If one spots you, it calls its friends over!</span></div>
+        <div class="rule rule-wide"><span class="rule-ico moon">${ICON.moon}</span><span><b>Blood Moon:</b> now and then the sky turns red for 4 minutes. Drumsticks give <b>×2 XP</b> and your whole school swims <b>10% faster</b>!</span></div>
       </div>
       ${controlsHtml('')}
       ${best}
@@ -281,6 +289,8 @@
     app.accumulator = 0;
     app.victoryShown = false;
     app.lastRunWasBest = false;
+    app.landTipShown = false;
+    app.lastTooBigToast = 0;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -413,8 +423,14 @@
       case 'botDied': return 'kill';
       case 'hurt': return 'hurt';
       case 'allyDied': return 'allyDown';
-      case 'pulse': return ev.kind === 'echo' ? 'echo' : 'gale';
+      case 'pulse': return ev.kind === 'echo' ? 'echo' : ev.kind === 'zap' ? 'zap' : 'gale';
+      case 'poisoned': return 'poison';
+      case 'stunned': return 'zap';
+      case 'land': return 'splash';
+      case 'hideTooBig': return 'deny';
       case 'hide': return 'hide';
+      case 'moonStart': return 'moonStart';
+      case 'moonEnd': return 'moonEnd';
       case 'boost': return ev.ambush ? 'ambush' : 'boost';
       case 'breath': return 'breath';
       case 'breathLow': return 'breathLow';
@@ -437,7 +453,8 @@
         const st = STAGES[ev.stage];
         let extra = '';
         if (st.breathes) extra = st.canFly ? ' Soar in the sky band — and watch your air when you dive!' : ' You breathe air now: surface at the top before your air runs out!';
-        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes ? 3600 : 2600, 'gold');
+        else if (st.walks && !app.landTipShown) extra = ' You can walk onto islands and munch their fruit!';
+        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes || st.walks ? 3600 : 2600, 'gold');
         break;
       }
       case 'clone':
@@ -445,6 +462,29 @@
         break;
       case 'hide':
         toast('Hidden! Clownfish cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        break;
+      case 'moonStart':
+        toast('Blood Moon! Drumsticks give ×2 XP and you swim 10% faster for 4:00!', 3600, 'moon');
+        break;
+      case 'moonEnd':
+        toast('The Blood Moon fades — back to normal speed.', 2200);
+        break;
+      case 'hideTooBig': {
+        const now = performance.now();
+        if (now - app.lastTooBigToast > 2800) {
+          app.lastTooBigToast = now;
+          const msg = ev.kind === 'seaweed'
+            ? 'Too big even for this seaweed patch! Only smaller animals fit here.'
+            : 'Too big for this anemone! Try a big seaweed patch — if you fit!';
+          toast(msg, 2400, 'warn');
+        }
+        break;
+      }
+      case 'land':
+        if (!app.landTipShown) {
+          app.landTipShown = true;
+          toast('Island time! The trees and bush grow fruit every 5 seconds — munch them for XP!', 3400, 'gold');
+        }
         break;
       case 'breathLow':
         toast('Running low on air! Swim up to the surface or the sky band!', 2600, 'warn');
@@ -556,9 +596,11 @@
     setClass(els.sparkBadge, 'sparkBadge', 'has', sparks > 0);
     setClass(els.statusCard, 'statusCard', 'has-spark', sparks > 0);
 
-    // School + stealth chip
+    // School + stealth + Blood Moon chips
     setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (MAX_SCHOOL + 1));
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
+    setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);
+    if (g.bloodMoon) setText(els.moonTime, 'moonTime', fmtTime(Math.ceil(g.moonLeft)));
 
     // Evolve button
     const canEvolve = g.stage < MAX_STAGE && sparks > 0;
@@ -581,12 +623,14 @@
     setDisabled(els.btnBoost, 'boostDisabled', !canBoost);
     setClass(els.btnBoost, 'btnBoost', 'ambush', canBoost && hidden);
     setClass(els.btnBoost, 'btnBoost', 'flying', airborne);
-    const boostFrac = cooling ? clamp(p.boostCd / R.BOOST.cooldown, 0, 1) : 0;
+    const boostMax = R.boostCooldown(st);
+    const boostFrac = cooling ? clamp(p.boostCd / boostMax, 0, 1) : 0;
     setScale(els.boostCd, 'boostCd', boostFrac);
     let boostSub = 'Dash + chomp!';
     if (hidden && !cooling) boostSub = 'Surprise chomp!';
     else if (cooling) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
     else if (airborne) boostSub = 'Air dash';
+    else if (p.onLand) boostSub = 'Island hop';
     setText(els.boostSub, 'boostSub', boostSub);
     setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby clownfish');
   }
@@ -698,6 +742,7 @@
       version: R.VERSION,
       state() {
         const g = app.game;
+        const p = g.player;
         const st = STAGES[g.stage];
         return {
           screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
@@ -708,12 +753,17 @@
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
           boostCd: g.player.boostCd, boostT: g.player.boostT,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
-          hides: g.hides.map((h) => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), r: h.r })),
+          onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
+          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),
+          islands: g.islands.map((i) => ({ id: i.id, x: Math.round(i.x), y: Math.round(i.y), r: i.r })),
+          plants: g.plants.map((pl) => ({ id: pl.id, islandId: pl.islandId, kind: pl.kind, x: Math.round(pl.x), y: Math.round(pl.y) })),
+          fruitsDetail: g.fruits.map((f) => ({ id: f.id, plantId: f.plantId, islandId: f.islandId, state: f.state, x: Math.round(f.x), y: Math.round(f.y), t: f.t })),
           botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
           foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
           boosts: g.boosts, ambushes: g.ambushes,
+          bloodMoon: g.bloodMoon, moonLeft: g.moonLeft, moonNext: g.moonNext, moonCount: g.moonCount,
         };
       },
       addXp(n) { Engine.addXp(app.game, n); drainEvents(); if (app.game.won && !app.victoryShown && app.screen === 'playing') onVictory(); updateHud(true); return app.game.sparks; },
@@ -724,6 +774,17 @@
       hurt(n) { Engine.debug.hurtPlayer(app.game, n); drainEvents(); if (app.game.status === 'over' && app.screen === 'playing') onGameOver(); updateHud(true); return app.game.player.hp; },
       spawnBot(dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy); },
       spawnBotAt(x, y) { return Engine.debug.spawnBot(app.game, x, y); },
+      growFruit(plantIndex) { const id = Engine.debug.growFruit(app.game, plantIndex === undefined ? 0 : plantIndex); drainEvents(); return id; },
+      startMoon() {
+        const g = app.game;
+        if (!g.bloodMoon) {
+          g.bloodMoon = true; g.moonLeft = R.MOON.duration; g.moonCount++;
+          g.events.push({ type: 'moonStart', duration: R.MOON.duration, meatXpMul: R.MOON.meatXpMul, speedMul: R.MOON.speedMul });
+          drainEvents(); updateHud(true);
+        }
+        return g.moonLeft;
+      },
+      endMoon() { if (app.game.bloodMoon) app.game.moonLeft = 0.001; return true; },
       teleport(x, y) { Engine.debug.teleport(app.game, x, y); return { x: app.game.player.x, y: app.game.player.y }; },
       clearBots() { Engine.debug.clearBots(app.game); return true; },
       setInvincible(on) { app.game.player.invincible = !!on; return app.game.player.invincible; },

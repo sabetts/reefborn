@@ -9,14 +9,21 @@
  *   - You are a Clownfish (stage 0). Food gives XP. A full XP bar earns an Evolution Spark.
  *   - Spend a Spark to EVOLVE (next animal, full heal) or MULTIPLY (add a copy of yourself).
  *   - Clownfish bots (always stage 0) wander in packs. When one spots you or an ally it
- *     alerts its packmates and they chase and bite.
- *   - Hiding spots (anemone coves) conceal your whole school: bots cannot see or bite you,
- *     and you do not auto-attack while hidden. Boost (or leaving the cove) breaks cover;
- *     boosting out of hiding is an ambush strike with bonus damage.
- *   - The map has a sky band across the top. Winged stages (Flying Fish, Sea Eagle) can fly
- *     there, untouchable by underwater bots, and eat Sky Motes. Air-breathing stages (Beluga,
- *     Flying Fish, Sea Eagle) have an oxygen bar that drains underwater and refills in the
- *     sky or at the water's surface. At zero oxygen they start drowning.
+ *     alerts its packmates, chases and bites.
+ *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
+ *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
+ *   - Hiding places: 3 big seaweed patches, 2 large anemones, 2 small anemones. Each has a
+ *     maximum creature radius: big animals only fit in the seaweed, and the Sea Eagle is
+ *     too big to hide anywhere. Hidden means bots cannot see or bite you and you do not
+ *     auto-attack; Boost (or leaving) breaks cover, and boosting out is an ambush strike.
+ *   - The sky band across the top is air. Winged stages can fly there (safe from bots, eating
+ *     Sky Motes); air-breathing stages (Narwhal, Beluga, Flying Fish, Sea Eagle) have an
+ *     oxygen bar that drains underwater and refills in the sky, at the surface or on land.
+ *   - Islands hold two trees and a bush. Each plant grows one fruit every 5 seconds (some
+ *     fall to the ground). Only land-walking stages (Sea Turtle, Sea Eagle) can climb onto
+ *     an island; swimmers and clownfish bump into the shore. Fruit only feeds land-walkers.
+ *   - Defeated clownfish drop cartoon drumsticks worth a big chunk of XP.
+ *   - Blood Moon: recurring 4-minute event with +10% speed and double drumstick XP.
  */
 (function () {
   const R = globalThis.Reefborn;
@@ -75,7 +82,7 @@
     if (state === 0) state = 1;
 
     const g = {
-      version: 2,
+      version: 3,
       seed,
       rngState: state,
       width,
@@ -93,6 +100,7 @@
       sparksEarned: 0,
       totalXp: 0,
       foodEaten: 0,
+      fruitEaten: 0,
       botKills: 0,
       clonesMade: 0,
       evolves: 0,
@@ -103,8 +111,18 @@
       // hiding
       hides: [],
       hideSpotId: 0, // spot the player is hidden in (0 = not hidden)
-      insideHideId: 0, // spot the player's body is inside, even if cover is suppressed
+      insideHideId: 0, // spot the player's body is inside, even if cover is suppressed or too small
       hideSuppressed: false, // true after an ambush boost until the player leaves the cove
+      lastTooBigSpot: 0,
+      // land & islands
+      islands: [],
+      plants: [],
+      fruits: [],
+      // Blood Moon event
+      bloodMoon: false,
+      moonLeft: 0,
+      moonNext: 0,
+      moonCount: 0,
       // oxygen / air
       breathWarned: false,
       drownWarned: false,
@@ -125,9 +143,11 @@
     };
 
     g.player = makePlayer(g);
+    seedIslands(g);
     seedHides(g);
     seedFood(g);
     seedBots(g);
+    g.moonNext = randRange(g, R.MOON.firstMin, R.MOON.firstMax);
     return g;
   }
 
@@ -156,6 +176,7 @@
       oxygen: 0,
       airborne: false,
       atSurface: false,
+      onLand: false,
       hidden: false,
       hitFlash: 0,
       lastHurt: -99,
@@ -181,49 +202,127 @@
     };
   }
 
-  /** Pick hiding spots (anemone coves) spread across the water, away from the start. */
-  function seedHides(g) {
-    const H = R.HIDE;
-    g.hides = [];
-    const top = R.WATER.top + 230;
-    const bottom = g.height - 250;
+  /** Islands: sandy land with two trees and one bush each. Swimmers bump into the shore. */
+  function seedIslands(g) {
+    const I = R.ISLAND;
+    g.islands = [];
+    g.plants = [];
+    g.fruits = [];
+    const top = R.WATER.top + 260, bottom = g.height - 270;
     const cx = g.width / 2, cy = R.WATER.cy;
-    for (let i = 0; i < H.count; i++) {
+    for (let i = 0; i < I.count; i++) {
       let placed = false;
-      for (let attempt = 0; attempt < 400 && !placed; attempt++) {
-        const loose = attempt > 260;
-        const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
+      for (let attempt = 0; attempt < 500 && !placed; attempt++) {
+        const loose = attempt > 320;
+        const x = randRange(g, I.edgeMargin, g.width - I.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (Math.hypot(x - cx, y - cy) < I.startClear) continue;
         let ok = true;
-        for (const h of g.hides) {
-          const min = loose ? H.minSpacing * 0.62 : H.minSpacing;
-          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+        for (const isl of g.islands) {
+          const min = loose ? I.minSpacing * 0.72 : I.minSpacing;
+          if (Math.hypot(x - isl.x, y - isl.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
-        g.hides.push({ id: i + 1, x, y, r: H.radius, phase: rand(g) * TAU });
+        g.islands.push({ id: i + 1, x, y, r: I.radius });
         placed = true;
       }
       if (!placed) {
-        const a = (i / H.count) * TAU + 0.6;
-        g.hides.push({
-          id: i + 1,
-          x: cx + Math.cos(a) * (g.width * 0.28),
-          y: cy + Math.sin(a) * ((g.height - R.WORLD.skyH) * 0.28),
-          r: H.radius, phase: rand(g) * TAU,
+        g.islands.push({ id: i + 1, x: cx + (i === 0 ? -1 : 1) * (g.width * 0.3), y: cy + (i === 0 ? -150 : 190), r: I.radius });
+      }
+    }
+    const layout = [
+      { kind: 'tree', ox: -0.42, oy: -0.16 },
+      { kind: 'tree', ox: 0.38, oy: -0.26 },
+      { kind: 'bush', ox: 0.0, oy: 0.38 },
+    ];
+    for (const isl of g.islands) {
+      for (const L of layout) {
+        const s = L.kind === 'tree' ? 0.95 + rand(g) * 0.2 : 0.9 + rand(g) * 0.15;
+        g.plants.push({
+          id: g.plants.length + 1,
+          islandId: isl.id,
+          kind: L.kind,
+          x: isl.x + L.ox * isl.r,
+          y: isl.y + L.oy * isl.r,
+          s,
+          lift: (L.kind === 'tree' ? 26 : 9) * s,
+          phase: rand(g) * TAU,
+          timer: randRange(g, 1.0, R.FRUIT.produceEvery),
+          fruitId: 0,
         });
+      }
+    }
+    // one ripe fruit per island at the start so they look alive immediately
+    for (const isl of g.islands) {
+      const plants = g.plants.filter((p) => p.islandId === isl.id);
+      if (plants.length) spawnFruit(g, plants[Math.floor(rand(g) * plants.length) % plants.length]);
+    }
+  }
+
+  /** Hiding places: 3 big seaweed patches, 2 large anemones (maxR 36), 2 small anemones (maxR 26). */
+  function seedHides(g) {
+    const H = R.HIDE;
+    g.hides = [];
+    const top = R.WATER.top + 250, bottom = g.height - 280;
+    const cx = g.width / 2, cy = R.WATER.cy;
+    const groups = [];
+    for (const grp of H.groups) for (let k = 0; k < grp.count; k++) groups.push(grp);
+    let id = 1;
+    const clearOfIslands = (x, y, r) => {
+      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
+      return true;
+    };
+    for (const grp of groups) {
+      let placed = false;
+      for (let attempt = 0; attempt < 600 && !placed; attempt++) {
+        const loose = attempt > 380;
+        const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
+        const y = randRange(g, top, bottom);
+        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (!clearOfIslands(x, y, grp.r)) continue;
+        let ok = true;
+        for (const h of g.hides) {
+          const min = (loose ? H.minSpacing * 0.62 : H.minSpacing) + (grp.r + h.r) * 0.2;
+          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+        }
+        if (!ok) continue;
+        g.hides.push({ id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        placed = true;
+      }
+      if (!placed) {
+        // deterministic grid scan fallback with relaxed spacing
+        for (let gy = top + 130; gy < bottom && !placed; gy += 190) {
+          for (let gx = H.edgeMargin; gx < g.width - H.edgeMargin && !placed; gx += 220) {
+            if (Math.hypot(gx - cx, gy - cy) < H.startClear) continue;
+            if (!clearOfIslands(gx, gy, grp.r)) continue;
+            let ok = true;
+            for (const h of g.hides) if (Math.hypot(gx - h.x, gy - h.y) < 250) { ok = false; break; }
+            if (!ok) continue;
+            g.hides.push({ id: id++, x: gx, y: gy, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+            placed = true;
+          }
+        }
+        if (!placed) g.hides.push({ id: id++, x: cx, y: top + (id * 173) % (bottom - top), r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
       }
     }
   }
 
+  function hideKind(g, spotId) {
+    for (const h of g.hides) if (h.id === spotId) return h.kind;
+    return '';
+  }
+
   function randomFoodPos(g, type, minPlayerDist) {
     let x = 0, y = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       x = randRange(g, 36, g.width - 36);
       if (type.air) {
         y = randRange(g, R.WORLD.airFoodPad, R.WORLD.skyH - R.WORLD.airFoodPad);
       } else {
         y = randRange(g, R.WATER.top + 26, g.height - 30);
+        let blocked = false;
+        for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 34) { blocked = true; break; }
+        if (blocked) continue;
       }
       const dx = x - g.player.x, dy = y - g.player.y;
       if (dx * dx + dy * dy >= minPlayerDist * minPlayerDist) break;
@@ -270,20 +369,29 @@
       packId,
       dead: false,
       phase: rand(g) * TAU,
+      // status effects
+      poisonT: 0,
+      poisonDps: 0,
+      poisonAcc: 0,
+      poisonSrcId: 0,
+      stunT: 0,
     };
     g.bots.push(b);
     return b;
   }
 
-  /** Spawn a pack of clownfish bots in the water, away from the player. */
+  /** Spawn a pack of clownfish bots in the water, away from the player and islands. */
   function spawnPackAway(g, size, minDist) {
     const m = 230;
     const top = R.WATER.top + 250;
     const bottom = g.height - 230;
     let cx = 0, cy = 0, found = false, bestD = -1, bx = 0, by = 0;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 30; i++) {
       const x = randRange(g, m, g.width - m);
       const y = randRange(g, top, bottom);
+      let inIsland = false;
+      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 130) { inIsland = true; break; }
+      if (inIsland) continue;
       const d = Math.hypot(x - g.player.x, y - g.player.y);
       if (d > bestD) { bestD = d; bx = x; by = y; }
       if (d >= minDist) { cx = x; cy = y; found = true; break; }
@@ -324,6 +432,12 @@
     return best;
   }
 
+  /** Sea Eagle Dive: true while the entity is actively swimming downward. */
+  function isDiving(e, st) {
+    if (!st.dive) return false;
+    return e.vy > st.speed * 0.36 && e.vy > 40;
+  }
+
   function botsInArc(g, e, st, reachMul, arcMul) {
     const rm = reachMul || 1, am = arcMul || 1;
     const reach = e.r * st.reach * rm;
@@ -352,15 +466,22 @@
     return null;
   }
 
+  /** Find any player-side entity (alive or recently defeated) by id; used for poison kill credit. */
+  function entityById(g, id) {
+    if (!id) return null;
+    if (g.player.id === id) return g.player;
+    for (const a of g.allies) if (a.id === id) return a;
+    return null;
+  }
+
   /**
    * Nearest alive player-side entity within range.
-   * Returns null while the player is hidden or flying above the water — bots cannot
-   * see or reach the school in either state.
-   * When visionLimit is true the range is min(maxRange, B.vision + target.r * 2),
-   * so bigger evolved animals are spotted from further away.
+   * Returns null while the player's school is hidden, flying above the water, or resting
+   * on an island — clownfish bots cannot see or reach them in any of those states.
+   * When visionLimit is true the range is min(maxRange, B.vision + target.r * B.visionPerRadius).
    */
   function nearestTarget(g, x, y, maxRange, visionLimit) {
-    if (g.player.hidden || g.player.airborne) return null;
+    if (g.player.hidden || g.player.airborne || g.player.onLand) return null;
     let best = null, bestD = Infinity;
     const B = R.BOT;
     const check = (t) => {
@@ -457,14 +578,19 @@
     const n = g.allies.length + 1;
     const off = formationOffset(p.facing, p.r, g.allies.length, n);
     const hp = R.allyMaxHp(st);
+    let ax = p.x + off.x, ay = p.y + off.y;
+    if (!st.walks) {
+      // keep a new copy out of any island when spawning
+      for (const isl of g.islands) {
+        const dx = ax - isl.x, dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
+        if (d < minD) { ax = isl.x + (dx / d) * minD; ay = isl.y + (dy / d) * minD; }
+      }
+    }
     const a = {
       id: g.nextId++,
       kind: 'ally',
       stage: g.stage,
-      x: p.x + off.x,
-      y: p.y + off.y,
-      px: p.x + off.x,
-      py: p.y + off.y,
+      x: ax, y: ay, px: ax, py: ay,
       vx: 0, vy: 0,
       facing: p.facing,
       r: st.r,
@@ -476,6 +602,7 @@
       pulseCd: 0.5,
       hitFlash: 0,
       dead: false,
+      onLand: false,
       phase: rand(g) * TAU,
     };
     clampEntity(g, a);
@@ -486,26 +613,28 @@
   }
 
   /**
-   * Boost: a short dash. If not airborne it also strikes every bot in a wide arc
-   * for 1.5× damage (2× and "ambush" when used to break cover from hiding).
-   * Boosting while hidden makes you unhidden.
+   * Boost: a short dash. If submerged (not airborne, not on land) it also strikes every bot
+   * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
+   * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
+   * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
    */
   function boost(g) {
     if (!g || g.status !== 'playing') return { ok: false, reason: 'over' };
     const p = g.player;
     if (p.boostCd > 0) return { ok: false, reason: 'cooldown' };
     const B = R.BOOST;
+    const pst = R.STAGES[p.stage];
 
     let dx = g.lastMoveX, dy = g.lastMoveY;
     const ml = Math.hypot(dx, dy);
     if (ml > 0.15) { dx /= ml; dy /= ml; } else { dx = Math.cos(p.facing); dy = Math.sin(p.facing); }
 
     const ambush = !!p.hidden;
-    const airborne = R.isAirborne(p);
+    const noStrike = R.isAirborne(p) || !!p.onLand;
     if (ambush) {
       p.hidden = false;
       g.hideSpotId = 0;
-      g.hideSuppressed = true; // must leave the cove before it can hide you again
+      g.hideSuppressed = true; // must leave the spot before it can hide you again
       g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'boost' });
     }
 
@@ -513,31 +642,41 @@
     p.boostDx = dx;
     p.boostDy = dy;
     p.boostT = B.dashTime;
-    p.boostCd = B.cooldown;
+    p.boostCd = R.boostCooldown(pst);
     p.vx = dx * B.dashSpeed;
     p.vy = dy * B.dashSpeed;
     g.boosts++;
     if (ambush) g.ambushes++;
 
     let hits = 0, killed = 0;
-    if (!airborne) {
-      const mult = ambush ? B.ambushMul : B.dmgMul;
+    let pierce = false, dive = false;
+    if (!noStrike) {
+      const baseMult = ambush ? B.ambushMul : B.dmgMul;
+      pierce = !!pst.pierce;
+      dive = !!pst.dive && dy > 0.36;
       const group = [p];
       for (const a of g.allies) if (!a.dead) group.push(a);
       for (const e of group) {
         const st = R.STAGES[e.stage];
+        const ePierce = !!st.pierce;
+        const eDive = !!st.dive && (e === p ? dy > 0.36 : e.vy > st.speed * 0.36);
+        let mult = baseMult;
+        if (ePierce) mult *= B.pierceMul;
+        if (eDive) mult *= st.diveMul;
         const base = e.kind === 'player' ? st.dmg : R.allyDmg(st);
         const dmg = Math.max(1, Math.round(base * mult));
-        const targets = botsInArc(g, e, st, B.reachMul, B.arcMul);
+        const targets = botsInArc(g, e, st, B.reachMul * (ePierce ? B.pierceReachMul : 1), B.arcMul);
+        const kb = B.knockback * (ePierce ? B.pierceKbMul : 1);
+        const extra = ePierce || eDive ? { pierce: ePierce, dive: eDive } : undefined;
         for (const b of targets) {
-          if (damageBot(g, e, b, dmg, 'boost', B.knockback)) killed++;
+          if (damageBot(g, e, b, dmg, 'boost', kb, extra)) killed++;
         }
         hits += targets.length;
         if (e.kind === 'player') e.biteCd = Math.max(e.biteCd, 0.28);
       }
     }
-    g.events.push({ type: 'boost', x: p.x, y: p.y, dirX: dx, dirY: dy, ambush, airborne, hits, killed });
-    return { ok: true, ambush, airborne, hits, killed };
+    g.events.push({ type: 'boost', x: p.x, y: p.y, dirX: dx, dirY: dy, ambush, airborne: R.isAirborne(p), onLand: !!p.onLand, hits, killed, pierce, dive });
+    return { ok: true, ambush, hits, killed, pierce, dive };
   }
 
   function endGame(g, reason) {
@@ -547,6 +686,29 @@
     g.player.hp = 0;
     g.player.dead = true;
     g.events.push({ type: 'gameover', time: g.time, stage: g.stage, reason: g.overReason });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Status effects (poison & paralysis)
+  // ---------------------------------------------------------------------------
+
+  function applyPoison(g, bot, time, dps, source) {
+    if (bot.dead || !(time > 0) || !(dps > 0)) return;
+    const fresh = bot.poisonT <= 0;
+    const stronger = dps > bot.poisonDps + 0.01;
+    bot.poisonT = Math.max(bot.poisonT, time);
+    if (fresh || stronger) {
+      bot.poisonDps = Math.max(bot.poisonDps, dps);
+      bot.poisonSrcId = source ? source.id : 0;
+      g.events.push({ type: 'poisoned', x: bot.x, y: bot.y, dps: bot.poisonDps });
+    }
+  }
+
+  function applyStun(g, bot, time) {
+    if (bot.dead || !(time > 0)) return;
+    const fresh = bot.stunT <= 0;
+    bot.stunT = Math.min(R.STATUS.stunMax, Math.max(bot.stunT, time));
+    if (fresh) g.events.push({ type: 'stunned', x: bot.x, y: bot.y });
   }
 
   // ---------------------------------------------------------------------------
@@ -585,7 +747,15 @@
       if (!oldest || f.id < oldest.id) oldest = f;
     }
     if (meatCount >= R.MEAT.max && oldest) oldest.eaten = true; // quietly retire the oldest drumstick
-    const f = makeFood(g, type, clamp(x, 30, g.width - 30), clamp(y, R.WATER.top + 20, g.height - 30));
+    let mx = clamp(x, 30, g.width - 30);
+    let my = clamp(y, R.WATER.top + 20, g.height - 30);
+    for (const isl of g.islands) {
+      const dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + 28;
+      if (d < minD) { mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD; }
+    }
+    mx = clamp(mx, 30, g.width - 30);
+    my = clamp(my, R.WATER.top + 20, g.height - 30);
+    const f = makeFood(g, type, mx, my);
     f.vx *= 0.5;
     f.vy *= 0.5;
     f.ttl = R.MEAT.ttl;
@@ -603,7 +773,7 @@
     const xp = R.BOT.xpBase + g.player.stage * R.BOT.xpPerStage;
     let healed = 0;
     const kst = R.STAGES[killer.stage];
-    if (kst.feast && !killer.dead) {
+    if (kst && kst.feast && !killer.dead) {
       const before = killer.hp;
       killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * kst.feast)));
       healed = killer.hp - before;
@@ -612,8 +782,11 @@
     addXp(g, xp);
   }
 
-  /** Returns true when the bot died. */
-  function damageBot(g, attacker, bot, dmg, cause, kbOverride) {
+  /**
+   * Damage a bot and apply the attacker's on-hit status effects (venom on bites/boosts,
+   * paralysis on bites/boosts/pulses). Returns true when the bot was defeated.
+   */
+  function damageBot(g, attacker, bot, dmg, cause, kbOverride, extra) {
     if (bot.dead) return false;
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
@@ -623,10 +796,21 @@
     bot.vx += (dx / d) * kb;
     bot.vy += (dy / d) * kb;
     if (bot.state === 'wander' && !attacker.dead) aggro(g, bot, attacker, false, true);
-    g.events.push({ type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0 });
+    const hitEv = { type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0 };
+    if (extra) Object.assign(hitEv, extra);
+    g.events.push(hitEv);
     if (bot.hp <= 0) {
       killBot(g, attacker, bot, cause);
       return true;
+    }
+    const ast = attacker.stage !== undefined ? R.STAGES[attacker.stage] : null;
+    if (ast) {
+      if ((cause === 'bite' || cause === 'boost') && ast.venom && ast.venom.biteDps) {
+        applyPoison(g, bot, ast.venom.biteTime, ast.venom.biteDps, attacker);
+      }
+      if ((cause === 'bite' || cause === 'boost' || cause === 'pulse') && ast.paralyze) {
+        applyStun(g, bot, ast.paralyze.time);
+      }
     }
     return false;
   }
@@ -659,11 +843,55 @@
       }
     }
     if (tst.thorns && !b.dead) damageBot(g, t, b, R.thornsFor(tst), 'thorns');
+    // Venomous touch: biting a Jellyfish or Stonefish poisons the biter.
+    if (tst.venom && tst.venom.touchDps && !b.dead) {
+      applyPoison(g, b, tst.venom.touchTime, tst.venom.touchDps, t);
+    }
   }
 
   // ---------------------------------------------------------------------------
   // Movement & AI
   // ---------------------------------------------------------------------------
+
+  /** Swimmers and bots cannot enter an island; push them out and let them slide along the shore. */
+  function resolveIslandCollision(g, e) {
+    const st = R.STAGES[e.stage];
+    if (st && st.walks) return;
+    for (const isl of g.islands) {
+      const dx = e.x - isl.x, dy = e.y - isl.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const minD = isl.r + e.r * 0.5;
+      if (d < minD) {
+        const nx = dx / d, ny = dy / d;
+        e.x = isl.x + nx * minD;
+        e.y = isl.y + ny * minD;
+        const vn = e.vx * nx + e.vy * ny;
+        if (vn < 0) { e.vx -= nx * vn; e.vy -= ny * vn; }
+      }
+    }
+  }
+
+  /** Is this entity standing on an island? Only stages with walks: true can. */
+  function computeOnLand(g, e) {
+    const st = R.STAGES[e.stage];
+    if (!st || !st.walks) return false;
+    for (const isl of g.islands) if (Math.hypot(e.x - isl.x, e.y - isl.y) <= isl.r - 6) return true;
+    return false;
+  }
+
+  function updateLand(g) {
+    const p = g.player;
+    const on = computeOnLand(g, p);
+    if (on !== !!p.onLand) {
+      p.onLand = on;
+      g.events.push({ type: on ? 'land' : 'sea', x: p.x, y: p.y });
+      if (on) {
+        // stepping ashore ends any hiding state and makes the cove forget you
+        g.hideSuppressed = false;
+      }
+    }
+    for (const a of g.allies) a.onLand = computeOnLand(g, a);
+  }
 
   /**
    * Formation slot for ally `index` of `count`, relative to the player.
@@ -699,22 +927,35 @@
       p.vy = p.boostDy * bsp;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if (!st.walks) resolveIslandCollision(g, p);
       clampEntity(g, p);
       return;
     }
 
-    const canFight = !p.hidden && !R.isAirborne(p);
+    const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
     const aim = canFight ? nearestBotInAim(g, p, st.reach * 1.28) : null;
     if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, aim.x - p.x), 15 * dt);
     const moving = Math.hypot(mx, my) > 0.05;
     if (!aim && moving) p.facing = turnToward(p.facing, Math.atan2(my, mx), 13 * dt);
     const k = moving ? 12 : 9;
     const a = 1 - Math.exp(-k * dt);
-    const sp = p.speed * (p.hidden ? R.HIDE.speedMul : 1);
+
+    // speed modifiers: Blood Moon, hiding (Anemone Home), walking on land, gliding in the sky
+    let speedMul = 1;
+    if (g.bloodMoon) speedMul *= R.MOON.speedMul;
+    if (p.hidden) {
+      const home = st.anemoneHome && hideKind(g, g.hideSpotId) === 'anemone';
+      speedMul *= home ? st.anemoneHome.speedMul : R.HIDE.speedMul;
+    }
+    if (p.onLand) speedMul *= R.ISLAND.landSpeedMul;
+    if (R.isAirborne(p) && st.airSpeedMul) speedMul *= st.airSpeedMul;
+
+    const sp = p.speed * speedMul;
     p.vx += (mx * sp - p.vx) * a;
     p.vy += (my * sp - p.vy) * a;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (!st.walks) resolveIslandCollision(g, p);
     clampEntity(g, p);
   }
 
@@ -722,7 +963,8 @@
     const p = g.player;
     const n = g.allies.length;
     if (!n) return;
-    const canFight = !p.hidden && !R.isAirborne(p);
+    const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
+    const moonSpeed = g.bloodMoon ? R.MOON.speedMul : 1;
     for (let i = 0; i < n; i++) {
       const a = g.allies[i];
       if (a.dead) continue;
@@ -737,7 +979,9 @@
       if (d > a.r * 0.3) {
         const arrive = clamp(d / (a.r * 1.0), 0.2, 1);
         const boostMul = p.boostT > 0 ? 2.4 : d > a.r * 2.2 ? 1.65 : 1.22;
-        const sp = st.speed * boostMul * arrive;
+        let sp = st.speed * moonSpeed * boostMul * arrive;
+        if (R.isAirborne(a) && st.airSpeedMul) sp *= st.airSpeedMul;
+        if (a.onLand) sp *= R.ISLAND.landSpeedMul;
         dvx = (dx / d) * sp;
         dvy = (dy / d) * sp;
       } else {
@@ -750,6 +994,7 @@
       a.vy += (dvy - a.vy) * al;
       a.x += a.vx * dt;
       a.y += a.vy * dt;
+      if (!st.walks) resolveIslandCollision(g, a);
       clampEntity(g, a);
 
       const aim = canFight ? nearestBotInAim(g, a, st.reach * 1.28) : null;
@@ -763,7 +1008,7 @@
     const p = g.player;
     const group = [p];
     for (const a of g.allies) group.push(a);
-    const passive = p.hidden || p.airborne; // hidden or flying: cooldowns tick, but no attacks
+    const passive = p.hidden || p.airborne || p.onLand; // cooldowns tick, but no attacks
     for (const e of group) {
       if (e.dead) continue;
       const st = R.STAGES[e.stage];
@@ -775,14 +1020,18 @@
         const hits = botsInArc(g, e, st);
         if (hits.length) {
           e.biteCd = st.biteCd;
-          const dmg = e.kind === 'player' ? st.dmg : R.allyDmg(st);
+          const diving = isDiving(e, st);
+          let dmg = e.kind === 'player' ? st.dmg : R.allyDmg(st);
+          if (diving) dmg = Math.max(1, Math.round(dmg * st.diveMul));
           let killed = 0;
-          for (const b of hits) if (damageBot(g, e, b, dmg, 'bite')) killed++;
+          for (const b of hits) {
+            if (damageBot(g, e, b, dmg, 'bite', undefined, diving ? { dive: true } : undefined)) killed++;
+          }
           g.events.push({
             type: 'bite',
             x: e.x + Math.cos(e.facing) * e.r * 1.25,
             y: e.y + Math.sin(e.facing) * e.r * 1.25,
-            by: e.kind, hits: hits.length, killed,
+            by: e.kind, hits: hits.length, killed, dive: diving,
           });
         }
       }
@@ -817,10 +1066,37 @@
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       b.alertT = Math.max(0, b.alertT - dt);
 
+      // --- poison damage over time ---
+      if (b.poisonT > 0) {
+        b.poisonT = Math.max(0, b.poisonT - dt);
+        b.poisonAcc += b.poisonDps * dt;
+        const tick = R.STATUS.poisonTick;
+        while (b.poisonAcc >= tick && !b.dead) {
+          b.poisonAcc -= tick;
+          b.hp -= tick;
+          const deadNow = b.hp <= 0;
+          g.events.push({ type: 'hit', x: b.x, y: b.y, dmg: tick, cause: 'poison', target: 'bot', killed: deadNow });
+          if (deadNow) {
+            killBot(g, entityById(g, b.poisonSrcId) || g.player, b, 'poison');
+          }
+        }
+        if (b.dead) continue;
+        if (b.poisonT <= 0) { b.poisonDps = 0; b.poisonAcc = 0; b.poisonSrcId = 0; }
+      }
+
+      // --- paralysis: frozen in place, cannot move, bite or look around ---
+      if (b.stunT > 0) {
+        b.stunT = Math.max(0, b.stunT - dt);
+        const damp = Math.exp(-10 * dt);
+        b.vx *= damp;
+        b.vy *= damp;
+        continue;
+      }
+
       // --- perception / state switches ---
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
-        if (t && (g.player.hidden || g.player.airborne)) t = null;
+        if (t && (g.player.hidden || g.player.airborne || g.player.onLand)) t = null;
         if (t && dist(b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
         if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
@@ -869,6 +1145,17 @@
           else if (b.x > g.width - m) wx -= ((b.x - (g.width - m)) / m) * 1.6;
           if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
           else if (b.y > g.height - m) wy -= ((b.y - (g.height - m)) / m) * 1.6;
+          // steer around islands while wandering
+          for (const isl of g.islands) {
+            const ox = b.x - isl.x, oy = b.y - isl.y;
+            const od = Math.hypot(ox, oy) || 1;
+            const range = isl.r + 120;
+            if (od < range) {
+              const push = ((range - od) / range) * 1.9;
+              wx += (ox / od) * push;
+              wy += (oy / od) * push;
+            }
+          }
           const wl = Math.hypot(wx, wy) || 1;
           wx /= wl;
           wy /= wl;
@@ -904,6 +1191,9 @@
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
+      // islands block swimmers (slide along the shore), then keep bots in the water
+      resolveIslandCollision(g, b);
+
       const loX = R.WORLD.pad + b.r, hiX = g.width - R.WORLD.pad - b.r;
       if (b.x < loX) { b.x = loX; if (b.vx < 0) b.vx = -b.vx * 0.4; }
       else if (b.x > hiX) { b.x = hiX; if (b.vx > 0) b.vx = -b.vx * 0.4; }
@@ -919,40 +1209,50 @@
   // ---------------------------------------------------------------------------
 
   /**
-   * Hiding spots: the whole school is hidden while the player is inside a cove and
-   * cover has not been broken by an ambush boost. After an ambush boost the cove stays
-   * "spent" (hideSuppressed) until the player leaves it.
+   * Hiding places: the whole school is hidden while the player is inside a spot that is
+   * big enough (player.r <= spot.maxR) and cover has not been broken by an ambush boost.
+   * Too-big creatures get a one-shot "hideTooBig" event when they swim into a spot.
    */
   function updateHide(g) {
     const p = g.player;
-    let insideId = 0;
-    for (const h of g.hides) {
-      if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r + p.r * 0.25) { insideId = h.id; break; }
+    let inside = null;
+    if (!p.onLand) {
+      for (const h of g.hides) {
+        if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { inside = h; break; }
+      }
     }
-    g.insideHideId = insideId;
-    if (insideId === 0) g.hideSuppressed = false;
-    const now = insideId !== 0 && !g.hideSuppressed;
+    g.insideHideId = inside ? inside.id : 0;
+    if (!inside) {
+      g.hideSuppressed = false;
+      g.lastTooBigSpot = 0;
+    } else if (p.r > inside.maxR) {
+      if (g.lastTooBigSpot !== inside.id) {
+        g.lastTooBigSpot = inside.id;
+        g.events.push({ type: 'hideTooBig', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind, playerR: p.r, maxR: inside.maxR });
+      }
+    }
+    const now = !!inside && p.r <= inside.maxR && !g.hideSuppressed;
     if (now && !p.hidden) {
       p.hidden = true;
-      g.hideSpotId = insideId;
-      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: insideId });
+      g.hideSpotId = inside.id;
+      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind });
     } else if (!now && p.hidden) {
       p.hidden = false;
       g.hideSpotId = 0;
-      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: insideId ? 'boost' : 'left' });
+      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: inside ? 'boost' : 'left' });
     }
   }
 
   /**
-   * Oxygen: air-breathing stages (Beluga, Flying Fish, Sea Eagle) refill while
-   * airborne in the sky band or at the water's surface, and drain underwater.
-   * At zero oxygen they start drowning (damage over time) until they reach air.
+   * Oxygen: air-breathing stages refill while flying in the sky band, at the water's
+   * surface or resting on an island, and drain underwater. At zero oxygen they start
+   * drowning (damage over time) until they reach air.
    */
   function updateBreath(g, dt) {
     const p = g.player;
     const st = R.STAGES[p.stage];
     p.airborne = R.isAirborne(p);
-    p.atSurface = p.airborne || (p.y - p.r <= R.WATER.top + R.WORLD.breathBand);
+    p.atSurface = p.airborne || p.onLand || (p.y - p.r <= R.WATER.top + R.WORLD.breathBand);
     if (!st.breathes) {
       p.oxygen = 0;
       g.drowning = false;
@@ -1005,7 +1305,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Food & spawning
+  // Food, fruit & spawning
   // ---------------------------------------------------------------------------
 
   function eatFood(g, collector, f) {
@@ -1013,14 +1313,18 @@
     g.foodEaten++;
     let type = R.FOOD.types[0];
     for (const t of R.FOOD.types) if (t.key === f.key) { type = t; break; }
-    const xp = R.foodXpAt(type.xp, g.player.stage, collector.kind === 'ally');
-    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: f.key, by: collector.kind });
+    let xp = R.foodXpAt(type.xp, g.player.stage, collector.kind === 'ally');
+    const moonBoost = f.key === 'meat' && g.bloodMoon;
+    if (moonBoost) xp = Math.max(1, Math.round(xp * R.MOON.meatXpMul));
+    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: f.key, by: collector.kind, moon: moonBoost });
     addXp(g, xp);
   }
 
   function tryCollect(g, c, f, dt) {
-    // Sky Motes can only be eaten while flying; water food only while submerged.
+    // Sky Motes only for airborne flyers; water food only for submerged eaters;
+    // land-walkers standing on an island only munch fruit.
     if (!!f.air !== R.isAirborne(c)) return false;
+    if (c.onLand) return false;
     const dx = c.x - f.x, dy = c.y - f.y;
     const d2 = dx * dx + dy * dy;
     const eatR = c.r + f.r + 5;
@@ -1056,12 +1360,138 @@
       if (f.x < x0) { f.x = x0; f.vx = Math.abs(f.vx); } else if (f.x > x1) { f.x = x1; f.vx = -Math.abs(f.vx); }
       if (f.y < y0) { f.y = y0; f.vy = Math.abs(f.vy); } else if (f.y > y1) { f.y = y1; f.vy = -Math.abs(f.vy); }
 
+      // water food drifts around islands instead of through them
+      if (!f.air) {
+        for (const isl of g.islands) {
+          const dx = f.x - isl.x, dy = f.y - isl.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const minD = isl.r + 16;
+          if (d < minD) {
+            const nx = dx / d, ny = dy / d;
+            f.x = isl.x + nx * minD;
+            f.y = isl.y + ny * minD;
+            const vn = f.vx * nx + f.vy * ny;
+            if (vn < 0) { f.vx -= nx * vn * 1.6; f.vy -= ny * vn * 1.6; }
+          }
+        }
+      }
+
       if (tryCollect(g, g.player, f, dt)) continue;
       for (const a of g.allies) {
         if (a.dead) continue;
         if (tryCollect(g, a, f, dt)) break;
       }
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Islands, plants & fruit
+  // ---------------------------------------------------------------------------
+
+  /** Grow one fruit on a plant's canopy (held) or drop it nearby on the ground (falling). */
+  function spawnFruit(g, pl) {
+    if (g.fruits.some((f) => f.plantId === pl.id && !f.eaten)) return null;
+    const isl = g.islands.find((i) => i.id === pl.islandId);
+    const F = R.FRUIT;
+    const falling = rand(g) < F.fallChance;
+    const ang = rand(g) * TAU;
+    let x, y, fx, fy;
+    if (falling) {
+      const dd = randRange(g, F.fallDistMin, F.fallDistMax);
+      x = pl.x + Math.cos(ang) * dd;
+      y = pl.y + Math.sin(ang) * dd;
+      fx = pl.x; fy = pl.y - pl.lift;
+    } else {
+      const dd = randRange(g, 2, F.heldOffset * 0.65);
+      x = pl.x + Math.cos(ang) * dd * 1.35;
+      y = pl.y - pl.lift + Math.sin(ang) * dd * 0.6;
+      fx = x; fy = y;
+    }
+    if (isl) {
+      const dx = x - isl.x, dy = y - isl.y, d = Math.hypot(dx, dy) || 1;
+      const maxD = isl.r - 24;
+      if (d > maxD) { x = isl.x + (dx / d) * maxD; y = isl.y + (dy / d) * maxD; }
+    }
+    const f = {
+      id: g.nextId++,
+      plantId: pl.id,
+      islandId: pl.islandId,
+      x, y, fx, fy,
+      r: F.r,
+      phase: rand(g) * TAU,
+      state: falling ? 'falling' : 'held',
+      t: 0,
+      rot: randRange(g, -0.35, 0.35),
+      spin: randRange(g, -2.5, 2.5),
+      eaten: false,
+    };
+    g.fruits.push(f);
+    pl.fruitId = f.id;
+    g.events.push({ type: 'fruitGrow', x, y, falling, plantId: pl.id });
+    return f;
+  }
+
+  /** Every tree and bush grows one fruit every 5 seconds (if it has none); falling fruit lands. */
+  function updateFruits(g, dt) {
+    const F = R.FRUIT;
+    for (const pl of g.plants) {
+      pl.timer -= dt;
+      if (pl.timer <= 0) {
+        pl.timer = F.produceEvery;
+        const has = g.fruits.some((f) => f.plantId === pl.id && !f.eaten);
+        if (!has) spawnFruit(g, pl);
+      }
+    }
+    for (const f of g.fruits) {
+      if (f.eaten) continue;
+      if (f.state === 'falling') {
+        f.t += dt;
+        if (f.t >= F.fallTime) { f.t = F.fallTime; f.state = 'ground'; }
+      }
+    }
+  }
+
+  function eatFruit(g, c, f) {
+    f.eaten = true;
+    g.fruitEaten++;
+    for (const pl of g.plants) if (pl.id === f.plantId) pl.fruitId = 0;
+    const xp = R.foodXpAt(R.FRUIT.xp, g.player.stage, c.kind === 'ally');
+    g.events.push({ type: 'eat', x: f.x, y: f.y, xp, key: 'fruit', by: c.kind });
+    addXp(g, xp);
+  }
+
+  /** Land-walkers standing on an island munch ripe fruit nearby; fruit rolls toward them. */
+  function collectFruits(g, dt) {
+    if (!g.fruits.length) return;
+    const F = R.FRUIT;
+    const group = [g.player];
+    for (const a of g.allies) group.push(a);
+    for (const c of group) {
+      if (c.dead || !c.onLand) continue;
+      const st = R.STAGES[c.stage];
+      if (!st.walks) continue;
+      for (const f of g.fruits) {
+        if (f.eaten || f.state === 'falling') continue;
+        const dx = c.x - f.x, dy = c.y - f.y;
+        const d2 = dx * dx + dy * dy;
+        const eatR = c.r + f.r + 10;
+        if (d2 <= eatR * eatR) { eatFruit(g, c, f); continue; }
+        const pullR = c.r * F.ripple + F.ripplePad;
+        if (d2 <= pullR * pullR && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const step = Math.min(d * 0.5, 130 * dt * (1 - d / pullR + 0.4));
+          let nx = f.x + (dx / d) * step, ny = f.y + (dy / d) * step;
+          const isl = g.islands.find((i) => i.id === f.islandId);
+          if (isl) {
+            const ox = nx - isl.x, oy = ny - isl.y, od = Math.hypot(ox, oy) || 1;
+            const maxD = isl.r - 16;
+            if (od > maxD) { nx = isl.x + (ox / od) * maxD; ny = isl.y + (oy / od) * maxD; }
+          }
+          f.x = nx; f.y = ny;
+        }
+      }
+    }
+    if (g.fruits.some((f) => f.eaten)) g.fruits = g.fruits.filter((f) => !f.eaten);
   }
 
   function countFood(g, key) {
@@ -1111,16 +1541,50 @@
     }
   }
 
+  /** Blood Moon: starts after moonNext seconds, lasts MOON.duration, then a short break. */
+  function updateMoon(g, dt) {
+    const M = R.MOON;
+    if (g.bloodMoon) {
+      g.moonLeft = Math.max(0, g.moonLeft - dt);
+      if (g.moonLeft <= 0) {
+        g.bloodMoon = false;
+        g.moonNext = randRange(g, M.breakMin, M.breakMax);
+        g.events.push({ type: 'moonEnd' });
+      }
+    } else {
+      g.moonNext = Math.max(0, g.moonNext - dt);
+      if (g.moonNext <= 0) {
+        g.bloodMoon = true;
+        g.moonLeft = M.duration;
+        g.moonCount++;
+        g.events.push({ type: 'moonStart', duration: M.duration, meatXpMul: M.meatXpMul, speedMul: M.speedMul });
+      }
+    }
+  }
+
   function updateRegen(g, dt) {
     const p = g.player;
-    if (p.hp > 0 && p.hp < p.maxHp && g.time - p.lastHurt >= R.REGEN.delay) {
+    const st = R.STAGES[p.stage];
+    if (!(p.hp > 0 && p.hp < p.maxHp)) return;
+    if (g.time - p.lastHurt >= R.REGEN.delay) {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * R.REGEN.perSec * dt);
+    }
+    // Clownfish ability — Anemone Home: slowly heals while hidden in an anemone cove.
+    if (p.hidden && st.anemoneHome && hideKind(g, g.hideSpotId) === 'anemone') {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * st.anemoneHome.regenPerSec * dt);
     }
   }
 
   // ---------------------------------------------------------------------------
   // Main step
   // ---------------------------------------------------------------------------
+
+  function cleanup(g) {
+    if (g.allies.some((a) => a.dead)) g.allies = g.allies.filter((a) => !a.dead);
+    if (g.bots.some((b) => b.dead)) g.bots = g.bots.filter((b) => !b.dead);
+    if (g.food.some((f) => f.eaten)) g.food = g.food.filter((f) => !f.eaten);
+    if (g.fruits.some((f) => f.eaten)) g.fruits = g.fruits.filter((f) => !f.eaten);
+  }
 
   function step(g, dt, input) {
     if (!g || g.status !== 'playing') return g;
@@ -1142,6 +1606,7 @@
 
     updatePlayerMovement(g, dt, mx, my);
     updateAlliesMovement(g, dt);
+    updateLand(g);
     updateHide(g);
     updateBreath(g, dt);
 
@@ -1150,14 +1615,15 @@
       updateBots(g, dt);
       if (g.status === 'playing') {
         updateFood(g, dt);
+        collectFruits(g, dt);
+        updateFruits(g, dt);
         updateSpawns(g, dt);
         updateRegen(g, dt);
+        updateMoon(g, dt);
       }
     }
 
-    if (g.allies.some((a) => a.dead)) g.allies = g.allies.filter((a) => !a.dead);
-    if (g.bots.some((b) => b.dead)) g.bots = g.bots.filter((b) => !b.dead);
-    if (g.food.some((f) => f.eaten)) g.food = g.food.filter((f) => !f.eaten);
+    cleanup(g);
     return g;
   }
 
@@ -1210,6 +1676,12 @@
     const f = dropMeat(g, x, y);
     return f ? f.id : 0;
   }
+  function debugGrowFruit(g, plantIndex) {
+    const pl = g.plants[plantIndex | 0];
+    if (!pl) return 0;
+    const f = spawnFruit(g, pl);
+    return f ? f.id : 0;
+  }
 
   function summary(g) {
     return {
@@ -1225,6 +1697,7 @@
       sparksEarned: g.sparksEarned,
       totalXp: g.totalXp,
       foodEaten: g.foodEaten,
+      fruitEaten: g.fruitEaten,
       botKills: g.botKills,
       clonesMade: g.clonesMade,
       evolves: g.evolves,
@@ -1234,12 +1707,17 @@
       alliesLost: g.alliesLost,
       bots: g.bots.length,
       food: g.food.length,
+      fruits: g.fruits.length,
       damageTaken: g.damageTaken,
       hp: +g.player.hp.toFixed(1),
       maxHp: g.player.maxHp,
       oxygen: +g.player.oxygen.toFixed(1),
       hidden: !!g.player.hidden,
       airborne: !!g.player.airborne,
+      onLand: !!g.player.onLand,
+      bloodMoon: g.bloodMoon,
+      moonLeft: +g.moonLeft.toFixed(1),
+      moons: g.moonCount,
     };
   }
 
@@ -1253,7 +1731,7 @@
     botCap,
     formationOffset,
     summary,
-    _internals: { endGame, aggro, makeBot, spawnPackAway },
+    _internals: { endGame, aggro, makeBot, spawnPackAway, spawnFruit, entityById },
     debug: {
       spawnBot: debugSpawnBot,
       spawnBotNearPlayer: debugSpawnBotNearPlayer,
@@ -1262,6 +1740,7 @@
       spawnFoodAt: debugSpawnFoodAt,
       clearBots: debugClearBots,
       dropMeat: debugDropMeat,
+      growFruit: debugGrowFruit,
     },
   };
 })();
