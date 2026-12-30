@@ -1005,7 +1005,7 @@ kbd {
   .bar-label, .bar-value { line-height: 12px; }
   .bar-label { font-size: 9px; left: 7px; }
   .bar-value { font-size: 9.5px; right: 7px; }
-  .icon-btn { width: 42px; height: 42px; border-radius: 13px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 13px; }
   .hud-bottom { align-items: flex-end; }
   .actions { flex-direction: row; align-items: flex-end; gap: 7px; }
   .action-btn { min-width: 0; min-height: 44px; padding: 5px 11px 5px 8px; border-radius: 15px; gap: 7px; }
