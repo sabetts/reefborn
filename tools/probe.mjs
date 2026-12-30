@@ -68,10 +68,11 @@ export function probeGame(seed, options = {}) {
       pushSample();
       nextSample += opts.every;
     }
-    if (++step % 30 === 0) {
+    if (g.drowning || ++step % 15 === 0) {
       for (const p of checkGame(g)) if (problems.length < 15) problems.push(`t=${g.time.toFixed(1)}s: ${p}`);
     }
   }
+  for (const p of checkGame(g)) if (problems.length < 15) problems.push(`t=${g.time.toFixed(1)}s (end): ${p}`);
   pushSample('end');
   const finished = g.status === 'over' || g.won;
   const summary = Engine.summary(g);

@@ -138,8 +138,10 @@ npm run probe -- --seed sim-0                               # detailed timeline 
 ```
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-Playwright's web server serves `dist/index.html` on port 4173. Browser tests use the `?debug=1`
-hooks (`window.__reefborn`) and save screenshots under `test-results/screenshots/`.
+It runs 11 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
+tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
+`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 8 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.

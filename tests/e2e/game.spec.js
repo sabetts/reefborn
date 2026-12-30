@@ -110,6 +110,16 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
   }));
   expect(overflow.doc).toBeLessThanOrEqual(overflow.win + 1);
   expect(overflow.overlayScrollable).toBe(true);
+  // arrow keys are free to scroll the overlay (they only steer while playing)
+  if (testInfo.project.name !== 'desktop') {
+    const before = await page.evaluate(() => document.getElementById('overlay').scrollTop);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(200);
+    const after = await page.evaluate(() => document.getElementById('overlay').scrollTop);
+    expect(after).toBeGreaterThan(before);
+  }
 });
 
 test('Dive in: HUD is on screen, readable and correctly sized on this viewport', async ({ page }, testInfo) => {
@@ -460,6 +470,34 @@ test('pause, resume, restart run and mute toggle', async ({ page }, testInfo) =>
   await expect(page.locator('#btnMute')).toHaveAttribute('aria-label', 'Turn sound on');
   await page.locator('#btnMute').click();
   await expect(page.locator('#btnMute')).toHaveAttribute('data-muted', 'false');
+});
+
+test('keyboard: repeats are ignored, Space activates a focused HUD button, Enter resumes a paused run', async ({ page }) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.setInvincible(true); r.addSpark(1); });
+  // synthetic key-repeat events must not toggle pause or mute
+  const sendKey = (code, extra = {}) => page.evaluate(([c, ex]) => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true, ...ex })), [code, extra]);
+  await sendKey('KeyP', { repeat: true });
+  await sendKey('KeyP', { repeat: true });
+  expect((await state(page)).screen).toBe('playing');
+  const muted0 = (await state(page)).muted;
+  await sendKey('KeyM', { repeat: true });
+  await sendKey('KeyM', { repeat: true });
+  expect((await state(page)).muted).toBe(muted0);
+  expect((await state(page)).screen).toBe('playing');
+  // Space on a keyboard-focused HUD button activates that button instead of Boosting
+  await page.evaluate(() => document.getElementById('btnEvolve').focus());
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(150);
+  let s = await state(page);
+  expect(s.stageName).toBe('Pufferfish');
+  expect(s.boosts).toBe(0);
+  // pause, drop focus, then Enter resumes via the overlay's primary action
+  await page.evaluate(() => { window.__reefborn.pause(); if (document.activeElement) document.activeElement.blur(); });
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'paused');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
 });
 
 test('single-file build also runs straight from file://', async ({ page }) => {

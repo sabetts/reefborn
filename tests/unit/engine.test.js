@@ -1145,6 +1145,112 @@ test('evolving from Sea Turtle on an island steps the new swimmer off the shore'
   leCheck(g);
 });
 
+test('drowning ends the run on the exact step HP reaches zero (never negative HP, correct cause)', () => {
+  const g = quiet(newGame('drown-exact'));
+  toStage(g, 11);
+  park(g, 1200, 1500);
+  g.player.oxygen = 0; // already out of air at the surface? no: 1500 is deep water
+  g.player.hp = 8;
+  const bid = Engine.debug.spawnBot(g, 1230, 1500);
+  const bot = g.bots.find((b) => b.id === bid);
+  bot.state = 'chase'; bot.targetId = g.player.id; bot.biteCd = 0;
+  let prevHp = g.player.hp;
+  for (let i = 0; i < 90; i++) {
+    Engine.step(g, DT, { moveX: 0, moveY: 0 });
+    g.events.length = 0;
+    assert.ok(g.player.hp > 0 || g.status === 'over', `hp ${g.player.hp} stayed positive while playing (step ${i})`);
+    assert.ok(g.player.hp <= prevHp + 1e-9);
+    prevHp = g.player.hp;
+    assert.deepEqual(checkGame(g), [], `sanity on drowning step ${i}`);
+    if (g.status === 'over') break;
+  }
+  assert.equal(g.status, 'over');
+  assert.equal(g.overReason, 'out-of-air');
+  assert.equal(g.player.hp, 0);
+  assert.ok(g.events.length >= 0);
+});
+
+test('copies resting on an island or flying above water are out of reach individually', () => {
+  const g = quiet(newGame('land-copy'));
+  toStage(g, 2); // Sea Turtle
+  g.sparks = 1; Engine.multiply(g);
+  const ally = g.allies[0];
+  const isl = g.islands[0];
+  // place the copy in the middle of the island; the player is far away in open water
+  ally.x = isl.x; ally.y = isl.y; ally.px = isl.x; ally.py = isl.y; ally.vx = 0; ally.vy = 0;
+  const far = [g.width - 40, R.WATER.cy];
+  park(g, far[0], far[1]);
+  step(g, 1);
+  assert.equal(ally.onLand, true, 'copy is resting on the island');
+  assert.equal(g.player.onLand, false);
+  // a clownfish that was chasing the copy loses it immediately (it cannot reach the island)
+  const bid = Engine.debug.spawnBot(g, isl.x - 25, isl.y);
+  const bot = g.bots.find((b) => b.id === bid);
+  bot.state = 'chase'; bot.targetId = ally.id; bot.biteCd = 0;
+  ally.biteCd = 0;
+  const hpAlly = ally.hp;
+  const ev = stepDrain(g, 3);
+  assert.equal(ev.some((e) => e.type === 'hurt' || e.type === 'bite'), false, 'no bites on or by a copy on the island');
+  assert.equal(ally.hp, hpAlly);
+  assert.equal(bot.state, 'wander', 'clownfish drops a copy it cannot reach');
+  assert.ok(bot.hp === BOT.hp, 'the copy on land does not bite either');
+  leCheck(g);
+});
+
+test('no posthumous thorns: a defeated Pufferfish does not damage or kill the clownfish that got it', () => {
+  const g = quiet(newGame('no-posthumous'));
+  toStage(g, 1); // Pufferfish
+  park(g, 1200, 1400);
+  g.player.hp = 1;
+  g.player.biteCd = 99; // passive player
+  const bid = Engine.debug.spawnBot(g, 1218, 1400);
+  const bot = g.bots.find((b) => b.id === bid);
+  bot.state = 'chase'; bot.targetId = g.player.id; bot.biteCd = 0;
+  const ev = stepDrain(g, 1);
+  assert.equal(g.status, 'over');
+  assert.equal(g.overReason, 'overwhelmed');
+  assert.equal(bot.hp, BOT.hp, 'thorns do not fire after the run already ended');
+  assert.equal(ev.some((e) => e.type === 'botDied' || e.type === 'meatDrop'), false);
+  assert.equal(g.botKills, 0);
+  leCheck(g);
+});
+
+test('evolving clamps the Boost cooldown to the new stage and emits a sea event when leaving land by evolving', () => {
+  // Jellyfish (3.2s Boost cooldown) -> Barracuda (Swift: 1.92s)
+  const g = quiet(newGame('evolve-boost'));
+  toStage(g, 3);
+  park(g, 1200, 1400);
+  Engine.boost(g);
+  assert.ok(Math.abs(g.player.boostCd - BOOST.cooldown) < 1e-6);
+  g.sparks = 1;
+  assert.equal(Engine.evolve(g).ok, true);
+  assert.ok(Math.abs(g.player.boostCd - BOOST.cooldown * 0.6) < 1e-6);
+  leCheck(g);
+  // Turtle on its island -> Jellyfish: stepping off the sand by evolving emits 'sea'
+  const g2 = quiet(newGame('evolve-sea'));
+  toStage(g2, 2);
+  const isl = g2.islands[0];
+  park(g2, isl.x, isl.y);
+  step(g2, 2);
+  assert.equal(g2.player.onLand, true);
+  g2.sparks = 1;
+  clearEvents(g2);
+  Engine.evolve(g2);
+  const ev = stepDrain(g2, 1);
+  assert.ok(ev.some((e) => e.type === 'sea'));
+  leCheck(g2);
+});
+
+test('hashState includes player.lastHurt (out-of-combat regen state)', () => {
+  const a = quiet(newGame('hash-last-hurt'));
+  const b = quiet(newGame('hash-last-hurt'));
+  a.player.lastHurt = -99;
+  b.player.lastHurt = 0;
+  assert.notEqual(hashState(a), hashState(b));
+  b.player.lastHurt = -99;
+  assert.equal(hashState(a), hashState(b));
+});
+
 // ---------------------------------------------------------------------------
 // Blood Moon
 // ---------------------------------------------------------------------------

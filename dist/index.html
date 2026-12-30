@@ -2055,11 +2055,12 @@ kbd {
    * When visionLimit is true the range is min(maxRange, B.vision + target.r * B.visionPerRadius).
    */
   function nearestTarget(g, x, y, maxRange, visionLimit) {
-    if (g.player.hidden || g.player.airborne || g.player.onLand) return null;
+    if (g.player.hidden) return null;
     let best = null, bestD = Infinity;
     const B = R.BOT;
     const check = (t) => {
       if (t.dead) return;
+      if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: clownfish cannot reach this one
       const d = Math.hypot(t.x - x, t.y - y);
       const range = visionLimit ? Math.min(maxRange, B.vision + t.r * B.visionPerRadius) : maxRange;
       if (d <= range && d < bestD) { best = t; bestD = d; }
@@ -2117,9 +2118,12 @@ kbd {
     p.oxygen = st.breathes ? st.oxygen : 0;
     p.airborne = R.isAirborne(p);
     resetBreath(g);
+    p.boostCd = Math.min(p.boostCd, R.boostCooldown(st));
+    const wasOnLand = !!p.onLand;
     if (!st.walks) resolveIslandCollision(g, p); // growing out of a land-walker stage steps off the island
     clampEntity(g, p);
     p.onLand = computeOnLand(g, p);
+    if (wasOnLand && !p.onLand) g.events.push({ type: 'sea', x: p.x, y: p.y });
     // growing too big for the hiding spot you are in breaks cover immediately
     if (p.hidden) {
       const spot = g.hides.find((h) => h.id === g.hideSpotId);
@@ -2245,6 +2249,7 @@ kbd {
       const group = [p];
       for (const a of g.allies) if (!a.dead) group.push(a);
       for (const e of group) {
+        if (e !== p && (e.onLand || R.isAirborne(e))) continue; // out-of-reach copies do not strike
         const st = R.STAGES[e.stage];
         const ePierce = !!st.pierce;
         const eDive = !!st.dive && (e === p ? dy > 0.36 : e.vy > st.speed * 0.36);
@@ -2438,6 +2443,7 @@ kbd {
         g.events.push({ type: 'allyDied', x: t.x, y: t.y });
       }
     }
+    if (g.status !== 'playing') return; // the player was just defeated: no posthumous thorns/venom
     if (tst.thorns && !b.dead) damageBot(g, t, b, R.thornsFor(tst), 'thorns');
     // Venomous touch: biting a Jellyfish or Stonefish poisons the biter.
     if (tst.venom && tst.venom.touchDps && !b.dead) {
@@ -2594,7 +2600,7 @@ kbd {
       if (!st.walks) resolveIslandCollision(g, a);
       clampEntity(g, a);
 
-      const aim = canFight ? nearestBotInAim(g, a, st.reach * 1.28) : null;
+      const aim = canFight && !a.onLand && !R.isAirborne(a) ? nearestBotInAim(g, a, st.reach * 1.28) : null;
       if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, aim.x - a.x), 13 * dt);
       else if (d < a.r * 1.3) a.facing = turnToward(a.facing, p.facing, 9 * dt);
       else if (Math.hypot(a.vx, a.vy) > 24) a.facing = turnToward(a.facing, Math.atan2(a.vy, a.vx), 9 * dt);
@@ -2605,13 +2611,14 @@ kbd {
     const p = g.player;
     const group = [p];
     for (const a of g.allies) group.push(a);
-    const passive = p.hidden || p.airborne || p.onLand; // cooldowns tick, but no attacks
+    // cooldowns tick for everyone, but a hidden school is passive, and each copy resting on
+    // an island or flying above the water cannot bite or pulse until it comes back down.
     for (const e of group) {
       if (e.dead) continue;
       const st = R.STAGES[e.stage];
       e.biteCd = Math.max(0, e.biteCd - dt);
       if (st.pulse) e.pulseCd = Math.max(0, e.pulseCd - dt);
-      if (passive) continue;
+      if (p.hidden || e.onLand || R.isAirborne(e)) continue;
 
       if (e.biteCd <= 0) {
         const hits = botsInArc(g, e, st);
@@ -2693,7 +2700,7 @@ kbd {
       // --- perception / state switches ---
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
-        if (t && (g.player.hidden || g.player.airborne || g.player.onLand)) t = null;
+        if (t && (g.player.hidden || t.onLand || R.isAirborne(t))) t = null;
         if (t && dist(b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
         if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
@@ -2891,15 +2898,22 @@ kbd {
       p.hp -= dps * dt;
       p.lastHurt = g.time;
       g.drownAcc += dps * dt;
+      if (p.hp <= 0) {
+        // Out of air ends the run on the very step HP reaches zero — never linger at negative HP.
+        const dmg = Math.max(1, Math.round(g.drownAcc));
+        g.drownAcc = 0;
+        g.damageTaken += dmg;
+        p.hp = 0;
+        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead: true });
+        endGame(g, 'out-of-air');
+        return;
+      }
       const tick = Math.max(1, Math.round(p.maxHp * 0.035));
       if (g.drownAcc >= tick) {
         const dmg = Math.round(g.drownAcc);
         g.drownAcc -= dmg;
         g.damageTaken += dmg;
-        const dead = p.hp <= 0;
-        if (dead) p.hp = 0;
-        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead });
-        if (dead) endGame(g, 'out-of-air');
+        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead: false });
       }
       return;
     }
@@ -3764,11 +3778,10 @@ kbd {
       ctx.stroke();
       ctx.restore();
     }
-    const sh = ctx.createLinearGradient(0, -u * 0.72, 0, u * 0.72);
-    sh.addColorStop(0, 'rgba(255,255,255,0.22)');
-    sh.addColorStop(0.42, 'rgba(255,255,255,0)');
-    sh.addColorStop(1, 'rgba(50,10,0,0.22)');
-    ctx.fillStyle = sh; ctx.fillRect(-u * 1.3, -u, u * 2.6, u * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.ellipse(-u * 0.05, -u * 0.4, u * 0.95, u * 0.24, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(50,10,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(-u * 0.05, u * 0.46, u * 0.95, u * 0.22, 0, 0, TAU); ctx.fill();
     ctx.restore();
 
     // outline
@@ -4773,7 +4786,7 @@ kbd {
       decor: null, decorSeed: null,
       sprites: null,
       reducedMotion: false,
-      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null, skyGradRed: null,
+      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null, skyGradRed: null, shaftGrad: null,
     };
 
     function makeSprites() {
@@ -6236,12 +6249,13 @@ kbd {
       }
     }
 
-    function drawEntities(game, alpha) {
+    function drawEntities(game, alpha, view) {
       const t = st.clock;
-      for (const b of game.bots) drawEntity(b, 'bot', alpha, t, game);
-      for (const a of game.allies) drawEntity(a, 'ally', alpha, t, game);
+      const cullPad = 90;
+      const visible = (e) => !view || (e.x > view.x0 - cullPad && e.x < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad);
+      for (const b of game.bots) if (visible(b)) drawEntity(b, 'bot', alpha, t, game);
+      for (const a of game.allies) if (visible(a)) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
-
     }
 
     function drawPlayerMarker(game, alpha) {
@@ -6308,15 +6322,18 @@ kbd {
       // light shafts from the surface
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 5; i++) {
-        const x = ((i + 0.5) / 5) * w + Math.sin(t * 0.12 + i * 1.7) * w * 0.05;
-        const bw = w * (0.07 + 0.035 * (i % 2));
-        const slant = h * 0.24;
+      if (!st.shaftGrad) {
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, 'rgba(255,255,255,.075)');
         g.addColorStop(0.6, 'rgba(210,245,255,.025)');
         g.addColorStop(1, 'rgba(210,245,255,0)');
-        ctx.fillStyle = g;
+        st.shaftGrad = g;
+      }
+      ctx.fillStyle = st.shaftGrad;
+      for (let i = 0; i < 5; i++) {
+        const x = ((i + 0.5) / 5) * w + Math.sin(t * 0.12 + i * 1.7) * w * 0.05;
+        const bw = w * (0.07 + 0.035 * (i % 2));
+        const slant = h * 0.24;
         ctx.beginPath();
         ctx.moveTo(x - bw * 0.35, 0);
         ctx.lineTo(x + bw * 0.35, 0);
@@ -6404,7 +6421,7 @@ kbd {
       st.width = w; st.height = h; st.dpr = dpr;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
-      st.bgGrad = null; st.vignetteGrad = null;
+      st.bgGrad = null; st.vignetteGrad = null; st.shaftGrad = null;
     }
 
     function reset(game) {
@@ -6484,7 +6501,7 @@ kbd {
       drawIslands(view, game);
       drawRings();
       drawFood(game, view);
-      drawEntities(game, alpha);
+      drawEntities(game, alpha, view);
       drawHides('front', game, view);
       drawPlayerMarker(game, alpha);
       drawEffects();
@@ -6552,15 +6569,18 @@ kbd {
     const joyEl = opts.joystick || null;
     const knobEl = opts.knob || null;
     const keys = new Set();
+    const isActive = typeof opts.isActive === 'function' ? opts.isActive : () => true;
     let joy = null;
     let joyVec = { x: 0, y: 0 };
     let onFirstJoystick = opts.onFirstJoystick || null;
 
     function onKeyDown(e) {
-      if (KEYMAP[e.code]) {
-        keys.add(e.code);
-        if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
-      }
+      if (!KEYMAP[e.code]) return;
+      // Only steer (and swallow arrow keys) while the game is actually being played;
+      // on overlays the arrow keys stay free to scroll the panel.
+      if (!isActive()) return;
+      keys.add(e.code);
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
     }
     function onKeyUp(e) {
       keys.delete(e.code);
@@ -6770,6 +6790,7 @@ kbd {
     canvas: els.canvas,
     joystick: els.joystick,
     knob: els.joystickKnob,
+    isActive: () => app.screen === 'playing',
     onFirstJoystick() {
       app.joystickUsed = true;
       els.swimHint.classList.remove('show');
@@ -7092,6 +7113,7 @@ kbd {
   function soundFor(ev) {
     switch (ev.type) {
       case 'eat': return 'eat';
+      case 'meatDrop': return 'meatDrop';
       case 'spark': return 'spark';
       case 'evolve': return 'evolve';
       case 'clone': return 'clone';
@@ -7387,20 +7409,31 @@ kbd {
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     audio.unlock(); // any key press counts as the user gesture that starts WebAudio
+    if (e.repeat) return; // holding a key never re-triggers pause, mute, evolve, boost or overlay actions
     if (e.code === 'KeyM') { toggleMute(); return; }
+    const active = document.activeElement;
+    const overlayButtonFocused = !!(active && active.tagName === 'BUTTON' && els.overlayPanel.contains(active));
     if (app.screen === 'playing') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); pause(); return; }
-      if (e.repeat) return;
-      if (e.code === 'Space') { e.preventDefault(); doBoost(); return; }
+      if (e.code === 'Space') {
+        // a keyboard-focused HUD button keeps its normal Space activation
+        if (active && active.tagName === 'BUTTON' && els.hud.contains(active)) return;
+        e.preventDefault(); doBoost(); return;
+      }
       if (e.code === 'KeyE') { e.preventDefault(); doEvolve(); return; }
       if (e.code === 'KeyQ') { e.preventDefault(); doMultiply(); return; }
     } else if (app.screen === 'paused') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); resume(); return; }
-    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      if (e.repeat) return;
-      const active = document.activeElement;
-      if (active && active.tagName === 'BUTTON' && els.overlayPanel.contains(active)) return; // native click
-      if (app.overlayAction) { e.preventDefault(); audio.unlock(); app.overlayAction(); }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+        if (overlayButtonFocused) return; // native click
+        e.preventDefault();
+        if (app.overlayAction) app.overlayAction();
+      }
+    } else if (app.screen === 'start' || app.screen === 'victory' || app.screen === 'gameover') {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+        if (overlayButtonFocused) return; // native click
+        if (app.overlayAction) { e.preventDefault(); app.overlayAction(); }
+      }
     }
   });
 

@@ -140,11 +140,10 @@
       ctx.stroke();
       ctx.restore();
     }
-    const sh = ctx.createLinearGradient(0, -u * 0.72, 0, u * 0.72);
-    sh.addColorStop(0, 'rgba(255,255,255,0.22)');
-    sh.addColorStop(0.42, 'rgba(255,255,255,0)');
-    sh.addColorStop(1, 'rgba(50,10,0,0.22)');
-    ctx.fillStyle = sh; ctx.fillRect(-u * 1.3, -u, u * 2.6, u * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.ellipse(-u * 0.05, -u * 0.4, u * 0.95, u * 0.24, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(50,10,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(-u * 0.05, u * 0.46, u * 0.95, u * 0.22, 0, 0, TAU); ctx.fill();
     ctx.restore();
 
     // outline
@@ -1149,7 +1148,7 @@
       decor: null, decorSeed: null,
       sprites: null,
       reducedMotion: false,
-      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null, skyGradRed: null,
+      bgGrad: null, vignetteGrad: null, floorGrad: null, skyGrad: null, skyGradRed: null, shaftGrad: null,
     };
 
     function makeSprites() {
@@ -2612,12 +2611,13 @@
       }
     }
 
-    function drawEntities(game, alpha) {
+    function drawEntities(game, alpha, view) {
       const t = st.clock;
-      for (const b of game.bots) drawEntity(b, 'bot', alpha, t, game);
-      for (const a of game.allies) drawEntity(a, 'ally', alpha, t, game);
+      const cullPad = 90;
+      const visible = (e) => !view || (e.x > view.x0 - cullPad && e.x < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad);
+      for (const b of game.bots) if (visible(b)) drawEntity(b, 'bot', alpha, t, game);
+      for (const a of game.allies) if (visible(a)) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
-
     }
 
     function drawPlayerMarker(game, alpha) {
@@ -2684,15 +2684,18 @@
       // light shafts from the surface
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 5; i++) {
-        const x = ((i + 0.5) / 5) * w + Math.sin(t * 0.12 + i * 1.7) * w * 0.05;
-        const bw = w * (0.07 + 0.035 * (i % 2));
-        const slant = h * 0.24;
+      if (!st.shaftGrad) {
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, 'rgba(255,255,255,.075)');
         g.addColorStop(0.6, 'rgba(210,245,255,.025)');
         g.addColorStop(1, 'rgba(210,245,255,0)');
-        ctx.fillStyle = g;
+        st.shaftGrad = g;
+      }
+      ctx.fillStyle = st.shaftGrad;
+      for (let i = 0; i < 5; i++) {
+        const x = ((i + 0.5) / 5) * w + Math.sin(t * 0.12 + i * 1.7) * w * 0.05;
+        const bw = w * (0.07 + 0.035 * (i % 2));
+        const slant = h * 0.24;
         ctx.beginPath();
         ctx.moveTo(x - bw * 0.35, 0);
         ctx.lineTo(x + bw * 0.35, 0);
@@ -2780,7 +2783,7 @@
       st.width = w; st.height = h; st.dpr = dpr;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
-      st.bgGrad = null; st.vignetteGrad = null;
+      st.bgGrad = null; st.vignetteGrad = null; st.shaftGrad = null;
     }
 
     function reset(game) {
@@ -2860,7 +2863,7 @@
       drawIslands(view, game);
       drawRings();
       drawFood(game, view);
-      drawEntities(game, alpha);
+      drawEntities(game, alpha, view);
       drawHides('front', game, view);
       drawPlayerMarker(game, alpha);
       drawEffects();

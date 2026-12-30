@@ -98,6 +98,7 @@
     canvas: els.canvas,
     joystick: els.joystick,
     knob: els.joystickKnob,
+    isActive: () => app.screen === 'playing',
     onFirstJoystick() {
       app.joystickUsed = true;
       els.swimHint.classList.remove('show');
@@ -420,6 +421,7 @@
   function soundFor(ev) {
     switch (ev.type) {
       case 'eat': return 'eat';
+      case 'meatDrop': return 'meatDrop';
       case 'spark': return 'spark';
       case 'evolve': return 'evolve';
       case 'clone': return 'clone';
@@ -715,20 +717,31 @@
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     audio.unlock(); // any key press counts as the user gesture that starts WebAudio
+    if (e.repeat) return; // holding a key never re-triggers pause, mute, evolve, boost or overlay actions
     if (e.code === 'KeyM') { toggleMute(); return; }
+    const active = document.activeElement;
+    const overlayButtonFocused = !!(active && active.tagName === 'BUTTON' && els.overlayPanel.contains(active));
     if (app.screen === 'playing') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); pause(); return; }
-      if (e.repeat) return;
-      if (e.code === 'Space') { e.preventDefault(); doBoost(); return; }
+      if (e.code === 'Space') {
+        // a keyboard-focused HUD button keeps its normal Space activation
+        if (active && active.tagName === 'BUTTON' && els.hud.contains(active)) return;
+        e.preventDefault(); doBoost(); return;
+      }
       if (e.code === 'KeyE') { e.preventDefault(); doEvolve(); return; }
       if (e.code === 'KeyQ') { e.preventDefault(); doMultiply(); return; }
     } else if (app.screen === 'paused') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); resume(); return; }
-    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      if (e.repeat) return;
-      const active = document.activeElement;
-      if (active && active.tagName === 'BUTTON' && els.overlayPanel.contains(active)) return; // native click
-      if (app.overlayAction) { e.preventDefault(); audio.unlock(); app.overlayAction(); }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+        if (overlayButtonFocused) return; // native click
+        e.preventDefault();
+        if (app.overlayAction) app.overlayAction();
+      }
+    } else if (app.screen === 'start' || app.screen === 'victory' || app.screen === 'gameover') {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+        if (overlayButtonFocused) return; // native click
+        if (app.overlayAction) { e.preventDefault(); app.overlayAction(); }
+      }
     }
   });
 

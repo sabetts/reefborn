@@ -98,6 +98,22 @@ test('validateOutputHtml catches unresolved markers, extra scripts, external lin
   assert.ok(buildUrlCheck(ok));
 });
 
+test('hardened guards reject protocol-relative URLs, navigation tags, inline-style urls and bracket access', async () => {
+  const ok = await buildHtml();
+  assert.throws(() => validateOutputHtml(ok.replace('</head>', '<base href="//evil.example/"></head>')), /<base> or <form>/);
+  assert.throws(() => validateOutputHtml(ok.replace('</body>', '<form action="//evil.example/"></form></body>')), /<base> or <form>/);
+  assert.throws(() => validateOutputHtml(ok.replace('</head>', '<meta http-equiv="refresh" content="0;url=//evil.example/"></head>')), /meta refresh/);
+  assert.throws(() => validateOutputHtml(ok.replace('</body>', '<a href="//evil.example/x">x</a></body>')), /protocol-relative URL attribute/);
+  assert.throws(() => validateOutputHtml(ok.replace('</body>', '<div style="background:url(//evil.example/x.png)"></div></body>')), /external resources/);
+  assert.throws(() => validateOutputHtml(ok.replace('</body>', '<div style="background:url(https://evil.example/x.png)"></div></body>')), /external resources|external URL/);
+  assert.throws(() => validateOutputHtml(ok.replace('</body>', "<div style='background:url(rel.png)'></div></body>")), /external resources/);
+  assert.throws(() => validateJs("window['fetch']('/x')"), /string-keyed network API/);
+  assert.throws(() => validateJs('const w = window["XMLHttpRequest"];'), /string-keyed network API|string literals|forbidden API XMLHttpRequest/);
+  assert.throws(() => validateJs('const u = "//evil.example/x.js";'), /protocol-relative/);
+  assert.throws(() => validateJs('new Worker("w.js")'), /Worker/);
+  assert.equal(validateJs('const style = "url(#grad)";'), 'const style = "url(#grad)";');
+});
+
 test('browser-safe sources never touch the network or resource loaders', async () => {
   const files = await readdir(path.join(ROOT, 'src', 'js'));
   for (const f of files) {

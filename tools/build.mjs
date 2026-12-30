@@ -58,6 +58,10 @@ export const FORBIDDEN_JS_APIS = [
     'setAttribute of a resource attribute',
     /\bsetAttribute\s*\(\s*["'`](?:src|srcset|href|poster|data|action|formaction)["'`]/i,
   ],
+  ['string-keyed network API access', /\[\s*["'`](?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|sendBeacon|serviceWorker)["'`]\s*\]/],
+  ['network/loading API names as string literals', /["'`](?:XMLHttpRequest|WebSocket|EventSource|sendBeacon|serviceWorker|importScripts)["'`]/],
+  ['protocol-relative URL literal', /["'`]\/\/[a-z0-9]/i],
+  ['new Worker()', /\bnew\s+(?:Shared)?Worker\s*\(/],
 ];
 
 /** Ensure every source module in src/js is listed exactly once in JS_ORDER. */
@@ -134,6 +138,25 @@ export function validateOutputHtml(html) {
   }
   if (/@import\s+/i.test(html)) throw new Error('build: output must not use CSS @import');
   if (/<iframe|<object|<embed|<video|<audio|<img\b/i.test(html)) throw new Error('build: output must not contain resource-loading HTML elements');
+  // navigation / form / base tags have no business in a single-file offline game
+  if (/<base\b|<form\b/i.test(html)) throw new Error('build: output must not contain <base> or <form> elements');
+  if (/<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh/i.test(html)) throw new Error('build: output must not contain a meta refresh');
+  // protocol-relative URLs in any URL-bearing attribute
+  if (/\b(?:href|src|srcset|action|formaction|poster|data|cite|xlink:href|background)\s*=\s*(?:"|')?\s*\/\//i.test(html)) {
+    throw new Error('build: output contains a protocol-relative URL attribute');
+  }
+  // every url(...) in the document (stylesheets, inline styles) must be a data: URI or a same-document fragment
+  const cssUrlRe = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi;
+  let um;
+  while ((um = cssUrlRe.exec(html))) {
+    const value = String(um[1] ?? um[2] ?? um[3] ?? '').trim();
+    if (!/^(?:data:|#)/i.test(value)) throw new Error(`build: output must not load external resources (url(${value}))`);
+  }
+  // string-keyed access to network APIs inside inline scripts
+  const scriptBody = html.slice(html.indexOf('>', html.indexOf('<script')) + 1);
+  if (/\[\s*["'`](?:fetch|XMLHttpRequest|WebSocket|EventSource|importScripts|sendBeacon|serviceWorker)["'`]\s*\]/.test(scriptBody)) {
+    throw new Error('build: output uses string-keyed access to a network API');
+  }
   return html;
 }
 

@@ -21,15 +21,18 @@
     const joyEl = opts.joystick || null;
     const knobEl = opts.knob || null;
     const keys = new Set();
+    const isActive = typeof opts.isActive === 'function' ? opts.isActive : () => true;
     let joy = null;
     let joyVec = { x: 0, y: 0 };
     let onFirstJoystick = opts.onFirstJoystick || null;
 
     function onKeyDown(e) {
-      if (KEYMAP[e.code]) {
-        keys.add(e.code);
-        if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
-      }
+      if (!KEYMAP[e.code]) return;
+      // Only steer (and swallow arrow keys) while the game is actually being played;
+      // on overlays the arrow keys stay free to scroll the panel.
+      if (!isActive()) return;
+      keys.add(e.code);
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
     }
     function onKeyUp(e) {
       keys.delete(e.code);

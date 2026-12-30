@@ -59,7 +59,8 @@ export function runGame(seed, options = {}) {
       if (g.drowning) drowningTime += FIXED_DT;
     }
     moonTime += g.bloodMoon ? FIXED_DT : 0;
-    if (++step % 30 === 0) {
+    // invariants are checked every quarter second, and on every step while drowning
+    if (g.drowning || ++step % 15 === 0) {
       for (const prob of checkGame(g)) if (problems.length < 12) problems.push(`t=${g.time.toFixed(1)}s: ${prob}`);
     }
   }

@@ -45,7 +45,11 @@ npm run probe -- --seed sim-0
   When adding gameplay state, add it to `hashState()` in `tools/lib/load-engine.mjs` and to
   `checkGame()` in `tools/lib/sanity.mjs`.
 - **Fixed step:** `R.FIXED_DT = 1/60`; `step()` clamps `dt` to `[0, 0.05]`; the browser
-  accumulates real time and runs at most 5 steps per frame.
+  accumulates real time and runs at most 5 steps per frame. Drowning ends the run on the exact
+  step HP reaches zero (`overReason = 'out-of-air'`), and a defeated player deals no posthumous
+  thorns/venom. Reachability is per entity: `nearestTarget`, chase revalidation, attacks and
+  Boost strikes all skip any copy that is on land or airborne (and the whole school while the
+  player is hidden).
 - **Stages:** `STAGES[0]` is Clownfish and bots are **always** stage 0 (`b.stage === 0`), never
   stronger than `BOT.hp/dmg`. `STAGES[12]` (Sea Eagle) is the final evolution; reaching it sets
   `won`, `victoryTime` and emits `victory` once. `xpMax === XP_PER_SPARK[stage]` and
@@ -127,19 +131,23 @@ npm run probe -- --seed sim-0
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 41 tests: layout/hides/islands/plants, determinism hash,
+- `tests/unit/engine.test.js` — 47 tests: layout/hides/islands/plants, determinism hash,
   XP/sparks/evolve/multiply, formation, food & drumsticks & motes, hiding & size limits, ambush,
   Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land & fruit, every ability
-  (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding / off an island),
-  poison/paralyze, Blood Moon, autopilot smoke run.
-- `tests/unit/build.test.js` — artifact freshness/determinism, CSP, validators + negative cases,
-  manifest, payload budget, source API scan.
-- `tests/unit/tools.test.js` — build CLI, static server (methods, 404/405/500, traversal),
-  simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes.
-- `tests/e2e/game.spec.js` — runs under both `desktop` and `mobile` projects: start screen,
-  HUD layout & target sizes, keyboard / touch joystick movement, sparks → Evolve/Multiply/Boost,
-  clownfish fight + drumsticks + Blood Moon, hiding + size limits + ambush, islands + fruit,
-  oxygen + sky + victory + defeat + retry, pause/mute, and `file://` single-file booting.
+  (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding / off an island,
+  exact drowning death, per-entity land/sky reachability, no posthumous thorns, Boost cooldown
+  clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, autopilot smoke run.
+- `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
+  negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
+  refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
+- `tests/unit/tools.test.js` — 8 tests: build CLI, static server (methods, 404/405/500,
+  traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes.
+- `tests/e2e/game.spec.js` — 11 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+  390×844 touch, `small` 360×640 touch): start screen (13 portraits, rules, reachable quick-start
+  CTA, arrow-key overlay scrolling), HUD layout & target sizes, keyboard / touch joystick
+  movement, sparks → Evolve/Multiply/Boost, clownfish fight + drumsticks + Blood Moon, hiding +
+  size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry, pause/mute,
+  keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://` single-file boot.
 
 ## Gotchas
 

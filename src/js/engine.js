@@ -481,11 +481,12 @@
    * When visionLimit is true the range is min(maxRange, B.vision + target.r * B.visionPerRadius).
    */
   function nearestTarget(g, x, y, maxRange, visionLimit) {
-    if (g.player.hidden || g.player.airborne || g.player.onLand) return null;
+    if (g.player.hidden) return null;
     let best = null, bestD = Infinity;
     const B = R.BOT;
     const check = (t) => {
       if (t.dead) return;
+      if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: clownfish cannot reach this one
       const d = Math.hypot(t.x - x, t.y - y);
       const range = visionLimit ? Math.min(maxRange, B.vision + t.r * B.visionPerRadius) : maxRange;
       if (d <= range && d < bestD) { best = t; bestD = d; }
@@ -543,9 +544,12 @@
     p.oxygen = st.breathes ? st.oxygen : 0;
     p.airborne = R.isAirborne(p);
     resetBreath(g);
+    p.boostCd = Math.min(p.boostCd, R.boostCooldown(st));
+    const wasOnLand = !!p.onLand;
     if (!st.walks) resolveIslandCollision(g, p); // growing out of a land-walker stage steps off the island
     clampEntity(g, p);
     p.onLand = computeOnLand(g, p);
+    if (wasOnLand && !p.onLand) g.events.push({ type: 'sea', x: p.x, y: p.y });
     // growing too big for the hiding spot you are in breaks cover immediately
     if (p.hidden) {
       const spot = g.hides.find((h) => h.id === g.hideSpotId);
@@ -671,6 +675,7 @@
       const group = [p];
       for (const a of g.allies) if (!a.dead) group.push(a);
       for (const e of group) {
+        if (e !== p && (e.onLand || R.isAirborne(e))) continue; // out-of-reach copies do not strike
         const st = R.STAGES[e.stage];
         const ePierce = !!st.pierce;
         const eDive = !!st.dive && (e === p ? dy > 0.36 : e.vy > st.speed * 0.36);
@@ -864,6 +869,7 @@
         g.events.push({ type: 'allyDied', x: t.x, y: t.y });
       }
     }
+    if (g.status !== 'playing') return; // the player was just defeated: no posthumous thorns/venom
     if (tst.thorns && !b.dead) damageBot(g, t, b, R.thornsFor(tst), 'thorns');
     // Venomous touch: biting a Jellyfish or Stonefish poisons the biter.
     if (tst.venom && tst.venom.touchDps && !b.dead) {
@@ -1020,7 +1026,7 @@
       if (!st.walks) resolveIslandCollision(g, a);
       clampEntity(g, a);
 
-      const aim = canFight ? nearestBotInAim(g, a, st.reach * 1.28) : null;
+      const aim = canFight && !a.onLand && !R.isAirborne(a) ? nearestBotInAim(g, a, st.reach * 1.28) : null;
       if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, aim.x - a.x), 13 * dt);
       else if (d < a.r * 1.3) a.facing = turnToward(a.facing, p.facing, 9 * dt);
       else if (Math.hypot(a.vx, a.vy) > 24) a.facing = turnToward(a.facing, Math.atan2(a.vy, a.vx), 9 * dt);
@@ -1031,13 +1037,14 @@
     const p = g.player;
     const group = [p];
     for (const a of g.allies) group.push(a);
-    const passive = p.hidden || p.airborne || p.onLand; // cooldowns tick, but no attacks
+    // cooldowns tick for everyone, but a hidden school is passive, and each copy resting on
+    // an island or flying above the water cannot bite or pulse until it comes back down.
     for (const e of group) {
       if (e.dead) continue;
       const st = R.STAGES[e.stage];
       e.biteCd = Math.max(0, e.biteCd - dt);
       if (st.pulse) e.pulseCd = Math.max(0, e.pulseCd - dt);
-      if (passive) continue;
+      if (p.hidden || e.onLand || R.isAirborne(e)) continue;
 
       if (e.biteCd <= 0) {
         const hits = botsInArc(g, e, st);
@@ -1119,7 +1126,7 @@
       // --- perception / state switches ---
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
-        if (t && (g.player.hidden || g.player.airborne || g.player.onLand)) t = null;
+        if (t && (g.player.hidden || t.onLand || R.isAirborne(t))) t = null;
         if (t && dist(b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
         if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
@@ -1317,15 +1324,22 @@
       p.hp -= dps * dt;
       p.lastHurt = g.time;
       g.drownAcc += dps * dt;
+      if (p.hp <= 0) {
+        // Out of air ends the run on the very step HP reaches zero — never linger at negative HP.
+        const dmg = Math.max(1, Math.round(g.drownAcc));
+        g.drownAcc = 0;
+        g.damageTaken += dmg;
+        p.hp = 0;
+        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead: true });
+        endGame(g, 'out-of-air');
+        return;
+      }
       const tick = Math.max(1, Math.round(p.maxHp * 0.035));
       if (g.drownAcc >= tick) {
         const dmg = Math.round(g.drownAcc);
         g.drownAcc -= dmg;
         g.damageTaken += dmg;
-        const dead = p.hp <= 0;
-        if (dead) p.hp = 0;
-        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead });
-        if (dead) endGame(g, 'out-of-air');
+        g.events.push({ type: 'drown', x: p.x, y: p.y, dmg, target: 'player', dead: false });
       }
       return;
     }
