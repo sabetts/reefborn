@@ -6777,6 +6777,9 @@ kbd {
   const params = new URLSearchParams(location.search);
   const DEBUG = params.get('debug') === '1';
   const FIXED_SEED = params.get('seed') || null;
+  // Minimum gap between player-initiated Evolve activations (button / E key). A double-tap or
+  // double-click would otherwise spend two banked Sparks and jump past the stage in between.
+  const EVOLVE_TAP_GAP = 250;
   const isTouch = (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 
   const ICON = {
@@ -6806,6 +6809,7 @@ kbd {
     landTipShown: false,
     lastTooBigToast: -1e9,
     lastHideFeedback: -1e9,
+    lastEvolveAt: -1e9,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -7020,6 +7024,7 @@ kbd {
     app.landTipShown = false;
     app.lastTooBigToast = -1e9;
     app.lastHideFeedback = -1e9;
+    app.lastEvolveAt = -1e9;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -7117,6 +7122,18 @@ kbd {
     if (!res.ok) { deny(res.reason); return false; }
     afterAction();
     return true;
+  }
+
+  // Evolve button / E key route through here: ignore a second activation that lands within
+  // EVOLVE_TAP_GAP of a successful one so a double-tap or double-click can never skip a stage.
+  // Debug hooks keep calling doEvolve() directly so tests can ladder quickly.
+  function requestEvolve() {
+    if (app.screen !== 'playing') return false;
+    const now = performance.now();
+    if (now - app.lastEvolveAt < EVOLVE_TAP_GAP) return false;
+    const ok = doEvolve();
+    if (ok) app.lastEvolveAt = now;
+    return ok;
   }
 
   function doMultiply() {
@@ -7427,7 +7444,7 @@ kbd {
   // Input wiring
   // ---------------------------------------------------------------------------
 
-  els.btnEvolve.addEventListener('click', (e) => { doEvolve(); if (e.detail > 0) e.currentTarget.blur(); });
+  els.btnEvolve.addEventListener('click', (e) => { requestEvolve(); if (e.detail > 0) e.currentTarget.blur(); });
   els.btnMultiply.addEventListener('click', (e) => { doMultiply(); if (e.detail > 0) e.currentTarget.blur(); });
   els.btnBoost.addEventListener('click', (e) => { doBoost(); if (e.detail > 0) e.currentTarget.blur(); });
   els.btnPause.addEventListener('click', (e) => { audio.unlock(); pause(); if (e.detail > 0) e.currentTarget.blur(); });
@@ -7460,7 +7477,7 @@ kbd {
         if (active && active.tagName === 'BUTTON' && els.hud.contains(active)) return;
         e.preventDefault(); doBoost(); return;
       }
-      if (e.code === 'KeyE') { e.preventDefault(); doEvolve(); return; }
+      if (e.code === 'KeyE') { e.preventDefault(); requestEvolve(); return; }
       if (e.code === 'KeyQ') { e.preventDefault(); doMultiply(); return; }
     } else if (app.screen === 'paused') {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); resume(); return; }

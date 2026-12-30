@@ -77,8 +77,10 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
   await expect(title).toHaveAttribute('aria-label', 'Reefborn');
   await expect(page.locator('.title-fill')).toHaveText('REEFBORN');
   await expect(page.locator('.path-item')).toHaveCount(13);
-  await expect(page.locator('.path-item .path-name').first()).toHaveText('Clownfish');
-  await expect(page.locator('.path-item .path-name').last()).toHaveText('Sea Eagle');
+  await expect(page.locator('.path-item .path-name')).toHaveText([
+    'Clownfish', 'Pufferfish', 'Sea Turtle', 'Jellyfish', 'Barracuda', 'Stonefish', 'Shark',
+    'Electric Eel', 'Orca', 'Narwhal', 'Beluga', 'Flying Fish', 'Sea Eagle',
+  ]);
   await expect(page.locator('.rule')).toHaveCount(8);
   // portraits actually painted
   const painted = await page.evaluate(() => {
@@ -232,6 +234,59 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#boostSub')).toContainText(/Recharging/);
   await page.waitForFunction(() => window.__reefborn.state().boostCd === 0, null, { timeout: 6000 });
   await expect(page.locator('#btnBoost')).toBeEnabled();
+});
+
+test('evolve: Orca appears in sequence and a double-tap cannot skip a stage', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await evolveTo(page, 7); // Electric Eel, via the debug ladder helper
+  await expect(page.locator('#stageName')).toHaveText('Electric Eel');
+  await expect(page.locator('#stageStep')).toHaveText(/^(Stage )?8\/13$/);
+  await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Orca/);
+  await expect(page.locator('#evolveSub')).toHaveText('Cleave · Orca');
+  // bank enough Sparks that an undebounced double activation would skip straight past Orca
+  await page.evaluate(() => window.__reefborn.addSpark(2));
+  const before = await state(page);
+
+  // two button activations in the same tick: exactly one stage, and it is Orca
+  await page.evaluate(() => {
+    const btn = document.getElementById('btnEvolve');
+    btn.click();
+    btn.click();
+  });
+  let s = await state(page);
+  expect(s.stage).toBe(8);
+  expect(s.stageName).toBe('Orca');
+  expect(s.evolves).toBe(before.evolves + 1);
+  expect(s.sparks).toBe(before.sparks - 1);
+  await expect(page.locator('#stageName')).toHaveText('Orca');
+  await expect(page.locator('#stageStep')).toHaveText(/^(Stage )?9\/13$/);
+  await expect(page.locator('#evolveSub')).toHaveText('Pierce · Narwhal');
+  await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Narwhal/);
+  await expect(page.locator('#toast')).toContainText('Orca unlocked — Cleave!');
+
+  // the same guard covers the E key, even when two keydowns arrive together
+  await page.waitForTimeout(320);
+  const beforeKey = await state(page);
+  await page.evaluate(() => {
+    const fire = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true }));
+    fire();
+    fire();
+  });
+  s = await state(page);
+  expect(s.stage).toBe(9);
+  expect(s.stageName).toBe('Narwhal');
+  expect(s.evolves).toBe(beforeKey.evolves + 1);
+  expect(s.sparks).toBe(beforeKey.sparks - 1);
+  await expect(page.locator('#stageStep')).toHaveText(/^(Stage )?10\/13$/);
+
+  // after the short gap a deliberate press evolves again normally
+  await page.waitForTimeout(320);
+  await clickEvolve(page);
+  s = await state(page);
+  expect(s.stage).toBe(10);
+  expect(s.stageName).toBe('Beluga');
+  await expect(page.locator('#stageName')).toHaveText('Beluga');
 });
 
 test('clownfish, drumsticks and the Blood Moon', async ({ page }, testInfo) => {

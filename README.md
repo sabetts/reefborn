@@ -155,7 +155,7 @@ npm run screenshots                                         # regenerate the REA
   `?debug=1` behave the same as locally).
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-It runs 11 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+It runs 12 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
 `test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 10 tool tests.

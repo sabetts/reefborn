@@ -155,10 +155,11 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 11 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
-  390×844 touch, `small` 360×640 touch): start screen (13 portraits, rules, reachable quick-start
-  CTA, arrow-key overlay scrolling), HUD layout & target sizes, keyboard / touch joystick
-  movement, sparks → Evolve/Multiply/Boost, clownfish fight + drumsticks + Blood Moon, hiding +
+- `tests/e2e/game.spec.js` — 12 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+  390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
+  including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), HUD layout &
+  target sizes, keyboard / touch joystick movement, sparks → Evolve/Multiply/Boost, Orca in
+  sequence + Evolve double-tap debounce, clownfish fight + drumsticks + Blood Moon, hiding +
   size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry, pause/mute,
   keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://` single-file boot.
 
@@ -168,6 +169,10 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 - The browser `?debug=1` state snapshot uses short field names; if you rename engine fields,
   update `main.js` `state()`, `hashState`, `checkGame` and the e2e tests together.
 - `src/js/main.js` references HUD element ids from `src/index.template.html`; keep them in sync.
+- Player Evolve input (the button and the `E` key) goes through `requestEvolve()`, which ignores a
+  second successful activation within `EVOLVE_TAP_GAP` (250 ms) so a double-tap/double-click can
+  never spend two banked Sparks and skip a stage. The `?debug=1` `evolve()` hook calls
+  `doEvolve()` directly so tests can ladder quickly — keep it that way.
 - In the renderer, `st.bgGrad`, `vignetteGrad`, `floorGrad`, `skyGrad`, `skyGradRed` are cached per
   size; changing colours means clearing/regenerating those caches.
 - The engine's `spawnFruit` is called from `seedIslands` before the function declaration in the
