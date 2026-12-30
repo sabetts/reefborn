@@ -84,6 +84,7 @@
     joystickUsed: false,
     landTipShown: false,
     lastTooBigToast: -1e9,
+    lastHideFeedback: -1e9,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -297,6 +298,7 @@
     app.lastRunWasBest = false;
     app.landTipShown = false;
     app.lastTooBigToast = -1e9;
+    app.lastHideFeedback = -1e9;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -513,14 +515,22 @@
     g.events = [];
     for (const ev of list) {
       renderer.onEvent(ev, g);
-      const snd = soundFor(ev);
+      // wobbling across a hiding-spot rim can emit hide repeatedly: keep the chime and the
+      // "Hidden!" toast to once per ~1.2 s so it never turns into a stutter
+      let quiet = false;
+      if (ev.type === 'hide') {
+        const now = performance.now();
+        quiet = now - app.lastHideFeedback < 1200;
+        if (!quiet) app.lastHideFeedback = now;
+      }
+      const snd = quiet ? null : soundFor(ev);
       if (snd) {
         if (ev.type === 'alert') {
           const dx = ev.x - g.player.x, dy = ev.y - g.player.y;
           if (dx * dx + dy * dy < 620 * 620) audio.play(snd, ev);
         } else audio.play(snd, ev);
       }
-      eventToast(ev);
+      if (!quiet) eventToast(ev);
     }
   }
 
@@ -829,8 +839,8 @@
     if (typeof ResizeObserver !== 'undefined') {
       try { new ResizeObserver(() => renderer.resize()).observe($('app')); } catch (e) { /* ignore */ }
     }
-    window.addEventListener('resize', () => renderer.resize());
-    window.addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 120));
+    window.addEventListener('resize', () => { renderer.resize(); hudCache = {}; });
+    window.addEventListener('orientationchange', () => setTimeout(() => { renderer.resize(); hudCache = {}; }, 120));
 
     const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     if (reduce) {

@@ -98,7 +98,8 @@ npm run probe -- --seed sim-0
   `anemoneHome` (Clownfish: anemone hide speed 1.15 & +3%/s regen), `thorns` (Pufferfish),
   `armor` (Turtle .65, Stonefish .8), `venom` (Jellyfish, Stonefish), `boostCdMul` (Barracuda .6),
   `feast` (Shark 8%), `paralyze` + `pulse(zap)` (Electric Eel), `cleave` with `arc 2.0` (Orca: a true 230° sweep —
-  every other stage stays under 1.5 rad so it is the only mass-hitting bite),
+  every stage hits every bot inside its own arc, but every other stage stays under 1.5 rad so
+  the Orca is the only one that clears flankers almost all the way around),
   `pierce` + air (Narwhal), `pulse(echo)` + air (Beluga), `canFly` + `airSpeedMul 1.25` (Flying
   Fish), `dive` `diveMul 1.75` + `pulse(gale)` + `walks` (Sea Eagle). Keep a unit test in
   `tests/unit/engine.test.js` for any new ability.

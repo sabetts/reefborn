@@ -167,5 +167,7 @@ safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
 ## Balance snapshot
 
 `npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 35 s (range ~1:20–2:30), 0 invariant problems. Plans
-`evolve-first`, `school-first` and `full-school` also win; evolve-first is quickest.
+the Sea Eagle, median win about 1 min 30 s (range ~1:15–2:30), 0 invariant problems. Plans
+`evolve-first`, `school-first` and `full-school` also win; evolve-first is quickest. A careless
+or idle player is still overwhelmed by clownfish packs, and ignoring the oxygen bar ends a run
+as "out of air".
