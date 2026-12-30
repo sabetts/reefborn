@@ -750,8 +750,16 @@
     let mx = clamp(x, 30, g.width - 30);
     let my = clamp(y, R.WATER.top + 20, g.height - 30);
     for (const isl of g.islands) {
-      const dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + 28;
-      if (d < minD) { mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD; }
+      let dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy);
+      const minD = isl.r + 28;
+      if (d < 0.001) {
+        // dead centre: push toward the player (or east as a last resort) regardless of distance
+        dx = g.player.x - isl.x; dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
+        if (d < 0.001) { dx = 1; dy = 0; d = 1; }
+        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+      } else if (d < minD) {
+        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+      }
     }
     mx = clamp(mx, 30, g.width - 30);
     my = clamp(my, R.WATER.top + 20, g.height - 30);
@@ -858,8 +866,9 @@
     const st = R.STAGES[e.stage];
     if (st && st.walks) return;
     for (const isl of g.islands) {
-      const dx = e.x - isl.x, dy = e.y - isl.y;
-      const d = Math.hypot(dx, dy) || 1;
+      let dx = e.x - isl.x, dy = e.y - isl.y;
+      let d = Math.hypot(dx, dy);
+      if (d < 0.001) { dx = 1; dy = 0; d = 1; } // dead-centre fallback: push east
       const minD = isl.r + e.r * 0.5;
       if (d < minD) {
         const nx = dx / d, ny = dy / d;

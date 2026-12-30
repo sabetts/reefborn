@@ -83,7 +83,7 @@
     best: loadBest(),
     joystickUsed: false,
     landTipShown: false,
-    lastTooBigToast: 0,
+    lastTooBigToast: -1e9,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -290,7 +290,7 @@
     app.victoryShown = false;
     app.lastRunWasBest = false;
     app.landTipShown = false;
-    app.lastTooBigToast = 0;
+    app.lastTooBigToast = -1e9;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -761,7 +761,7 @@
           botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
-          foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
+          foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost, totalXp: g.totalXp,
           boosts: g.boosts, ambushes: g.ambushes,
           bloodMoon: g.bloodMoon, moonLeft: g.moonLeft, moonNext: g.moonNext, moonCount: g.moonCount,
         };

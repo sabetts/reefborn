@@ -407,6 +407,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   box-shadow: 0 3px 0 var(--ink-deep), inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
 .action-btn.ready { animation: readyBounce 1.25s ease-in-out infinite; }
+.action-btn.ready:hover, .action-btn.boost.ambush:hover { animation-play-state: paused; }
 .action-btn.evolve.ready { --glow: 120, 245, 255; --glow2: 60, 180, 255; }
 .action-btn.multiply.ready { --glow: 255, 214, 90; --glow2: 255, 150, 80; }
 @keyframes readyBounce {
@@ -2268,8 +2269,16 @@ kbd {
     let mx = clamp(x, 30, g.width - 30);
     let my = clamp(y, R.WATER.top + 20, g.height - 30);
     for (const isl of g.islands) {
-      const dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + 28;
-      if (d < minD) { mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD; }
+      let dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy);
+      const minD = isl.r + 28;
+      if (d < 0.001) {
+        // dead centre: push toward the player (or east as a last resort) regardless of distance
+        dx = g.player.x - isl.x; dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
+        if (d < 0.001) { dx = 1; dy = 0; d = 1; }
+        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+      } else if (d < minD) {
+        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+      }
     }
     mx = clamp(mx, 30, g.width - 30);
     my = clamp(my, R.WATER.top + 20, g.height - 30);
@@ -2376,8 +2385,9 @@ kbd {
     const st = R.STAGES[e.stage];
     if (st && st.walks) return;
     for (const isl of g.islands) {
-      const dx = e.x - isl.x, dy = e.y - isl.y;
-      const d = Math.hypot(dx, dy) || 1;
+      let dx = e.x - isl.x, dy = e.y - isl.y;
+      let d = Math.hypot(dx, dy);
+      if (d < 0.001) { dx = 1; dy = 0; d = 1; } // dead-centre fallback: push east
       const minD = isl.r + e.r * 0.5;
       if (d < minD) {
         const nx = dx / d, ny = dy / d;
@@ -6546,7 +6556,7 @@ kbd {
     best: loadBest(),
     joystickUsed: false,
     landTipShown: false,
-    lastTooBigToast: 0,
+    lastTooBigToast: -1e9,
     toastTimeout: null,
     hintTimeout: null,
     runCounter: 0,
@@ -6753,7 +6763,7 @@ kbd {
     app.victoryShown = false;
     app.lastRunWasBest = false;
     app.landTipShown = false;
-    app.lastTooBigToast = 0;
+    app.lastTooBigToast = -1e9;
     renderer.reset(app.game);
     input.reset();
     hideToast();
@@ -7224,7 +7234,7 @@ kbd {
           botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
-          foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost,
+          foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost, totalXp: g.totalXp,
           boosts: g.boosts, ambushes: g.ambushes,
           bloodMoon: g.bloodMoon, moonLeft: g.moonLeft, moonNext: g.moonNext, moonCount: g.moonCount,
         };

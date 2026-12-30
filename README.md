@@ -1,0 +1,168 @@
+# Reefborn
+
+**Eat. Evolve. Multiply. Rule the reef.**
+
+A bright, cartoonish evolution-survival game that ships as **one dependency-free HTML file** —
+`dist/index.html` — and plays on desktop and mobile. You start as the weakest animal in the
+sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to **Evolve** into the next
+animal (each with its own ability) or **Multiply** to grow a school of copies, and climb all
+twelve evolutions to the **Sea Eagle**, apex of sky and sea.
+
+```
+Clownfish → Pufferfish → Sea Turtle → Jellyfish → Barracuda → Stonefish → Shark
+→ Electric Eel → Orca → Narwhal → Beluga → Flying Fish → Sea Eagle
+```
+
+## Play
+
+Open `dist/index.html` in any modern browser (no server needed), or run:
+
+```bash
+npm install        # only needed for the Playwright browser tests
+npm start          # builds, then serves dist/index.html on http://127.0.0.1:8080
+```
+
+| Action | Desktop | Touch |
+|---|---|---|
+| Swim | `WASD` or arrow keys | Drag anywhere on the water (floating joystick) |
+| Evolve (1 ✦ Spark) | `E` or the **Evolve** button | **Evolve** button |
+| Multiply (1 ✦ Spark) | `Q` or the **Multiply** button | **Multiply** button |
+| Boost (dash + chomp) | `Space` or the **Boost** button | **Boost** button |
+| Pause | `P` / `Esc` or the pause button | pause button |
+| Sound on/off | `M` or the speaker button | speaker button |
+
+The start screen, pause menu and result screens are real buttons; `Enter` activates the focused
+primary button. The game auto-pauses when the tab is hidden (and on window blur outside debug mode).
+
+## How the game works
+
+- **Food & XP** — glowing snacks cover the reef: Plankton, Roe, Golden Roe, and Sky Motes up in
+  the sky band. Eating fills the XP bar; every full bar earns a **✦ Evolution Spark** (overflow
+  rolls into the next bar, and sparks bank up).
+- **Evolve or Multiply** — spend a spark on **Evolve** (next animal, full heal, new ability and
+  bigger stats) or **Multiply** (a copy of your current animal that follows in formation, eats,
+  fights, and evolves with you; up to 8 copies = a school of 9). Copies are a little less tough
+  and get a reduced share of food XP.
+- **Wild clownfish** — the bots are *always* Clownfish, the weakest first stage, and stay that
+  way. They wander in packs; if one sees you (or a copy) it calls its packmates and they chase
+  and bite. More packs arrive as you grow, but they never get individually stronger.
+- **Drumsticks** — every defeated clownfish drops a cartoon drumstick worth a big chunk of XP
+  (base 12, scales with stage, ×2 during a Blood Moon). Uneaten drumsticks vanish after 26 s.
+- **Boost** — a short dash with a wide chomp on a 3.2 s cooldown: 1.5× bite damage, or 2×
+  ("AMBUSH!") when used to break cover from a hiding spot. While flying or resting on an island
+  it is only a dash.
+- **Hiding places** — 3 big seaweed patches, 2 large anemones and 2 small anemones. Inside one
+  you are hidden: clownfish cannot see or bite you, and you will not auto-attack. **Each spot has
+  a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
+  Eagle is too big to hide anywhere. The ring turns dull when you are too big. Boosting out of
+  hiding is an ambush strike and makes you unhidden; that spot will not hide you again until
+  you leave and come back.
+- **The sky band & oxygen** — the top strip of the map is open sky. **Air-breathers** (Narwhal,
+  Beluga, Flying Fish, Sea Eagle) have an oxygen bar: it drains underwater and refills in the
+  sky, at the water's surface or on land. At zero oxygen you start taking drowning damage until
+  you reach air (which ends the run as "out of air"). **Flying Fish and Sea Eagle** can fly in
+  the sky band, where clownfish cannot reach them, and eat Sky Motes; they hold their breath
+  when they dive. **Narwhal and Beluga** stay in the water and must surface to breathe.
+- **Islands & fruit** — two sandy islands sit in the reef, each with **two trees and one bush**.
+  Every plant grows one fruit every 5 seconds (if it has none), and about half the fruit falls
+  to the ground. Fruit is worth good XP. **Only land-walkers** (Sea Turtle and Sea Eagle) can
+  climb onto an island — swimmers and clownfish bump into the shore, and only land-walkers on
+  the island can eat its fruit. Clownfish cannot reach or bite a land-walker while it is ashore.
+- **Blood Moon** — a recurring event: the first starts 50–80 s into a run, lasts **4 minutes**,
+  and returns after a 45–85 s break. While it glows, the **sky turns red**, drumsticks give
+  **×2 XP**, and the whole school swims **10% faster**.
+- **Poison & paralysis** — clownfish are the only enemies, but your animals can inflict status
+  effects on them: **poisoned** clownfish take damage over time (green bubbles) and can be
+  defeated by it; **paralyzed** clownfish freeze, cannot move or bite, and show dancing sparks.
+- **Toughness of spirit, not gore** — everyone is a cartoon. Defeated clownfish poof into
+  bubbles and drop a silly drumstick; losing shows "Tuckered Out!" and a friendly tip.
+
+### The evolution ladder & abilities
+
+Every animal has an ability that fits how it lives. Stats are in `src/js/config.js`.
+
+| # | Animal | Ability | What it does |
+|---|---|---|---|
+| 1 | Clownfish | **Anemone Home** | Swims faster and slowly heals while hidden in an anemone cove (not seaweed). |
+| 2 | Pufferfish | **Thorns** | Anything that bites it takes 80% of its bite damage right back. |
+| 3 | Sea Turtle | **Shell** | Takes 35% less damage; **can walk onto islands** and eat fruit. |
+| 4 | Jellyfish | **Venom** | Its bites poison clownfish (4 dmg/s for 4 s); any clownfish that bites it gets poisoned too (2.5 dmg/s for 3 s). |
+| 5 | Barracuda | **Swift** | Fastest swimmer; its Boost recharges 40% faster (1.9 s). |
+| 6 | Stonefish | **Poison Spines** | Tough hide (20% less damage) and venomous: biting it badly poisons the biter (6 dmg/s for 5 s); its own bites poison too. |
+| 7 | Shark | **Feast** | Heals 8% of max HP every time it defeats a clownfish. |
+| 8 | Electric Eel | **Paralyze** | Bites stun for 1.5 s, and a shocking pulse zaps and stuns everything nearby every 1.6 s. |
+| 9 | Orca | **Cleave** | Bites every clownfish caught in a wide arc. |
+| 10 | Narwhal | **Pierce** | Breathes air (surface!). Its Boost tusk skewers much further for double Boost damage and extra knockback ("PIERCE!"). |
+| 11 | Beluga | **Echo** | Breathes air (surface!). Sonar pulses damage everything nearby every 1.1 s. |
+| 12 | Flying Fish | **Flight** | Breathes air. Flies in the sky band (unreachable there), glides 25% faster in the air, eats Sky Motes. |
+| 13 | Sea Eagle | **Dive** | Breathes air. Flies and walks on land. Bites and Boosts deal **75% more damage while swooping downward**, and a Gale pulses around it. Evolve to it to win! |
+
+## Project layout
+
+```
+src/
+  index.template.html   markup, meta/CSP, inline favicon
+  styles.css            cartoon HUD, overlays and responsive layout (no external fonts)
+  js/
+    config.js           all tuning: stages, abilities, bot, food, oxygen, hide groups, islands, fruit, boost, moon
+    rng.js              xmur3 seed hash + mulberry32 step
+    engine.js           deterministic gameplay engine (no DOM/canvas/time) — the single source of truth
+    audio.js            tiny WebAudio synth (no audio files)
+    render.js           procedural canvas 2D art: fish, anemones, seaweed, islands, sky, Blood Moon, FX
+    input.js            keyboard + floating touch joystick
+    main.js             loop (fixed 1/60 s steps), HUD, overlays, audio/FX wiring, debug hooks
+tools/
+  build.mjs             compile src → single self-contained dist/index.html (+ validation, --check)
+  serve.mjs             tiny static server for the built game
+  simulate.mjs          seeded autopilot balance/stability simulator
+  probe.mjs             one-game timeline + invariant report
+  lib/                  browser-safe engine loader, autopilot, invariant checks
+tests/
+  unit/                 node:test suites (engine, build, tools)
+  e2e/                  Playwright suites (desktop + touch mobile projects)
+dist/index.html         the built, committed, single-file game
+```
+
+## Testing & development
+
+```bash
+npm run build          # compile src/ → dist/index.html
+npm run check:build    # fail if dist/index.html is stale
+npm run test:unit      # node:test: engine, build validation, tools (fast, no browser)
+npm run test:e2e       # Playwright: desktop + iPhone-sized touch project (needs chromium)
+npm test               # check:build + unit + e2e
+npm run test:all       # build first, then the full chain
+npm run simulate -- --games 10 --seed sim --plan balanced   # headless balance run
+npm run probe -- --seed sim-0                               # detailed timeline for one run
+```
+
+`npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
+Playwright's web server serves `dist/index.html` on port 4173. Browser tests use the `?debug=1`
+hooks (`window.__reefborn`) and save screenshots under `test-results/screenshots/`.
+
+See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
+safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
+
+## Technical notes
+
+- **One file, zero dependencies:** `dist/index.html` inlines all CSS and JS (about 300 KB), uses
+  no network, fonts, images or audio files, and carries a strict CSP (`default-src 'none'` with
+  inline style/script only). Art is drawn with Canvas 2D paths; sounds are WebAudio oscillators.
+- **Deterministic core:** the engine is a pure state machine driven by `step(game, dt, input)`
+  with all randomness from a seeded mulberry32 state stored on the game. The simulator, probe
+  and unit tests run the exact same `src/js/engine.js` the browser runs.
+- **Desktop & mobile:** responsive HUD with safe-area insets, dynamic touch joystick, big
+  thumb-sized action buttons with a Boost cooldown mask, `prefers-reduced-motion` support, and
+  a single fixed-viewport layout that never scrolls except inside overlay panels.
+- **Saving:** best run and mute preference live in `localStorage` (inside try/catch; the game
+  works fine when storage is unavailable).
+- **URL options:** `?seed=<text>` fixes the world seed; `?debug=1` exposes `window.__reefborn`
+  (state snapshot, `addXp`, `addSpark`, `evolve`, `multiply`, `boost`, `hurt`, `spawnBot`,
+  `teleport`, `clearBots`, `setInvincible`, `spawnFoodAt`, `dropMeat`, `growFruit`, `startMoon`,
+  `endMoon`, `pause`, `resume`). None of this is present without `?debug=1`.
+
+## Balance snapshot
+
+`npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
+the Sea Eagle, median win about 1 min 35 s (range ~1:20–2:30), 0 invariant problems. Plans
+`evolve-first`, `school-first` and `full-school` also win; evolve-first is quickest.

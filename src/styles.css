@@ -394,6 +394,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   box-shadow: 0 3px 0 var(--ink-deep), inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
 .action-btn.ready { animation: readyBounce 1.25s ease-in-out infinite; }
+.action-btn.ready:hover, .action-btn.boost.ambush:hover { animation-play-state: paused; }
 .action-btn.evolve.ready { --glow: 120, 245, 255; --glow2: 60, 180, 255; }
 .action-btn.multiply.ready { --glow: 255, 214, 90; --glow2: 255, 150, 80; }
 @keyframes readyBounce {

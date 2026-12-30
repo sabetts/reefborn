@@ -1,0 +1,470 @@
+import { test, expect } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOTS = path.join(ROOT, 'test-results', 'screenshots');
+const GAME_URL = '/?debug=1&seed=e2e';
+
+async function shot(page, testInfo, name) {
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, `${testInfo.project.name}-${name}.png`) });
+}
+
+/** Collect page errors for the lifetime of a test so every test asserts a clean console. */
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  return errors;
+}
+
+const state = (page) => page.evaluate(() => window.__reefborn.state());
+
+async function boot(page, url = GAME_URL) {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__reefborn && window.__reefborn.state);
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'start');
+}
+
+async function startRun(page) {
+  const btn = page.locator('[data-action="start"]');
+  await btn.scrollIntoViewIfNeeded();
+  await btn.click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  await page.waitForTimeout(180);
+}
+
+/** Click an animated HUD button: force skips Playwright's "stable" wait (the ready/ambush bounce never settles). */
+async function press(page, selector) {
+  await page.locator(selector).click({ force: true });
+}
+async function clickEvolve(page) {
+  await press(page, '#btnEvolve');
+  await page.waitForTimeout(60);
+}
+
+async function evolveTo(page, stage) {
+  await page.evaluate((target) => {
+    const r = window.__reefborn;
+    r.setInvincible(true);
+    r.clearBots();
+    r.addSpark(20);
+    let guard = 0;
+    while (r.state().stage < target && guard++ < 30) {
+      const before = r.state().stage;
+      r.evolve();
+      if (r.state().stage === before) break;
+    }
+  }, stage);
+  await page.waitForTimeout(120);
+}
+
+const errorLog = new WeakMap();
+test.beforeEach(async ({ page }) => {
+  errorLog.set(page, watchErrors(page));
+});
+test.afterEach(async ({ page }) => {
+  expect(errorLog.get(page), 'browser console must stay clean').toEqual([]);
+});
+
+test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in button', async ({ page }, testInfo) => {
+  await boot(page);
+  const title = page.locator('#overlayTitle');
+  await expect(title).toHaveAttribute('aria-label', 'Reefborn');
+  await expect(page.locator('.title-fill')).toHaveText('REEFBORN');
+  await expect(page.locator('.path-item')).toHaveCount(13);
+  await expect(page.locator('.path-item .path-name').first()).toHaveText('Clownfish');
+  await expect(page.locator('.path-item .path-name').last()).toHaveText('Sea Eagle');
+  await expect(page.locator('.rule')).toHaveCount(8);
+  // portraits actually painted
+  const painted = await page.evaluate(() => {
+    const canvases = [...document.querySelectorAll('.path-item canvas')];
+    return canvases.every((c) => {
+      const ctx = c.getContext('2d');
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let i = 3; i < data.length; i += 4) sum += data[i];
+      return sum > 500;
+    });
+  });
+  expect(painted).toBe(true);
+  await shot(page, testInfo, 'start');
+  // the primary button is reachable (possibly after scrolling) and starts the game
+  const btn = page.locator('[data-action="start"]');
+  await expect(btn).toHaveText(/Dive in/i);
+  await btn.scrollIntoViewIfNeeded();
+  await expect(btn).toBeInViewport();
+  // no horizontal overflow
+  const overflow = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth, win: window.innerWidth,
+    overlayScrollable: document.getElementById('overlay').scrollHeight >= document.getElementById('overlay').clientHeight,
+  }));
+  expect(overflow.doc).toBeLessThanOrEqual(overflow.win + 1);
+  expect(overflow.overlayScrollable).toBe(true);
+});
+
+test('Dive in: HUD is on screen, readable and correctly sized on this viewport', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  const s = await state(page);
+  expect(s.screen).toBe('playing');
+  expect(s.stageName).toBe('Clownfish');
+  await expect(page.locator('#hud')).not.toHaveClass(/is-hidden/);
+  await expect(page.locator('#overlay')).toHaveClass(/is-hidden/);
+  await expect(page.locator('#stageName')).toHaveText('Clownfish');
+  await expect(page.locator('#stageStep')).toHaveText('Stage 1/13');
+  await expect(page.locator('#hpText')).toHaveText('34 / 34');
+  await expect(page.locator('#xpText')).toHaveText('0 / 26');
+  await expect(page.locator('#schoolText')).toHaveText('School 1/9');
+  await expect(page.locator('#btnEvolve')).toBeDisabled();
+  await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#btnBoost')).toBeEnabled();
+  await expect(page.locator('#o2Bar')).toHaveClass(/is-hidden/);
+  await expect(page.locator('#stealthChip')).not.toBeVisible();
+  await expect(page.locator('#moonChip')).not.toBeVisible();
+  await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Pufferfish/);
+  // every interactive control sits inside the viewport and is at least 40px tall (thumb friendly)
+  const vp = page.viewportSize();
+  for (const sel of ['#btnBoost', '#btnEvolve', '#btnMultiply', '#btnPause', '#btnMute', '.status-card', '#schoolChip']) {
+    const box = await page.locator(sel).boundingBox();
+    expect(box, sel + ' should have a box').toBeTruthy();
+    expect(box.x, sel + ' left').toBeGreaterThanOrEqual(-0.5);
+    expect(box.y, sel + ' top').toBeGreaterThanOrEqual(-0.5);
+    expect(box.x + box.width, sel + ' right').toBeLessThanOrEqual(vp.width + 0.5);
+    expect(box.y + box.height, sel + ' bottom').toBeLessThanOrEqual(vp.height + 0.5);
+    if (sel.startsWith('#btn')) expect(box.height, sel + ' height').toBeGreaterThanOrEqual(40);
+  }
+  await shot(page, testInfo, 'play');
+});
+
+test('movement: keyboard on desktop, drag joystick on touch', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop' && testInfo.project.name !== 'mobile');
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => window.__reefborn.clearBots());
+  const before = (await state(page)).player;
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.down('KeyD');
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('KeyD');
+    await page.keyboard.up('KeyW');
+  } else {
+    const errs = errorLog.get(page);
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 560, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 182, y: 520, id: 1 }] });
+    await page.waitForTimeout(200);
+    await expect(page.locator('#joystick')).toHaveClass(/active/);
+    await page.waitForTimeout(550);
+    await shot(page, testInfo, 'joystick');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('#joystick')).not.toHaveClass(/active/);
+    expect(errs).toEqual([]);
+  }
+  const after = (await state(page)).player;
+  expect(after.x - before.x).toBeGreaterThan(40);
+  expect(before.y - after.y).toBeGreaterThan(20);
+  // released: the fish coasts to a stop
+  await page.waitForTimeout(600);
+  const settled = (await state(page)).player;
+  expect(Math.hypot(settled.vx, settled.vy)).toBeLessThan(25);
+});
+
+test('sparks: full XP lights up Evolve and Multiply, which really change the run', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => window.__reefborn.clearBots());
+  const s0 = await state(page);
+  await page.evaluate((n) => window.__reefborn.addXp(n), s0.xpMax);
+  await expect(page.locator('#sparkCount')).toHaveText('1');
+  await expect(page.locator('#sparkBadge')).toHaveClass(/has/);
+  await expect(page.locator('#btnEvolve')).toBeEnabled();
+  await expect(page.locator('#btnMultiply')).toBeEnabled();
+  await expect(page.locator('#btnEvolve')).toHaveClass(/ready/);
+  await expect(page.locator('#toast')).toContainText(/Spark earned/);
+  await shot(page, testInfo, 'spark-ready');
+  // evolve via the button
+  await clickEvolve(page);
+  let s = await state(page);
+  expect(s.stageName).toBe('Pufferfish');
+  expect(s.hp).toBe(s.maxHp);
+  await expect(page.locator('#stageName')).toHaveText('Pufferfish');
+  await expect(page.locator('#btnEvolve')).toBeDisabled();
+  await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Sea Turtle/);
+  // multiply via the button
+  await page.evaluate((n) => window.__reefborn.addXp(n), s.xpMax);
+  await expect(page.locator('#btnMultiply')).toBeEnabled();
+  await press(page, '#btnMultiply');
+  await page.waitForTimeout(120);
+  s = await state(page);
+  expect(s.allies).toBe(1);
+  expect(s.clonesMade).toBe(1);
+  await expect(page.locator('#schoolText')).toHaveText('School 2/9');
+  await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#btnBoost')).toBeEnabled();
+  // boost: click (mobile) / Space key (desktop) → dash + cooldown mask
+  if (testInfo.project.name === 'desktop') await page.keyboard.press('Space');
+  else await press(page, '#btnBoost');
+  await page.waitForTimeout(100);
+  s = await state(page);
+  expect(s.boostCd).toBeGreaterThan(1);
+  expect(s.boosts).toBe(1);
+  await expect(page.locator('#btnBoost')).toBeDisabled();
+  await expect(page.locator('#boostSub')).toContainText(/Recharging/);
+  await page.waitForFunction(() => window.__reefborn.state().boostCd === 0, null, { timeout: 6000 });
+  await expect(page.locator('#btnBoost')).toBeEnabled();
+});
+
+test('clownfish, drumsticks and the Blood Moon', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.setInvincible(true); r.teleport(1200, 1400); });
+  await page.waitForTimeout(120);
+  // spawn a pack right next to us: the clownfish chase, get bitten, and drop drumsticks
+  await page.evaluate(() => { const r = window.__reefborn; r.spawnBot(46, 6); r.spawnBot(60, -28); r.spawnBot(58, 30); });
+  await page.waitForFunction(() => window.__reefborn.state().botKills >= 1, null, { timeout: 6000 });
+  const s1 = await state(page);
+  expect(s1.botKills).toBeGreaterThanOrEqual(1);
+  expect(s1.botsDetail.some((b) => b.state === 'chase')).toBe(true);
+  await page.waitForFunction(() => window.__reefborn.state().xp > 0 || window.__reefborn.state().sparks > 0, null, { timeout: 4000 });
+  // drumstick XP chunk
+  const before = await page.evaluate(() => window.__reefborn.state().totalXp);
+  await page.evaluate(() => window.__reefborn.dropMeat(24, 0));
+  await page.waitForFunction((b) => window.__reefborn.state().totalXp > b, before, { timeout: 4000 });
+  const afterMeat = await page.evaluate(() => window.__reefborn.state().totalXp);
+  expect(afterMeat - before).toBeGreaterThanOrEqual(12);
+  // Blood Moon: chip appears, sky turns red (canvas screenshot), doubles drumstick XP
+  await page.evaluate(() => window.__reefborn.startMoon());
+  const s2 = await state(page);
+  expect(s2.bloodMoon).toBe(true);
+  await expect(page.locator('#moonChip')).toHaveClass(/is-on/);
+  await expect(page.locator('#moonChip')).toBeVisible();
+  await expect(page.locator('#moonTime')).toHaveText(/3:5\d/);
+  await expect(page.locator('#moonChip')).toContainText('×2 drumstick XP');
+  const xpBeforeMoonMeat = await page.evaluate(() => window.__reefborn.state().totalXp);
+  await page.evaluate(() => window.__reefborn.dropMeat(24, 0));
+  await page.waitForFunction((b) => window.__reefborn.state().totalXp > b, xpBeforeMoonMeat, { timeout: 4000 });
+  const moonGain = (await page.evaluate(() => window.__reefborn.state().totalXp)) - xpBeforeMoonMeat;
+  expect(afterMeat - before).toBeGreaterThanOrEqual(12);
+  expect(moonGain).toBeGreaterThanOrEqual(24, 'a Blood Moon drumstick is worth double XP (base 12 → 24)');
+  // fly up to the sky to inspect the red Blood Moon sky
+  await page.evaluate(() => { const r = window.__reefborn; r.addSpark(11); let g = 0; while (r.state().stage < 11 && g++ < 20) r.evolve(); r.teleport(1200, 900); });
+  await page.waitForTimeout(150);
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.down('KeyW'); await page.waitForTimeout(3300); await page.keyboard.up('KeyW');
+  } else {
+    await page.evaluate(() => window.__reefborn.teleport(1200, 170));
+  }
+  await page.waitForTimeout(500);
+  const sky = await state(page);
+  expect(sky.bloodMoon).toBe(true);
+  if (testInfo.project.name === 'desktop') expect(sky.airborne).toBe(true);
+  await shot(page, testInfo, 'blood-moon');
+  // end the event: chip disappears
+  await page.evaluate(() => window.__reefborn.endMoon());
+  await page.waitForFunction(() => !window.__reefborn.state().bloodMoon, null, { timeout: 3000 });
+  await expect(page.locator('#moonChip')).not.toHaveClass(/is-on/);
+});
+
+test('hiding spots, size limits and the ambush Boost', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.teleport(1200, 1400); });
+  const hides = (await state(page)).hides;
+  const seaweed = hides.find((h) => h.kind === 'seaweed');
+  const small = hides.find((h) => h.kind === 'anemone' && h.maxR === 26);
+  const large = hides.find((h) => h.kind === 'anemone' && h.maxR === 36);
+  expect(hides.filter((h) => h.kind === 'seaweed').length).toBeGreaterThanOrEqual(3);
+  // Clownfish hides in the seaweed
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [seaweed.x, seaweed.y]);
+  await page.waitForFunction(() => window.__reefborn.state().hidden === true);
+  await expect(page.locator('#stealthChip')).toBeVisible();
+  await expect(page.locator('#stealthChip')).toContainText(/Hidden/);
+  await shot(page, testInfo, 'hidden-seaweed');
+  // a clownfish right on top of us cannot hurt us while hidden
+  await page.evaluate(() => { const r = window.__reefborn; const s = r.state(); r.spawnBot(30, 0); });
+  const hpBefore = (await state(page)).hp;
+  await page.waitForTimeout(1200);
+  expect((await state(page)).hp).toBe(hpBefore);
+  // Boost out: surprise chomp breaks cover and starts the cooldown
+  await press(page, '#btnBoost');
+  await page.waitForFunction(() => window.__reefborn.state().boostCd > 0);
+  const amb = await state(page);
+  expect(amb.hidden).toBe(false);
+  expect(amb.ambushes).toBeGreaterThanOrEqual(1);
+  await expect(page.locator('#stealthChip')).not.toBeVisible();
+  // swim out into open water so the ambushed spot forgets us
+  await page.evaluate(() => window.__reefborn.teleport(1200, 1400));
+  await page.waitForTimeout(200);
+  // grow to Barracuda (r27): the small anemone is now too small, the large one still fits
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.addSpark(6); let g = 0; while (r.state().stage < 4 && g++ < 10) r.evolve(); });
+  await page.waitForTimeout(120);
+  expect((await state(page)).stageName).toBe('Barracuda');
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [small.x, small.y]);
+  await page.waitForFunction(() => window.__reefborn.state().insideHideId !== 0);
+  await page.waitForTimeout(150);
+  expect((await state(page)).hidden).toBe(false);
+  await expect(page.locator('#toast')).toContainText(/Too big for this anemone/i);
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [large.x, large.y]);
+  await page.waitForFunction(() => window.__reefborn.state().hidden === true);
+  // Sea Eagle (r52) cannot hide anywhere
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.addSpark(12); let g = 0; while (r.state().stage < 12 && g++ < 20) r.evolve(); });
+  await page.waitForFunction(() => window.__reefborn.state().stage === 12);
+  if ((await state(page)).screen === 'victory') await page.locator('[data-action="keep-swimming"]').click();
+  await page.waitForTimeout(3000); // let the "too big" toast throttle expire
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [seaweed.x, seaweed.y]);
+  await page.waitForFunction(() => window.__reefborn.state().insideHideId !== 0);
+  await page.waitForTimeout(200);
+  expect((await state(page)).hidden).toBe(false);
+  await expect(page.locator('#toast')).toContainText(/Too big even for this seaweed/i);
+});
+
+test('islands: Sea Turtle walks on and eats fruit; Barracuda cannot climb ashore', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await evolveTo(page, 2); // Sea Turtle (walks)
+  const islands = (await state(page)).islands;
+  expect(islands.length).toBe(2);
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [islands[0].x, islands[0].y]);
+  await page.waitForFunction(() => window.__reefborn.state().onLand === true);
+  await expect(page.locator('#toast')).toContainText(/Island time/);
+  await page.waitForFunction(() => window.__reefborn.state().fruitEaten >= 1, null, { timeout: 9000 });
+  const s = await state(page);
+  expect(s.fruitEaten).toBeGreaterThanOrEqual(1);
+  expect(s.xp + s.sparks * s.xpMax).toBeGreaterThan(0);
+  await shot(page, testInfo, 'island');
+  // Barracuda (no walks) gets pushed back into the water and cannot eat fruit
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.addSpark(4); let g = 0; while (r.state().stage < 4 && g++ < 8) r.evolve(); });
+  await page.waitForFunction(() => window.__reefborn.state().stage === 4);
+  const eatenBefore = (await state(page)).fruitEaten;
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [islands[0].x, islands[0].y]);
+  await page.waitForTimeout(400);
+  const s2 = await state(page);
+  expect(s2.onLand).toBe(false);
+  expect(Math.hypot(s2.player.x - islands[0].x, s2.player.y - islands[0].y)).toBeGreaterThan(islands[0].r);
+  await page.waitForTimeout(1200);
+  expect((await state(page)).fruitEaten).toBe(eatenBefore);
+});
+
+test('air: oxygen bar, surfacing, sky flight, victory, keep swimming, defeat and retry', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await evolveTo(page, 10); // Beluga: breathes air
+  let s = await state(page);
+  expect(s.stageName).toBe('Beluga');
+  expect(s.breathes).toBe(true);
+  await expect(page.locator('#o2Bar')).toBeVisible();
+  await expect(page.locator('#o2Bar')).not.toHaveClass(/is-hidden/);
+  await page.evaluate(() => window.__reefborn.teleport(1200, 1400));
+  await page.waitForTimeout(1100);
+  s = await state(page);
+  expect(s.oxygen).toBeLessThan(23.5);
+  expect(s.atSurface).toBe(false);
+  // surface for air: oxygen refills
+  await page.evaluate(() => { const r = window.__reefborn; r.setInvincible(false); r.teleport(1200, 400); });
+  await page.waitForFunction(() => window.__reefborn.state().atSurface === true);
+  await page.waitForFunction(() => window.__reefborn.state().oxygen >= 23.9, null, { timeout: 3000 });
+  await shot(page, testInfo, 'beluga-air');
+  // eagle sequence: use debug evolve to Flying Fish, fly to the sky
+  await page.evaluate(() => { const r = window.__reefborn; r.setInvincible(true); r.addSpark(3); r.clearBots(); r.evolve(); r.teleport(1200, 160); });
+  await page.waitForFunction(() => window.__reefborn.state().stage === 11);
+  await page.waitForFunction(() => window.__reefborn.state().airborne === true);
+  await page.waitForTimeout(300);
+  s = await state(page);
+  expect(s.stageName).toBe('Flying Fish');
+  expect(s.airborne).toBe(true);
+  await expect(page.locator('#o2Bar')).toHaveClass(/sky/);
+  // a clownfish spawned below cannot reach the flyer
+  await page.evaluate(() => { const r = window.__reefborn; r.spawnBot(0, 320); });
+  const hpSky = (await state(page)).hp;
+  await page.waitForTimeout(900);
+  expect((await state(page)).hp).toBe(hpSky);
+  await shot(page, testInfo, 'sky');
+  // dive underwater: oxygen drains
+  await page.evaluate(() => window.__reefborn.teleport(1200, 1500));
+  await page.waitForTimeout(1300);
+  s = await state(page);
+  expect(s.airborne).toBe(false);
+  expect(s.oxygen).toBeLessThan(20);
+  // final evolution → victory overlay
+  await page.evaluate(() => { const r = window.__reefborn; r.addSpark(1); r.evolve(); });
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'victory');
+  await expect(page.locator('#overlayTitle')).toHaveText('Apex of the Reef!');
+  await expect(page.locator('.stat')).toHaveCount(6);
+  await expect(page.locator('#overlayPanel')).toContainText('Sea Eagle');
+  await expect(page.locator('#btnEvolve')).toBeDisabled();
+  await shot(page, testInfo, 'victory');
+  // keep swimming: back to play with the final form
+  await page.locator('[data-action="keep-swimming"]').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  expect((await state(page)).stageName).toBe('Sea Eagle');
+  // get tuckered out → game over overlay → try again resets the run
+  await page.evaluate(() => { const r = window.__reefborn; r.setInvincible(false); r.hurt(9999); });
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'gameover');
+  await expect(page.locator('#overlayTitle')).toHaveText('Tuckered Out!');
+  await expect(page.locator('#overlayPanel')).toContainText('clownfish');
+  await shot(page, testInfo, 'gameover');
+  await page.locator('[data-action="play-again"]').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  await page.waitForTimeout(150);
+  s = await state(page);
+  expect(s.stage).toBe(0);
+  expect(s.stageName).toBe('Clownfish');
+  expect(s.time).toBeLessThan(2);
+  expect(s.hp).toBe(s.maxHp);
+  await expect(page.locator('#o2Bar')).toHaveClass(/is-hidden/);
+});
+
+test('pause, resume, restart run and mute toggle', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  // pause with the button
+  await page.locator('#btnPause').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'paused');
+  await expect(page.locator('#overlayTitle')).toHaveText('Paused');
+  const tPaused = (await state(page)).time;
+  await page.waitForTimeout(400);
+  expect((await state(page)).time).toBe(tPaused);
+  await shot(page, testInfo, 'pause');
+  await page.locator('[data-action="resume"]').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  await page.waitForTimeout(200);
+  expect((await state(page)).time).toBeGreaterThan(tPaused);
+  // pause with P / Escape
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.press('KeyP');
+    await page.waitForFunction(() => window.__reefborn.state().screen === 'paused');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  }
+  // restart from the pause menu
+  await page.locator('#btnPause').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'paused');
+  await page.locator('[data-action="restart"]').click();
+  await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');
+  await page.waitForTimeout(120);
+  expect((await state(page)).time).toBeLessThan(1);
+  // mute toggle persists in the button state
+  await expect(page.locator('#btnMute')).toHaveAttribute('data-muted', 'false');
+  await page.locator('#btnMute').click();
+  await expect(page.locator('#btnMute')).toHaveAttribute('data-muted', 'true');
+  await expect(page.locator('#btnMute')).toHaveAttribute('aria-label', 'Turn sound on');
+  await page.locator('#btnMute').click();
+  await expect(page.locator('#btnMute')).toHaveAttribute('data-muted', 'false');
+});
+
+test('single-file build also runs straight from file://', async ({ page }) => {
+  const errors = watchErrors(page);
+  const url = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href + '?debug=1&seed=file';
+  await boot(page, url);
+  await expect(page.locator('.title-fill')).toHaveText('REEFBORN');
+  await startRun(page);
+  expect((await state(page)).screen).toBe('playing');
+  await page.evaluate(() => { const r = window.__reefborn; r.addXp(999); r.clearBots(); });
+  await page.waitForTimeout(250);
+  expect((await state(page)).sparks).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
