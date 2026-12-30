@@ -70,7 +70,7 @@ export function checkGame(g) {
     const h = g.hides.find((x) => x.id === g.hideSpotId);
     if (!h) bad('hidden player has no matching hide spot');
     else {
-      if (Math.hypot(p.x - h.x, p.y - h.y) > h.r + 2) bad('hidden player not inside its hiding spot');
+      if (Math.hypot(p.x - h.x, p.y - h.y) > h.r + R.HIDE.exitPad + 2) bad('hidden player too far outside its hiding spot');
       if (p.r > h.maxR + 0.01) bad(`hidden player too big for spot (${p.r} > ${h.maxR})`);
     }
     if (p.onLand) bad('player hidden while on land');
@@ -80,7 +80,7 @@ export function checkGame(g) {
   if (g.insideHideId !== 0) {
     const h = g.hides.find((x) => x.id === g.insideHideId);
     if (!h) bad('insideHideId points at a missing spot');
-    else if (Math.hypot(p.x - h.x, p.y - h.y) > h.r + 2) bad('insideHideId set but player outside that spot');
+    else if (Math.hypot(p.x - h.x, p.y - h.y) > h.r + R.HIDE.exitPad + 2) bad('insideHideId set but player outside that spot');
   }
   if (p.boostCd < -0.001 || p.boostCd > R.BOOST.cooldown + 0.001) bad(`boostCd out of range ${p.boostCd}`);
   if (p.boostT < -0.001 || p.boostT > R.BOOST.dashTime + 0.001) bad(`boostT out of range ${p.boostT}`);

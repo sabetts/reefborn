@@ -406,6 +406,35 @@ test('hiding: clownfish hides in every spot and bots cannot see, bite or be bitt
   leCheck(g);
 });
 
+test('hiding has rim hysteresis: wobbling on the edge does not toggle hidden every frame', () => {
+  const g = quiet(newGame('hide-rim'));
+  const h = hideOf(g, 'anemone', 26);
+  // step along +x across the rim with tiny jitter
+  park(g, h.x + h.r - 1, h.y);
+  step(g, 1);
+  assert.equal(g.player.hidden, true);
+  clearEvents(g);
+  for (const dx of [2, -1, 4, 0, 7, 3, 9, 6]) {
+    park(g, h.x + h.r + dx, h.y);
+    const ev = stepDrain(g, 2);
+    assert.equal(ev.some((e) => e.type === 'hide' || e.type === 'unhide'), false, `no toggle at rim offset ${dx}`);
+    assert.equal(g.player.hidden, true, `stays hidden at rim offset ${dx}`);
+  }
+  // clearly outside the padded rim: cover breaks
+  park(g, h.x + h.r + R.HIDE.exitPad + 3, h.y);
+  const ev = stepDrain(g, 2);
+  assert.equal(g.player.hidden, false);
+  assert.ok(ev.some((e) => e.type === 'unhide' && e.reason === 'left'));
+  // and stepping back just inside the rim does not re-hide until the centre is inside the spot
+  park(g, h.x + h.r + 4, h.y);
+  step(g, 2);
+  assert.equal(g.player.hidden, false);
+  park(g, h.x + h.r - 2, h.y);
+  step(g, 2);
+  assert.equal(g.player.hidden, true);
+  leCheck(g);
+});
+
 test('hiding size limits: big animals fit only in seaweed, and the Sea Eagle fits nowhere', () => {
   const g = quiet(newGame('hidesize'));
   const smallAnemone = hideOf(g, 'anemone', 26);
@@ -857,7 +886,7 @@ test('fruit: Sea Eagle keeps breathing on land and can still walk onto islands',
 test('every stage has its own named ability and the expected signature flag', () => {
   const expected = {
     clownfish: 'anemoneHome', pufferfish: 'thorns', turtle: 'armor', jellyfish: 'venom', barracuda: 'boostCdMul',
-    stonefish: 'venom', shark: 'feast', eel: 'paralyze', orca: null, narwhal: 'pierce', beluga: 'pulse',
+    stonefish: 'venom', shark: 'feast', eel: 'paralyze', orca: 'cleave', narwhal: 'pierce', beluga: 'pulse',
     flyingfish: 'canFly', seaeagle: 'dive',
   };
   assert.equal(STAGES.length, 13);
@@ -868,6 +897,10 @@ test('every stage has its own named ability and the expected signature flag', ()
     if (key) assert.ok(st[key] !== undefined && st[key] !== null && st[key] !== false, `${st.name} should define ${key}`);
   }
   assert.equal(new Set(powers).size, powers.length, 'ability names are unique');
+  // Orca's Cleave is a genuinely huge arc, not just a slightly wider one
+  assert.equal(STAGES[8].cleave, true);
+  assert.ok(STAGES[8].arc >= 1.9);
+  for (const i of [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]) assert.ok(STAGES[i].arc < 1.5, `${STAGES[i].name} should not out-cleave the Orca`);
   assert.equal(STAGES[0].walks, undefined);
   assert.equal(STAGES[2].walks, true);
   assert.equal(STAGES[12].walks, true);
@@ -929,7 +962,31 @@ test('Pufferfish thorns and Sea Turtle / Stonefish armor', () => {
   leCheck(g); leCheck(gt); leCheck(gs);
 });
 
-test('Shark Feast heals on a kill; Orca Cleave hits every clownfish in its wide arc', () => {
+test('Orca Cleave: chomps clownfish at the sides and behind that a Shark could never reach', () => {
+  // two bots at ±1.7 rad (roughly beside/behind the facing) and one dead ahead, all within reach
+  const setup = (stageIdx) => {
+    const g = quiet(newGame('cleave-compare'));
+    toStage(g, stageIdx);
+    park(g, 1200, 1400);
+    g.player.facing = 0;
+    g.player.biteCd = 0;
+    const r = g.player.r, reach = r * STAGES[stageIdx].reach;
+    for (const a of [0, 1.7, -1.7]) {
+      const d = Math.min(reach + 8, 58);
+      Engine.debug.spawnBot(g, 1200 + Math.cos(a) * d, 1400 + Math.sin(a) * d);
+    }
+    const ev = stepDrain(g, 1);
+    return { kills: g.botKills, hits: (ev.find((e) => e.type === 'bite') || {}).hits || 0 };
+  };
+  const shark = setup(6);
+  const orca = setup(8);
+  assert.equal(shark.hits, 1, 'Shark only reaches the clownfish in front');
+  assert.equal(shark.kills, 1);
+  assert.equal(orca.hits, 3, 'Orca sweeps the flanking clownfish too');
+  assert.equal(orca.kills, 3);
+});
+
+test('Shark Feast heals on a kill', () => {
   // Feast
   const g = quiet(newGame('feast'));
   toStage(g, 6);
@@ -942,20 +999,7 @@ test('Shark Feast heals on a kill; Orca Cleave hits every clownfish in its wide 
   step(g, 1);
   assert.equal(g.botKills, 1);
   assert.ok(Math.abs(g.player.hp - (100 + Math.round(g.player.maxHp * 0.08))) < 0.2);
-  // Cleave: three bots in front all get bitten at once
-  const gc = quiet(newGame('cleave'));
-  toStage(gc, 8);
-  park(gc, 1200, 1400);
-  gc.player.facing = 0;
-  gc.player.biteCd = 0;
-  Engine.debug.spawnBot(gc, 1200 + 45, 1385);
-  Engine.debug.spawnBot(gc, 1200 + 55, 1400);
-  Engine.debug.spawnBot(gc, 1200 + 45, 1415);
-  const ev = stepDrain(gc, 1);
-  assert.equal(gc.botKills, 3, 'orca bite defeats all three clownfish in the arc');
-  const bite = ev.find((e) => e.type === 'bite');
-  assert.ok(bite && bite.hits === 3);
-  leCheck(g); leCheck(gc);
+  leCheck(g);
 });
 
 test('Jellyfish venom: bites poison clownfish and poisoned clownfish take damage until defeated', () => {

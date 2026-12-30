@@ -56,7 +56,8 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
   Eagle is too big to hide anywhere. The ring turns dull when you are too big. Boosting out of
   hiding is an ambush strike and makes you unhidden; that spot will not hide you again until
-  you leave and come back.
+  you leave and come back. Once hidden, cover holds until you move a little past the rim, so
+  wobbling at the edge does not flicker hide/unhide.
 - **The sky band & oxygen** — the top strip of the map is open sky. **Air-breathers** (Narwhal,
   Beluga, Flying Fish, Sea Eagle) have an oxygen bar: it drains underwater and refills in the
   sky, at the water's surface or on land. At zero oxygen you start taking drowning damage until
@@ -91,7 +92,7 @@ Every animal has an ability that fits how it lives. Stats are in `src/js/config.
 | 6 | Stonefish | **Poison Spines** | Tough hide (20% less damage) and venomous: biting it badly poisons the biter (6 dmg/s for 5 s); its own bites poison too. |
 | 7 | Shark | **Feast** | Heals 8% of max HP every time it defeats a clownfish. |
 | 8 | Electric Eel | **Paralyze** | Bites stun for 1.5 s, and a shocking pulse zaps and stuns everything nearby every 1.6 s. |
-| 9 | Orca | **Cleave** | Bites every clownfish caught in a wide arc. |
+| 9 | Orca | **Cleave** | Its bite sweeps a huge 230° arc — flanking and lurking clownfish get chomped along with the one in front. |
 | 10 | Narwhal | **Pierce** | Breathes air (surface!). Its Boost tusk skewers much further for double Boost damage and extra knockback ("PIERCE!"). |
 | 11 | Beluga | **Echo** | Breathes air (surface!). Sonar pulses damage everything nearby every 1.1 s. |
 | 12 | Flying Fish | **Flight** | Breathes air. Flies in the sky band (unreachable there), glides 25% faster in the air, eats Sky Motes. |

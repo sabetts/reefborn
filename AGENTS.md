@@ -61,7 +61,8 @@ npm run probe -- --seed sim-0
   fruit count as food for XP but fruit uses its own list.
 - **Hiding:** 7 spots from `HIDE.groups` (3 seaweed r112/maxR46, 2 anemones r94/maxR36,
   2 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
-  spot.maxR`, and cover is not suppressed. While hidden (or airborne, or on land) : bots cannot
+  spot.maxR`, and cover is not suppressed. Hysteresis: while hidden, cover holds until the
+  centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`. While hidden (or airborne, or on land) : bots cannot
   see/target the school (`nearestTarget` returns null), the school does not auto-attack, and
   existing chasers drop to wander. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
   until the player leaves the spot, and strikes with ambush multiplier 2.0. Entering a spot that
@@ -89,7 +90,8 @@ npm run probe -- --seed sim-0
 - **Abilities:** every stage has a `power` name and a matching flag the engine honours:
   `anemoneHome` (Clownfish: anemone hide speed 1.15 & +3%/s regen), `thorns` (Pufferfish),
   `armor` (Turtle .65, Stonefish .8), `venom` (Jellyfish, Stonefish), `boostCdMul` (Barracuda .6),
-  `feast` (Shark 8%), `paralyze` + `pulse(zap)` (Electric Eel), cleave via wide `arc` (Orca),
+  `feast` (Shark 8%), `paralyze` + `pulse(zap)` (Electric Eel), `cleave` with `arc 2.0` (Orca: a true 230° sweep —
+  every other stage stays under 1.5 rad so it is the only mass-hitting bite),
   `pierce` + air (Narwhal), `pulse(echo)` + air (Beluga), `canFly` + `airSpeedMul 1.25` (Flying
   Fish), `dive` `diveMul 1.75` + `pulse(gale)` + `walks` (Sea Eagle). Keep a unit test in
   `tests/unit/engine.test.js` for any new ability.
@@ -125,9 +127,10 @@ npm run probe -- --seed sim-0
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 38 tests: layout/hides/islands/plants, determinism hash,
+- `tests/unit/engine.test.js` — 41 tests: layout/hides/islands/plants, determinism hash,
   XP/sparks/evolve/multiply, formation, food & drumsticks & motes, hiding & size limits, ambush,
-  Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land & fruit, every ability,
+  Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land & fruit, every ability
+  (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding / off an island),
   poison/paralyze, Blood Moon, autopilot smoke run.
 - `tests/unit/build.test.js` — artifact freshness/determinism, CSP, validators + negative cases,
   manifest, payload budget, source API scan.

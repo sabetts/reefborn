@@ -1244,25 +1244,35 @@
         if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { inside = h; break; }
       }
     }
-    g.insideHideId = inside ? inside.id : 0;
-    if (!inside) {
+    // Hysteresis: once hidden, cover holds until the centre passes the padded rim, so
+    // wobbling on the edge of a spot cannot toggle hide/unhide every frame.
+    let staySpot = null;
+    if (p.hidden && !p.onLand) {
+      const cur = g.hides.find((h) => h.id === g.hideSpotId);
+      if (cur && p.r <= cur.maxR && Math.hypot(p.x - cur.x, p.y - cur.y) <= cur.r + R.HIDE.exitPad) staySpot = cur;
+    }
+    g.insideHideId = inside ? inside.id : staySpot ? staySpot.id : 0;
+    if (!inside && !staySpot) {
       g.hideSuppressed = false;
       g.lastTooBigSpot = 0;
-    } else if (p.r > inside.maxR) {
+    }
+    if (inside && p.r > inside.maxR) {
       if (g.lastTooBigSpot !== inside.id) {
         g.lastTooBigSpot = inside.id;
         g.events.push({ type: 'hideTooBig', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind, playerR: p.r, maxR: inside.maxR });
       }
     }
-    const now = !!inside && p.r <= inside.maxR && !g.hideSuppressed;
+    const spot = staySpot || inside;
+    const now = !!spot && p.r <= spot.maxR && !g.hideSuppressed;
     if (now && !p.hidden) {
       p.hidden = true;
-      g.hideSpotId = inside.id;
-      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind });
+      g.hideSpotId = spot.id;
+      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: spot.id, kind: spot.kind });
     } else if (!now && p.hidden) {
+      const reason = inside && p.r > inside.maxR ? 'too-big' : 'left';
       p.hidden = false;
       g.hideSpotId = 0;
-      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: inside ? 'boost' : 'left' });
+      g.events.push({ type: 'unhide', x: p.x, y: p.y, reason });
     }
   }
 

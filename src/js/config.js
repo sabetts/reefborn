@@ -43,6 +43,7 @@
    * Evolution ladder. Bots are always the first stage (Clownfish) and never evolve.
    *   reach / arc   bite range (× body radius + target radius) and cone half-angle (radians)
    *   thorns        bots that bite this stage take this much damage back
+   *   cleave        explicit flag for the Orca's huge-arc bite (arc 2.0 rad ≈ 230° cone)
    *   armor         damage taken multiplier (Sea Turtle 0.65, Stonefish 0.8)
    *   feast         fraction of max HP healed when this stage defeats a clownfish
    *   pulse         periodic area attack: { kind, every, mul, range }
@@ -125,8 +126,9 @@
       key: 'orca',
       name: 'Orca',
       power: 'Cleave',
-      blurb: 'Cleave: bites every enemy caught in a wide arc.',
-      r: 40, speed: 210, hp: 290, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 1.25,
+      blurb: 'Cleave: its bite sweeps a huge arc — clownfish almost all the way around it get chomped at once.',
+      r: 40, speed: 210, hp: 290, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 2.0,
+      cleave: true,
     }),
     Object.freeze({
       key: 'narwhal',
@@ -141,7 +143,7 @@
       name: 'Beluga',
       power: 'Echo',
       blurb: 'Echo: sonar pulses sting nearby clownfish. Breathes air — surface at the top of the water before your oxygen runs out.',
-      r: 44, speed: 216, hp: 384, dmg: 41, biteCd: 0.48, reach: 1.34, arc: 1.3,
+      r: 44, speed: 216, hp: 384, dmg: 41, biteCd: 0.48, reach: 1.34, arc: 1.15,
       breathes: true, oxygen: 24,
       pulse: Object.freeze({ kind: 'echo', every: 1.1, mul: 0.3, range: 2.3 }),
     }),
@@ -158,7 +160,7 @@
       name: 'Sea Eagle',
       power: 'Dive',
       blurb: 'Dive: bites deal 75% more damage while swooping downward, and its Gale buffets nearby clownfish. Soars in the sky, breathes air and holds its breath underwater.',
-      r: 52, speed: 228, hp: 486, dmg: 50, biteCd: 0.44, reach: 1.42, arc: 1.4,
+      r: 52, speed: 228, hp: 486, dmg: 50, biteCd: 0.44, reach: 1.42, arc: 1.2,
       breathes: true, oxygen: 26, canFly: true, walks: true, dive: true, diveMul: 1.75,
       pulse: Object.freeze({ kind: 'gale', every: 1.0, mul: 0.34, range: 2.35 }),
     }),
@@ -257,6 +259,7 @@
     edgeMargin: 280,
     startClear: 380,
     speedMul: 0.9,
+    exitPad: 10, // hysteresis: once hidden, stay hidden until the centre is this far past the rim
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true
