@@ -5,10 +5,11 @@
 ![Reefborn gameplay: a Beluga and two copies ambushing a clownfish pack between a kelp hiding spot and a fruit island](docs/screenshots/reef.jpg)
 
 A bright, cartoonish evolution-survival game that ships as **one dependency-free HTML file** —
-`dist/index.html` — and plays on desktop and mobile. You start as the weakest animal in the
-sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to **Evolve** into the next
-animal (each with its own ability) or **Multiply** to grow a school of copies, and climb all
-twelve evolutions to the **Sea Eagle**, apex of sky and sea.
+`dist/index.html` — and plays on desktop and mobile. Explore a wide **4800×2400** cartoon reef
+full of harmless sea life, starting as the weakest animal in the sea, a little **Clownfish**.
+Munch snacks, spend Evolution Sparks to **Evolve** into the next animal (each with its own
+ability) or **Multiply** to grow a school of copies, and climb all twelve evolutions to the
+**Sea Eagle**, apex of sky and sea.
 
 ```
 Clownfish → Pufferfish → Sea Turtle → Jellyfish → Barracuda → Stonefish → Shark
@@ -45,6 +46,12 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   bigger stats) or **Multiply** (a copy of your current animal that follows in formation, eats,
   fights, and evolves with you; up to 8 copies = a school of 9). Copies are a little less tough
   and get a reduced share of food XP.
+- **A living wide reef** — the playfield is twice as wide as it is tall (4800×2400), with
+  4 fruit islands and 13 hiding spots spread across it. Harmless reef animals swim around for
+  company and scatter out of your way: schooling **sardines**, **blue tangs**, **yellow tangs**,
+  **angelfish**, **butterflyfish**, **seahorses**, gentle **manta rays** and little pastel
+  **jellyfish**, plus seabirds overhead. They are decoration only — they cannot hurt you, and
+  you cannot eat or attack them.
 - **Wild clownfish** — the bots are *always* Clownfish, the weakest first stage, and stay that
   way. They wander in packs; if one sees you (or a copy) it calls its packmates and they chase
   and bite. More packs arrive as you grow, but they never get individually stronger.
@@ -53,7 +60,7 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
 - **Boost** — a short dash with a wide chomp on a 3.2 s cooldown: 1.5× bite damage, or 2×
   ("AMBUSH!") when used to break cover from a hiding spot. While flying or resting on an island
   it is only a dash.
-- **Hiding places** — 3 big seaweed patches, 2 large anemones and 2 small anemones. Inside one
+- **Hiding places** — 5 big seaweed patches, 4 large anemones and 4 small anemones. Inside one
   you are hidden: clownfish cannot see or bite you, and you will not auto-attack. **Each spot has
   a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
   Eagle is too big to hide anywhere. The ring turns dull when you are too big. Boosting out of
@@ -66,7 +73,7 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   you reach air (which ends the run as "out of air"). **Flying Fish and Sea Eagle** can fly in
   the sky band, where clownfish cannot reach them, and eat Sky Motes; they hold their breath
   when they dive. **Narwhal and Beluga** stay in the water and must surface to breathe.
-- **Islands & fruit** — two sandy islands sit in the reef, each with **two trees and one bush**.
+- **Islands & fruit** — four sandy islands sit in the reef, each with **two trees and one bush**.
   Every plant grows one fruit every 5 seconds (if it has none), and about half the fruit falls
   to the ground. Fruit is worth good XP. **Only land-walkers** (Sea Turtle and Sea Eagle) can
   climb onto an island — swimmers and clownfish bump into the shore, and only land-walkers on
@@ -155,7 +162,7 @@ npm run screenshots                                         # regenerate the REA
   `?debug=1` behave the same as locally).
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-It runs 12 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+It runs 13 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
 `test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 10 tool tests.
@@ -198,7 +205,7 @@ All four images are captured from the built game itself: `npm run screenshots` r
 ## Balance snapshot
 
 `npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 30 s (range ~1:15–2:30), 0 invariant problems. Plans
-`evolve-first`, `school-first` and `full-school` also win; evolve-first is quickest. A careless
-or idle player is still overwhelmed by clownfish packs, and ignoring the oxygen bar ends a run
-as "out of air".
+the Sea Eagle, median win about 1 min 40 s (range ~1:13–1:59), 0 invariant problems on the wider
+reef. Plans `evolve-first`, `school-first` and `full-school` also win 10/10 (medians ~1:35–1:45).
+A careless or idle player is still overwhelmed by clownfish packs, and ignoring the oxygen bar
+ends a run as "out of air".

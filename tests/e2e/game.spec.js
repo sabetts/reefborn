@@ -124,6 +124,29 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
   }
 });
 
+test('wide reef: 4800×2400 world with scaled content and varied ambient sea life', async ({ page }, testInfo) => {
+  await boot(page);
+  const s = await state(page);
+  expect(s.width).toBe(4800);
+  expect(s.height).toBe(2400);
+  expect(s.player.x).toBe(2400);
+  expect(s.islands.length).toBe(4);
+  expect(s.hides.length).toBe(13);
+  expect(s.hides.filter((h) => h.kind === 'seaweed')).toHaveLength(5);
+  // harmless reef wildlife of several species swims around the world
+  const species = s.ambient.species;
+  for (const name of ['sardine', 'bluetang', 'yellowtang', 'angelfish', 'butterflyfish', 'seahorse', 'manta', 'jelly']) {
+    expect(species[name], `ambient species ${name}`).toBeGreaterThanOrEqual(2);
+  }
+  expect(Object.keys(species).length).toBeGreaterThanOrEqual(8);
+  expect(s.ambient.total).toBeGreaterThanOrEqual(180);
+  expect(s.ambient.groups).toBeGreaterThanOrEqual(50);
+  await startRun(page);
+  await page.evaluate(() => window.__reefborn.clearBots());
+  await page.waitForTimeout(450);
+  await shot(page, testInfo, 'wide-reef');
+});
+
 test('Dive in: HUD is on screen, readable and correctly sized on this viewport', async ({ page }, testInfo) => {
   await boot(page);
   await startRun(page);
@@ -398,7 +421,7 @@ test('islands: Sea Turtle walks on and eats fruit; Barracuda cannot climb ashore
   await startRun(page);
   await evolveTo(page, 2); // Sea Turtle (walks)
   const islands = (await state(page)).islands;
-  expect(islands.length).toBe(2);
+  expect(islands.length).toBe(4);
   await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [islands[0].x, islands[0].y]);
   await page.waitForFunction(() => window.__reefborn.state().onLand === true);
   await expect(page.locator('#toast')).toContainText(/Island time/);

@@ -64,13 +64,21 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 - **Evolution vs copies:** `evolve` heals the player to full, resets oxygen to the new stage's
   capacity, scales all copies to the new stage and refills them. `multiply` adds a copy with
   `allyMaxHp`/`allyDmg` (70% / 78% of the stage), heals 15% of max HP, caps at `MAX_SCHOOL = 8`.
+- **World & ambient life:** `WORLD` is a wide **4800×2400** reef (2:1); content scales with it
+  (food targets 600/190/50/92, 13 hides, 4 islands). Ambient sea life (schooling sardines, blue
+  tangs, yellow tangs, angelfish, butterflyfish, seahorses, manta rays, little jellyfish, plus
+  sky seabirds) is **renderer-only decoration** built in `render.js` `buildDecor()` from the seed,
+  culled by the view and scattered away from the player's school. It must never enter engine state
+  or affect gameplay; `state().ambient` only exposes counts for the e2e guard. Clownfish bots stay
+  the only hostile creatures. Pack spawns aim for a ring roughly one screen from the player so the
+  wider world does not strand bots in far corners.
 - **Food:** water food lives below `WATER.top` and never inside an island; Sky Motes live in the
   sky band and only feed airborne flyers; meat only drops from defeated clownfish (max `MEAT.max`,
   ttl `MEAT.ttl`, never spawned by the refiller); fruit belongs to island plants and only feeds
   land-walkers standing on that island. Food XP is `foodXpAt(base, stage, isAlly)`; meat and
   fruit count as food for XP but fruit uses its own list.
-- **Hiding:** 7 spots from `HIDE.groups` (3 seaweed r112/maxR46, 2 anemones r94/maxR36,
-  2 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
+- **Hiding:** 13 spots from `HIDE.groups` (5 seaweed r112/maxR46, 4 anemones r94/maxR36,
+  4 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
   spot.maxR`, and cover is not suppressed. Hysteresis: while hidden, cover holds until the
   centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`.
   While hidden, bots cannot see/target the whole school (`nearestTarget` returns null), the school
@@ -113,7 +121,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   `moonNext` 45–85 s. While active: meat XP ×2 at eat time, school speed ×1.1 (player and copies).
   `drawWorldFloor` switches to the red sky gradient, red-tinted clouds, Blood Moon in the sky,
   and `drawScreenFx` adds a warm tint.
-- **Islands/plants/fruit:** 2 islands, each with 3 plants (2 trees, 1 bush). Plant timers reset
+- **Islands/plants/fruit:** 4 islands, each with 3 plants (2 trees, 1 bush). Plant timers reset
   to `FRUIT.produceEvery` (5 s) each firing and spawn only when the plant has no fruit. Fruit is
   `held`, `falling` (not edible; lands after `fallTime`) or `ground`. Land-walkers on the island
   pull fruit within `r*ripple + ripplePad` and eat within `r + fruit.r + 10`.
@@ -155,11 +163,12 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 12 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+- `tests/e2e/game.spec.js` — 13 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
-  including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), HUD layout &
-  target sizes, keyboard / touch joystick movement, sparks → Evolve/Multiply/Boost, Orca in
-  sequence + Evolve double-tap debounce, clownfish fight + drumsticks + Blood Moon, hiding +
+  including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef
+  (4800×2400, 4 islands, 13 hides, 8 ambient species), HUD layout & target sizes, keyboard /
+  touch joystick movement, sparks → Evolve/Multiply/Boost, Orca in sequence + Evolve double-tap
+  debounce, clownfish fight + drumsticks + Blood Moon, hiding +
   size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry, pause/mute,
   keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://` single-file boot.
 
@@ -174,7 +183,10 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   never spend two banked Sparks and skip a stage. The `?debug=1` `evolve()` hook calls
   `doEvolve()` directly so tests can ladder quickly — keep it that way.
 - In the renderer, `st.bgGrad`, `vignetteGrad`, `floorGrad`, `skyGrad`, `skyGradRed` are cached per
-  size; changing colours means clearing/regenerating those caches.
+  size; changing colours means clearing/regenerating those caches. Ambient wildlife lives in
+  `st.decor.ambient` (built by `buildDecor`) and is drawn in `drawAmbientLife()` between islands
+  and gameplay entities; its counts scale with `world.width / 2400`. A new ambient species needs
+  a draw function + dispatch in `drawAmbientLife` and an entry in the e2e ambient assertion.
 - The engine's `spawnFruit` is called from `seedIslands` before the function declaration in the
   file (hoisted) — fine, but don't convert to `const` arrows without reordering.
 - Copy XP share is `R.ALLY.foodXpMul = 0.3`; meat/fruit use the same rule.

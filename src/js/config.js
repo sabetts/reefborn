@@ -17,7 +17,7 @@
   // must hold their breath when they dive; whale stages (Narwhal, Beluga) stay in
   // the water and must surface in the top water band to breathe.
   R.WORLD = Object.freeze({
-    width: 2400,
+    width: 4800, // twice as wide as tall: a long reef to explore
     height: 2400,
     pad: 34,
     skyH: 300, // y < skyH is air (sky band)
@@ -228,7 +228,7 @@
       // Cartoon drumsticks drop from defeated wild clownfish; never spawned by the food refiller.
       Object.freeze({ key: 'meat', name: 'Drumstick Snack', xp: 12, r: 12, weight: 0, color: '#ff927e', glow: '#ff5f6d' }),
     ]),
-    targets: Object.freeze({ plankton: 300, roe: 95, golden: 25, mote: 46 }),
+    targets: Object.freeze({ plankton: 600, roe: 190, golden: 50, mote: 92 }),
     refillPerSec: 34,
     magnetRangeMul: 2.0,
     magnetPad: 34,
@@ -243,18 +243,18 @@
     max: 24, // oldest uneaten drumstick is removed beyond this count
   });
 
-  // Hiding places: 3 big seaweed patches, 2 large anemone coves and 2 small anemone
-  // coves. Inside one you are hidden — nobody can see or bite you, and you will not
-  // auto-attack. Boosting breaks cover with an ambush strike.
+  // Hiding places: 5 big seaweed patches, 4 large anemone coves and 4 small anemone
+  // coves spread across the wide reef. Inside one you are hidden — nobody can see or bite
+  // you, and you will not auto-attack. Boosting breaks cover with an ambush strike.
   // Each spot has a maximum creature radius (maxR): bigger animals only fit in the big
   // seaweed patches, and the Sea Eagle (r 52) is too big to hide anywhere.
   R.HIDE = Object.freeze({
     groups: Object.freeze([
-      Object.freeze({ kind: 'seaweed', r: 112, maxR: 46, count: 3 }),
-      Object.freeze({ kind: 'anemone', r: 94, maxR: 36, count: 2 }),
-      Object.freeze({ kind: 'anemone', r: 74, maxR: 26, count: 2 }),
+      Object.freeze({ kind: 'seaweed', r: 112, maxR: 46, count: 5 }),
+      Object.freeze({ kind: 'anemone', r: 94, maxR: 36, count: 4 }),
+      Object.freeze({ kind: 'anemone', r: 74, maxR: 26, count: 4 }),
     ]),
-    count: 7,
+    count: 13,
     minSpacing: 430,
     edgeMargin: 280,
     startClear: 380,
@@ -267,7 +267,7 @@
   // shore. Each tree/bush grows one fruit every 5 seconds (when it has none), and half
   // of the fruit falls to the ground.
   R.ISLAND = Object.freeze({
-    count: 2,
+    count: 4,
     radius: 156,
     minSpacing: 760,
     edgeMargin: 330,

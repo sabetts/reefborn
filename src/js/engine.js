@@ -12,7 +12,7 @@
  *     alerts its packmates, chases and bites.
  *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
  *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
- *   - Hiding places: 3 big seaweed patches, 2 large anemones, 2 small anemones. Each has a
+ *   - Hiding places: 5 big seaweed patches, 4 large anemones, 4 small anemones. Each has a
  *     maximum creature radius: big animals only fit in the seaweed, and the Sea Eagle is
  *     too big to hide anywhere. Hidden means bots cannot see or bite you and you do not
  *     auto-attack; Boost (or leaving) breaks cover, and boosting out is an ambush strike.
@@ -259,7 +259,7 @@
     }
   }
 
-  /** Hiding places: 3 big seaweed patches, 2 large anemones (maxR 36), 2 small anemones (maxR 26). */
+  /** Hiding places: 5 big seaweed patches, 4 large anemones (maxR 36), 4 small anemones (maxR 26). */
   function seedHides(g) {
     const H = R.HIDE;
     g.hides = [];
@@ -380,12 +380,16 @@
     return b;
   }
 
-  /** Spawn a pack of clownfish bots in the water, away from the player and islands. */
+  /**
+   * Spawn a pack of clownfish bots in the water, away from the player and islands.
+   * Aim for a spot roughly a screen away from the player rather than the farthest corner,
+   * so the doubled-width reef still keeps packs near enough to be encountered.
+   */
   function spawnPackAway(g, size, minDist) {
     const m = 230;
     const top = R.WATER.top + 250;
     const bottom = g.height - 230;
-    let cx = 0, cy = 0, found = false, bestD = -1, bx = 0, by = 0;
+    let cx = 0, cy = 0, fitFound = false, fitScore = Infinity, farD = -1, bx = 0, by = 0;
     for (let i = 0; i < 30; i++) {
       const x = randRange(g, m, g.width - m);
       const y = randRange(g, top, bottom);
@@ -393,10 +397,13 @@
       for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 130) { inIsland = true; break; }
       if (inIsland) continue;
       const d = Math.hypot(x - g.player.x, y - g.player.y);
-      if (d > bestD) { bestD = d; bx = x; by = y; }
-      if (d >= minDist) { cx = x; cy = y; found = true; break; }
+      if (d > farD) { farD = d; bx = x; by = y; }
+      if (d >= minDist) {
+        const score = Math.abs(d - (minDist + 240));
+        if (score < fitScore) { fitScore = score; cx = x; cy = y; fitFound = true; }
+      }
     }
-    if (!found) { cx = bx; cy = by; }
+    if (!fitFound) { cx = bx; cy = by; }
     const packId = g.nextPackId++;
     const baseAngle = rand(g) * TAU;
     g.packsSpawned++;

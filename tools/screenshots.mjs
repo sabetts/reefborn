@@ -59,6 +59,7 @@ async function snap(page, file, quality) {
  * Each scene uses the public debug hooks to stage a reproducible moment:
  *   start      – title screen with the 13-stage evolution path
  *   reef       – Beluga + 2 copies ambushing a clownfish pack between a kelp patch and an island
+ *                (staged dynamically on the wide 4800×2400 reef, with ambient sea life around)
  *   blood-moon – Flying Fish school gliding through the red Blood Moon sky
  *   mobile     – Sea Turtles munching island fruit on a 390×844 touch phone
  */
@@ -89,7 +90,21 @@ const SCENES = {
         r.addSpark(6);
         guard = 0;
         while (r.state().allies < 2 && guard++ < 12) r.multiply();
-        r.teleport(1560, 800); // between the kelp patch and the island
+        // pick a kelp patch near an island and stage the school in clear water between them
+        const s = r.state();
+        const clear = (x, y) => !s.hides.some((h) => Math.hypot(h.x - x, h.y - y) < h.r + 80) &&
+          !s.islands.some((isl) => Math.hypot(isl.x - x, isl.y - y) < isl.r + 80);
+        let pick = null;
+        for (const h of s.hides.filter((x) => x.kind === 'seaweed')) {
+          for (const isl of s.islands) {
+            const d = Math.hypot(h.x - isl.x, h.y - isl.y);
+            for (const f of [0.5, 0.58, 0.42]) {
+              const px = isl.x + (h.x - isl.x) * f, py = isl.y + (h.y - isl.y) * f;
+              if (d > 320 && clear(px, py) && (!pick || d < pick.d)) pick = { px, py, d };
+            }
+          }
+        }
+        if (pick) r.teleport(pick.px, pick.py);
       });
       await waitToastGone(page);
       await page.waitForTimeout(1000); // let the copies settle into formation

@@ -64,9 +64,12 @@ test('createGame: fresh Clownfish run with stock, hides, islands, plants and sky
   assert.equal(g.sparks, 0);
   assert.equal(g.xpMax, XP_PER_SPARK[0]);
   assert.equal(g.player.r, 15);
-  assert.equal(g.food.length, 300 + 95 + 25 + 46);
+  assert.equal(g.width, 4800, 'wide 2:1 reef');
+  assert.equal(g.height, 2400);
+  assert.equal(g.player.x, 2400, 'starts in the middle of the wide reef');
+  assert.equal(g.food.length, 600 + 190 + 50 + 92);
   const motes = g.food.filter((f) => f.key === 'mote');
-  assert.equal(motes.length, 46);
+  assert.equal(motes.length, 92);
   assert.ok(motes.every((f) => f.y < R.WORLD.skyH && f.air));
   assert.ok(g.food.filter((f) => f.key !== 'mote').every((f) => f.y > R.WATER.top && !f.air));
   assert.equal(g.bots.length, BOT.initial);
@@ -74,28 +77,28 @@ test('createGame: fresh Clownfish run with stock, hides, islands, plants and sky
   assert.deepEqual(checkGame(g), []);
 });
 
-test('hides: 7 spots = 3 big seaweed patches + 2 large anemones + 2 small anemones, with size limits', () => {
+test('hides: 13 spots = 5 big seaweed patches + 4 large anemones + 4 small anemones, with size limits', () => {
   const g = newGame('hides-layout');
-  assert.equal(g.hides.length, 7);
+  assert.equal(g.hides.length, 13);
   const seaweed = g.hides.filter((h) => h.kind === 'seaweed');
-  assert.equal(seaweed.length, 3, 'at least 3 big seaweed patches are required');
+  assert.equal(seaweed.length, 5, 'at least 3 big seaweed patches are required');
   assert.ok(seaweed.every((h) => h.r === 112 && h.maxR === 46));
   const large = g.hides.filter((h) => h.kind === 'anemone' && h.maxR === 36);
   const small = g.hides.filter((h) => h.kind === 'anemone' && h.maxR === 26);
-  assert.equal(large.length, 2);
-  assert.equal(small.length, 2);
+  assert.equal(large.length, 4);
+  assert.equal(small.length, 4);
   assert.ok(large.every((h) => h.r === 94));
   assert.ok(small.every((h) => h.r === 74));
-  assert.equal(new Set(g.hides.map((h) => h.id)).size, 7);
+  assert.equal(new Set(g.hides.map((h) => h.id)).size, 13);
   for (const h of g.hides) {
     assert.ok(h.y > WATER.top && h.y < R.WORLD.height);
   }
 });
 
-test('islands: two islands, each with two trees and one bush, clear of the start and of hiding spots', () => {
+test('islands: four islands, each with two trees and one bush, clear of the start and of hiding spots', () => {
   const g = newGame('islands-layout');
-  assert.equal(g.islands.length, 2);
-  assert.equal(g.plants.length, 6);
+  assert.equal(g.islands.length, 4);
+  assert.equal(g.plants.length, 12);
   for (const isl of g.islands) {
     const plants = g.plants.filter((p) => p.islandId === isl.id);
     assert.equal(plants.filter((p) => p.kind === 'tree').length, 2);
@@ -106,7 +109,7 @@ test('islands: two islands, each with two trees and one bush, clear of the start
     }
   }
   assert.ok(Math.hypot(g.islands[0].x - g.islands[1].x, g.islands[0].y - g.islands[1].y) >= ISLAND.minSpacing * 0.7);
-  assert.equal(g.fruits.length, 2, 'each island starts with one ripe fruit');
+  assert.equal(g.fruits.length, 4, 'each island starts with one ripe fruit');
 });
 
 test('determinism: identical seeds and inputs replay to the identical state hash', () => {
@@ -793,19 +796,19 @@ test('fruit: every tree and bush grows one fruit every 5 seconds; some fruit fal
   g.fruits.length = 0;
   for (const pl of g.plants) pl.timer = 0.01;
   step(g, 2);
-  assert.equal(g.fruits.length, 6, 'all six plants grow fruit');
+  assert.equal(g.fruits.length, 12, 'all twelve plants grow fruit');
   const states = g.fruits.map((f) => f.state);
   assert.ok(states.every((s) => s === 'held' || s === 'falling'));
   // no duplicate while a plant already has fruit
   step(g, 60 * 6);
-  assert.equal(g.fruits.length, 6, 'plants do not stack fruit while theirs is still there');
+  assert.equal(g.fruits.length, 12, 'plants do not stack fruit while theirs is still there');
   // all falling fruit have landed by now
   assert.ok(g.fruits.every((f) => f.state !== 'falling'));
   // eat/remove one fruit: the plant regrows on its next 5s tick
   const removed = g.fruits[0];
   removed.eaten = true;
   step(g, 1);
-  assert.equal(g.fruits.length, 5);
+  assert.equal(g.fruits.length, 11);
   let regrown = null;
   for (let i = 0; i < 60 * 5 + 5 && !regrown; i++) {
     step(g, 1);
@@ -824,8 +827,8 @@ test('fruit: every tree and bush grows one fruit every 5 seconds; some fruit fal
     assert.ok(gg.fruits.every((f) => f.state !== 'falling'), 'falling fruit lands');
     assert.deepEqual(checkGame(gg), []);
   }
-  assert.ok(falling > 55 && falling < 125, `expected around half to fall, got ${falling} falling / ${held} held`);
-  assert.ok(held > 30);
+  assert.ok(falling > 110 && falling < 260, `expected around half to fall, got ${falling} falling / ${held} held`);
+  assert.ok(held > 70);
   leCheck(g);
 });
 
@@ -843,7 +846,7 @@ test('fruit: only land-walkers standing on an island can eat it; falls are not e
   // Sea Turtle climbs on and eats fruit
   toStage(g, 2);
   g.fruits.length = 0;
-  park(g, isl.x, isl.y + 20);
+  park(g, plant.x, plant.y + 34);
   step(g, 2);
   assert.equal(g.player.onLand, true);
   const fid = Engine.debug.growFruit(g, g.plants.indexOf(plant));
@@ -855,7 +858,15 @@ test('fruit: only land-walkers standing on an island can eat it; falls are not e
     step(g, Math.max(1, Math.floor(FRUIT.fallTime * 60) - 3));
     assert.equal(g.fruitEaten, before, 'fruit cannot be eaten mid-fall');
   }
+  // a fallen fruit might land far from the tree: step up to it from the shore side
+  while (fruit.state === 'falling') step(g, 1);
   let ev = [];
+  if (g.fruitEaten === 0) {
+    const ox = fruit.x - isl.x, oy = fruit.y - isl.y, od = Math.hypot(ox, oy) || 1;
+    park(g, fruit.x - (ox / od) * 30, fruit.y - (oy / od) * 30);
+    for (let i = 0; i < 2; i++) ev.push(...stepDrain(g, 1));
+    assert.equal(g.player.onLand, true);
+  }
   for (let i = 0; i < 60 * 4 && g.fruitEaten === 0; i++) ev.push(...stepDrain(g, 1));
   assert.equal(g.fruitEaten, 1);
   const eat = ev.find((e) => e.type === 'eat' && e.key === 'fruit');
@@ -967,13 +978,13 @@ test('Orca Cleave: chomps clownfish at the sides and behind that a Shark could n
   const setup = (stageIdx) => {
     const g = quiet(newGame('cleave-compare'));
     toStage(g, stageIdx);
-    park(g, 1200, 1400);
+    park(g, 2400, 1400);
     g.player.facing = 0;
     g.player.biteCd = 0;
     const r = g.player.r, reach = r * STAGES[stageIdx].reach;
     for (const a of [0, 1.7, -1.7]) {
       const d = Math.min(reach + 8, 58);
-      Engine.debug.spawnBot(g, 1200 + Math.cos(a) * d, 1400 + Math.sin(a) * d);
+      Engine.debug.spawnBot(g, 2400 + Math.cos(a) * d, 1400 + Math.sin(a) * d);
     }
     const ev = stepDrain(g, 1);
     return { kills: g.botKills, hits: (ev.find((e) => e.type === 'bite') || {}).hits || 0 };

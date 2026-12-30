@@ -793,6 +793,7 @@
         const st = STAGES[g.stage];
         return {
           screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
+          width: g.width, height: g.height, ambient: renderer.ambientSummary(),
           stage: g.stage, stageName: st.name, xp: g.xp, xpMax: g.xpMax, sparks: g.sparks, sparksEarned: g.sparksEarned,
           hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, bots: g.bots.length, food: g.food.length,
           oxygen: g.player.oxygen, maxOxygen: st.breathes ? st.oxygen : 0, breathes: !!st.breathes, canFly: !!st.canFly,
