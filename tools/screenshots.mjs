@@ -6,7 +6,7 @@
  * pictures are reproducible. Not part of the runtime game.
  *
  * Usage:
- *   npm run screenshots                         # all four scenes → docs/screenshots/*.jpg
+ *   npm run screenshots                         # all five scenes → docs/screenshots/*.jpg
  *   node tools/screenshots.mjs --only reef      # one scene: start | reef | blood-moon | trench | mobile
  *   node tools/screenshots.mjs --out <dir>      # write somewhere else
  *

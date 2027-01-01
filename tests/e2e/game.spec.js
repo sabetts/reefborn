@@ -382,7 +382,7 @@ test('Mariana Trench: orbs unlock Multiply, safe zones retract, deep fish scale 
   expect(wrapped).toBeLessThan(300);
 });
 
-test('looping seam rendering keeps the player and glowing orbs visible on both sides', async ({ page }, testInfo) => {
+test('looping seam rendering keeps the player and glowing orbs visible on both sides', async ({ page, context }, testInfo) => {
   await boot(page);
   await startRun(page);
   await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.setInvincible(true); });
@@ -417,6 +417,24 @@ test('looping seam rendering keeps the player and glowing orbs visible on both s
   await page.evaluate(() => window.__reefborn.teleport(30, 1400));
   expect(await waitOrange(), 'player visible near left seam').toBeGreaterThan(8);
   await shot(page, testInfo, 'wrap-left-seam');
+  // drive across the right seam with live interpolation (not just a teleport)
+  await page.evaluate(() => window.__reefborn.teleport(4780, 1400));
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.down('KeyD');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('KeyD');
+  } else {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 560, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: 560, id: 1 }] });
+    await page.waitForTimeout(500);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  const crossed = (await state(page)).player.x;
+  expect(crossed).toBeGreaterThanOrEqual(0);
+  expect(crossed).toBeLessThan(400);
+  expect(await waitOrange(), 'player remains visible while crossing the seam').toBeGreaterThan(8);
+  await shot(page, testInfo, 'wrap-crossing');
   // near the seam AND in the dark trench, a glowing orb stays bright on top of the darkness
   const orb = await page.evaluate(() => {
     const r = window.__reefborn;

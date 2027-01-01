@@ -64,6 +64,7 @@ export function createAutopilot(opts = {}) {
   function nearestHide(g, p) {
     let best = null, bd = Infinity;
     for (const h of g.hides) {
+      if (p.r > h.maxR) continue;
       if (h.limited && (h.retractT > 0 || h.energy <= 0.35)) continue;
       const d = wdist(g, h.x, h.y, p.x, p.y);
       if (d < bd) { bd = d; best = h; }
@@ -188,9 +189,10 @@ export function createAutopilot(opts = {}) {
         return moveToward(g, p, pocket.h.x, pocket.h.y, 0.5);
       }
       if (lowAir && !p.atSurface) {
-        if (p.y > R.TRENCH.top && pocket) return moveToward(g, p, pocket.h.x, pocket.h.y, 1);
-        const ty = st.canFly ? R.WORLD.skyH - 130 : R.WATER.top + p.r + 34;
-        return moveToward(g, p, p.x, ty, 1);
+        const surfaceY = st.canFly ? R.WORLD.skyH - 130 : R.WATER.top + p.r + 34;
+        const surfaceDist = Math.max(0, p.y - surfaceY);
+        if (p.y > R.TRENCH.top && pocket && pocket.d < surfaceDist) return moveToward(g, p, pocket.h.x, pocket.h.y, 1);
+        return moveToward(g, p, p.x, surfaceY, 1);
       }
       if (p.atSurface && p.oxygen < maxO2 * 0.86) {
         if (st.canFly && useSky) {

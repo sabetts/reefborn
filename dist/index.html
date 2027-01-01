@@ -1031,6 +1031,7 @@ kbd {
   .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
   .school-chip, .stealth-chip, .orb-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
+  .stat-value { font-size: 14px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
   .moon-sub { font-size: 9.5px; }
@@ -1072,6 +1073,7 @@ kbd {
       0 4px 0 #031a2e;
   }
   .panel .stats { margin: 6px 0 8px; }
+  .stat-value { font-size: 13px; }
   .panel .mini-note { margin-top: 6px; font-size: 10.5px; line-height: 1.35; }
 }
 
@@ -1146,7 +1148,7 @@ kbd {
   .btn-row { gap: 8px; }
   .stats { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 6px 0 8px; gap: 4px; }
   .stat { padding: 4px 3px; border-radius: 10px; }
-  .stat-value { font-size: 14px; }
+  .stat-value { font-size: 12px; }
   .stat-label { font-size: 7.5px; letter-spacing: 0.02em; }
   .hero-canvas { width: 84px; height: 56px; margin: 0 auto; }
   .overlay-title { font-size: clamp(24px, 6vh, 32px); }
@@ -3481,21 +3483,26 @@ kbd {
       }
     }
 
-    // Limited deep-sea safe zones: cover is consumed while you hide, then retracts.
-    if (p.hidden) {
-      const cur = g.hides.find((h) => h.id === g.hideSpotId);
-      if (cur && cur.limited) {
-        cur.energy = Math.max(0, cur.energy - dt / Math.max(0.1, cur.maxStay));
-        if (cur.energy <= 0) {
-          cur.energy = 0;
-          cur.retractT = cur.retractTime;
+    // Limited deep-sea safe zones: cover is consumed while you hide (or breathe from a
+    // zone's air pocket, even if you are too big to hide), then the zone retracts.
+    const breathes = !!R.STAGES[p.stage].breathes;
+    for (const h of g.hides) {
+      if (!h.limited || h.retractT > 0) continue;
+      const hiddenHere = p.hidden && g.hideSpotId === h.id;
+      const inAirPocket = breathes && !p.airborne && wrapDistXY(g, p.x, p.y, h.x, h.y) <= h.r * R.TRENCH.airPocketRangeMul + p.r * 0.25;
+      if (!hiddenHere && !inAirPocket) continue;
+      h.energy = Math.max(0, h.energy - dt / Math.max(0.1, h.maxStay));
+      if (h.energy <= 0) {
+        h.energy = 0;
+        h.retractT = h.retractTime;
+        if (hiddenHere) {
           p.hidden = false;
           g.hideSpotId = 0;
           g.hideSuppressed = true; // must leave and let the zone regrow before hiding again
           staySpot = null;
-          g.events.push({ type: 'zoneRetract', x: cur.x, y: cur.y, spotId: cur.id, kind: cur.kind });
           g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'retract' });
         }
+        g.events.push({ type: 'zoneRetract', x: h.x, y: h.y, spotId: h.id, kind: h.kind });
       }
     }
 
@@ -7683,7 +7690,7 @@ kbd {
     }
 
     function drawEntity(e, kind, alpha, time, game) {
-      const x = lerpEntityX(e.px, e.x, alpha, game.width);
+      const x = lerpX(e.px, e.x, alpha, game.width);
       let y = lerp(e.py, e.y, alpha);
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
@@ -7838,7 +7845,11 @@ kbd {
     function drawEntities(game, alpha, view) {
       const t = st.clock;
       const cullPad = 90;
-      const visible = (e) => !view || (e.x > view.x0 - cullPad && e.x < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad);
+      const visible = (e) => {
+        if (!view) return true;
+        const ix = lerpX(e.px, e.x, alpha, game.width);
+        return ix > view.x0 - cullPad && ix < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad;
+      };
       for (const b of game.bots) if (visible(b)) drawEntity(b, 'bot', alpha, t, game);
       for (const a of game.allies) if (visible(a)) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
@@ -7847,7 +7858,7 @@ kbd {
     function drawPlayerMarker(game, alpha) {
       const t = st.clock;
       const p = game.player;
-      const px = lerpEntityX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
+      const px = lerpX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
       const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
       const bob = Math.sin(t * 3.2) * 2.2;
@@ -7864,7 +7875,7 @@ kbd {
       ctx.restore();
     }
 
-    function drawEffects(offset) {
+    function drawEffects(offset, W) {
       const off = offset || 0;
       const camX = st.cam.x - off;
       // bubbles
@@ -7894,6 +7905,10 @@ kbd {
       const yMin = st.cam.y - textHalfH + 58 / zoomNow;
       const yMax = st.cam.y + textHalfH - 150 / zoomNow;
       for (const t of st.texts) {
+        // Only render the floating text in the copy nearest the camera so clamping
+        // never duplicates it at both screen edges near the seam.
+        const nearestOff = Math.round((st.cam.x - t.x) / W) * W;
+        if (nearestOff !== off) continue;
         const k = clamp(t.life / t.maxLife, 0, 1);
         ctx.globalAlpha = Math.min(1, k * 2.4);
         ctx.font = `900 ${t.size}px ui-rounded, "Segoe UI", system-ui, sans-serif`;
@@ -8110,7 +8125,6 @@ kbd {
     function wrapXW(x, W) { return ((x % W) + W) % W; }
     function wrapDXW(dx, W) { dx = ((dx % W) + W) % W; return dx > W / 2 ? dx - W : dx; }
     function lerpX(a, b, k, W) { return wrapXW(a + wrapDXW(b - a, W) * k, W); }
-    function lerpEntityX(a, b, k, W) { return lerp(a + wrapDXW(b - a, W), b, k); }
 
     function render(game, dt, alpha) {
       if (!st.width || !st.height) resize();
@@ -8172,7 +8186,7 @@ kbd {
         // Clip each world copy to its own [off, off + W] tile so oversized backgrounds
         // cannot overpaint a neighbouring copy near the seam.
         c.beginPath();
-        c.rect(off, -4000, W, 16000);
+        c.rect(off - 0.5, -4000, W + 1, 16000);
         c.clip();
         c.translate(off, 0);
         drawWorldFloor(v, game);
@@ -8186,7 +8200,7 @@ kbd {
         drawEntities(game, alpha, v);
         drawHides('front', game, v);
         drawPlayerMarker(game, alpha);
-        drawEffects(off);
+        drawEffects(off, W);
         c.restore();
       }
       c.restore();

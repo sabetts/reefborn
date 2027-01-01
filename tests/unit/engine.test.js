@@ -1439,6 +1439,7 @@ test('deep safe zones are air pockets: air-breathers refill oxygen near them eve
   step(g, 30); // 0.5 s: 45/s refill adds plenty
   assert.equal(g.player.hidden, false, 'Sea Eagle still fits nowhere');
   assert.ok(g.player.oxygen > 15, `air pocket refilled oxygen (${g.player.oxygen.toFixed(1)})`);
+  assert.ok(zone.energy < 1, 'breathing from the air pocket consumes its cover');
   assert.equal(g.player.atSurface, false);
   leCheck(g);
   // far from any safe zone, deep water still drains oxygen
@@ -1457,21 +1458,25 @@ test('deep safe zones are air pockets: air-breathers refill oxygen near them eve
   leCheck(g);
 });
 
-test('every glowing orb is reachable by an air-breather via the surface or a deep air pocket', () => {
-  const se = STAGES[12];
-  const maxLeg = se.speed * se.oxygen * 0.9; // one-way distance with a safety margin
-  const surfaceY = R.WATER.top + R.WORLD.breathBand + se.r;
+test('every glowing orb is reachable by an air-breather via the surface or a deep air pocket (round trip)', () => {
+  const breathers = STAGES.filter((st) => st.breathes);
+  assert.ok(breathers.length >= 4);
   for (const seed of ['orb-reach', 'sim', 'tool', 'a', 'zzz', 'trench']) {
     const g = newGame(seed);
     for (const o of g.orbs) {
-      let best = Math.max(0, o.y - surfaceY);
-      for (const h of g.hides) {
-        if (!h.limited) continue;
-        let dx = ((o.x - h.x) % g.width + g.width) % g.width;
-        if (dx > g.width / 2) dx -= g.width;
-        best = Math.min(best, Math.hypot(dx, o.y - h.y));
+      for (const se of breathers) {
+        // Must reach the nearest air source and still have enough air to get back to one.
+        const maxLeg = se.speed * se.oxygen * 0.5 * 0.9;
+        const surfaceY = R.WATER.top + R.WORLD.breathBand + se.r;
+        let best = Math.max(0, o.y - surfaceY);
+        for (const h of g.hides) {
+          if (!h.limited) continue;
+          let dx = ((o.x - h.x) % g.width + g.width) % g.width;
+          if (dx > g.width / 2) dx -= g.width;
+          best = Math.min(best, Math.hypot(dx, o.y - h.y));
+        }
+        assert.ok(best <= maxLeg, `${seed} orb ${o.id} needs a ${best.toFixed(0)}px air leg for ${se.name} (max ${maxLeg.toFixed(0)})`);
       }
-      assert.ok(best <= maxLeg, `${seed} orb ${o.id} needs a ${best.toFixed(0)}px air leg (max ${maxLeg.toFixed(0)})`);
     }
   }
 });

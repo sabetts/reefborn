@@ -3264,7 +3264,7 @@
     }
 
     function drawEntity(e, kind, alpha, time, game) {
-      const x = lerpEntityX(e.px, e.x, alpha, game.width);
+      const x = lerpX(e.px, e.x, alpha, game.width);
       let y = lerp(e.py, e.y, alpha);
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
@@ -3419,7 +3419,11 @@
     function drawEntities(game, alpha, view) {
       const t = st.clock;
       const cullPad = 90;
-      const visible = (e) => !view || (e.x > view.x0 - cullPad && e.x < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad);
+      const visible = (e) => {
+        if (!view) return true;
+        const ix = lerpX(e.px, e.x, alpha, game.width);
+        return ix > view.x0 - cullPad && ix < view.x1 + cullPad && e.y > view.y0 - cullPad && e.y < view.y1 + cullPad;
+      };
       for (const b of game.bots) if (visible(b)) drawEntity(b, 'bot', alpha, t, game);
       for (const a of game.allies) if (visible(a)) drawEntity(a, 'ally', alpha, t, game);
       drawEntity(game.player, 'player', alpha, t, game);
@@ -3428,7 +3432,7 @@
     function drawPlayerMarker(game, alpha) {
       const t = st.clock;
       const p = game.player;
-      const px = lerpEntityX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
+      const px = lerpX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
       const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
       const bob = Math.sin(t * 3.2) * 2.2;
@@ -3445,7 +3449,7 @@
       ctx.restore();
     }
 
-    function drawEffects(offset) {
+    function drawEffects(offset, W) {
       const off = offset || 0;
       const camX = st.cam.x - off;
       // bubbles
@@ -3475,6 +3479,10 @@
       const yMin = st.cam.y - textHalfH + 58 / zoomNow;
       const yMax = st.cam.y + textHalfH - 150 / zoomNow;
       for (const t of st.texts) {
+        // Only render the floating text in the copy nearest the camera so clamping
+        // never duplicates it at both screen edges near the seam.
+        const nearestOff = Math.round((st.cam.x - t.x) / W) * W;
+        if (nearestOff !== off) continue;
         const k = clamp(t.life / t.maxLife, 0, 1);
         ctx.globalAlpha = Math.min(1, k * 2.4);
         ctx.font = `900 ${t.size}px ui-rounded, "Segoe UI", system-ui, sans-serif`;
@@ -3691,7 +3699,6 @@
     function wrapXW(x, W) { return ((x % W) + W) % W; }
     function wrapDXW(dx, W) { dx = ((dx % W) + W) % W; return dx > W / 2 ? dx - W : dx; }
     function lerpX(a, b, k, W) { return wrapXW(a + wrapDXW(b - a, W) * k, W); }
-    function lerpEntityX(a, b, k, W) { return lerp(a + wrapDXW(b - a, W), b, k); }
 
     function render(game, dt, alpha) {
       if (!st.width || !st.height) resize();
@@ -3753,7 +3760,7 @@
         // Clip each world copy to its own [off, off + W] tile so oversized backgrounds
         // cannot overpaint a neighbouring copy near the seam.
         c.beginPath();
-        c.rect(off, -4000, W, 16000);
+        c.rect(off - 0.5, -4000, W + 1, 16000);
         c.clip();
         c.translate(off, 0);
         drawWorldFloor(v, game);
@@ -3767,7 +3774,7 @@
         drawEntities(game, alpha, v);
         drawHides('front', game, v);
         drawPlayerMarker(game, alpha);
-        drawEffects(off);
+        drawEffects(off, W);
         c.restore();
       }
       c.restore();

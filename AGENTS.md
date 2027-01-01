@@ -231,7 +231,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 - `tests/unit/tools.test.js` — 10 tests: build CLI, static server (methods, 404/405/500,
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
-  README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
+  README screenshot guard (all five `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
 - `tests/e2e/game.spec.js` — 18 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
   including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef +

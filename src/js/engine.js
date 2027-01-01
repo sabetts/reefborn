@@ -1664,21 +1664,26 @@
       }
     }
 
-    // Limited deep-sea safe zones: cover is consumed while you hide, then retracts.
-    if (p.hidden) {
-      const cur = g.hides.find((h) => h.id === g.hideSpotId);
-      if (cur && cur.limited) {
-        cur.energy = Math.max(0, cur.energy - dt / Math.max(0.1, cur.maxStay));
-        if (cur.energy <= 0) {
-          cur.energy = 0;
-          cur.retractT = cur.retractTime;
+    // Limited deep-sea safe zones: cover is consumed while you hide (or breathe from a
+    // zone's air pocket, even if you are too big to hide), then the zone retracts.
+    const breathes = !!R.STAGES[p.stage].breathes;
+    for (const h of g.hides) {
+      if (!h.limited || h.retractT > 0) continue;
+      const hiddenHere = p.hidden && g.hideSpotId === h.id;
+      const inAirPocket = breathes && !p.airborne && wrapDistXY(g, p.x, p.y, h.x, h.y) <= h.r * R.TRENCH.airPocketRangeMul + p.r * 0.25;
+      if (!hiddenHere && !inAirPocket) continue;
+      h.energy = Math.max(0, h.energy - dt / Math.max(0.1, h.maxStay));
+      if (h.energy <= 0) {
+        h.energy = 0;
+        h.retractT = h.retractTime;
+        if (hiddenHere) {
           p.hidden = false;
           g.hideSpotId = 0;
           g.hideSuppressed = true; // must leave and let the zone regrow before hiding again
           staySpot = null;
-          g.events.push({ type: 'zoneRetract', x: cur.x, y: cur.y, spotId: cur.id, kind: cur.kind });
           g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'retract' });
         }
+        g.events.push({ type: 'zoneRetract', x: h.x, y: h.y, spotId: h.id, kind: h.kind });
       }
     }
 

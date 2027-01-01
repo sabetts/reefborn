@@ -1018,6 +1018,7 @@ kbd {
   .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
   .school-chip, .stealth-chip, .orb-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
+  .stat-value { font-size: 14px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
   .moon-sub { font-size: 9.5px; }
@@ -1059,6 +1060,7 @@ kbd {
       0 4px 0 #031a2e;
   }
   .panel .stats { margin: 6px 0 8px; }
+  .stat-value { font-size: 13px; }
   .panel .mini-note { margin-top: 6px; font-size: 10.5px; line-height: 1.35; }
 }
 
@@ -1133,7 +1135,7 @@ kbd {
   .btn-row { gap: 8px; }
   .stats { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 6px 0 8px; gap: 4px; }
   .stat { padding: 4px 3px; border-radius: 10px; }
-  .stat-value { font-size: 14px; }
+  .stat-value { font-size: 12px; }
   .stat-label { font-size: 7.5px; letter-spacing: 0.02em; }
   .hero-canvas { width: 84px; height: 56px; margin: 0 auto; }
   .overlay-title { font-size: clamp(24px, 6vh, 32px); }
