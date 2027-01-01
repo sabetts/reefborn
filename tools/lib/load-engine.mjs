@@ -67,7 +67,7 @@ export function hashState(g) {
     lastMoveX: r4(g.lastMoveX), lastMoveY: r4(g.lastMoveY),
     packTimer: r4(g.packTimer), foodBudget: r4(g.foodBudget), packsSpawned: g.packsSpawned, nextPackId: g.nextPackId,
     p: [p.id, r4(p.x), r4(p.y), r4(p.vx), r4(p.vy), r4(p.facing), r4(p.hp), r4(p.maxHp), p.stage, r4(p.biteCd), r4(p.pulseCd),
-      r4(p.boostT), r4(p.boostCd), r4(p.boostDx), r4(p.boostDy), r4(p.oxygen), p.hidden ? 1 : 0, p.airborne ? 1 : 0, p.atSurface ? 1 : 0, p.onLand ? 1 : 0, r4(p.lastHurt)],
+      r4(p.boostT), r4(p.boostCd), p.boostCharges, r4(p.boostDx), r4(p.boostDy), r4(p.oxygen), p.hidden ? 1 : 0, p.airborne ? 1 : 0, p.atSurface ? 1 : 0, p.onLand ? 1 : 0, r4(p.lastHurt)],
     hides, islands, plants, fruits, bots, allies, food,
   }));
 }

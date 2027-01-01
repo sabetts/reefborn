@@ -107,11 +107,17 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   in the water. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
   until the player leaves the spot, and strikes with ambush multiplier 2.0. Entering a spot that
   is too small emits `hideTooBig` once per entry.
-- **Boost:** cooldown `boostCooldown(stage)` (3.2 s; Barracuda 1.92 s). Dashes along the last
-  move input (≥ 0.15 magnitude) or facing. No strike while airborne or on land. Multipliers:
+- **Boost:** charges `BOOST.maxCharges` (3), starting with `BOOST.initialCharges` (1). Each
+  Boost spends one charge; while below the cap a recharge timer `boostCd` counts down
+  `boostCooldown(stage)` (3.2 s; Barracuda 1.92 s) and grants one charge, resetting for the
+  next (`boostCd` stays 0 when the bank is full). Spending from a full bank starts the timer;
+  spending while a recharge is already running does not reset it. Dashes along the last move
+  input (≥ 0.15 magnitude) or facing. No strike while airborne or on land. Multipliers:
   `dmgMul 1.5`, `ambushMul 2.0`, Narwhal `pierceMul 2.0` with `pierceReachMul 1.55` and
   `pierceKbMul 1.5`, Sea Eagle dive ×1.75 when the Boost direction has `dy > 0.36`. Copies copy
-  the player's Boost strike.
+  the player's Boost strike. The HUD button is circular with a three-segment SVG ring
+  (`boostSeg0..2`): lit segments = stored charges, the next segment fills as `boostCd` runs down,
+  and the button is disabled only when `boostCharges === 0`.
 - **Oxygen:** only stages with `breathes` (Narwhal 22 s, Beluga 24 s, Flying Fish 20 s, Sea Eagle
   26 s). Refills at 45/s while airborne, at the water surface (within `WORLD.breathBand` of the
   top), or on land; drains at 1/s underwater. At zero: `drowning = true`, `drown` events every
@@ -174,9 +180,9 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 51 tests: layout/hides/islands/plants, determinism hash,
+- `tests/unit/engine.test.js` — 52 tests: layout/hides/islands/plants, determinism hash,
   XP/sparks/evolve/multiply, formation, evolving scatters helpers, food & drumsticks & motes,
-  hiding & size limits, ambush, Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land
+  hiding & size limits, ambush, Boost charges/cooldowns/pierce/dive, oxygen & drowning, sky & glide, land
   & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding /
   off an island, exact drowning death, per-entity land/sky reachability, no posthumous thorns,
   Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, hostile
@@ -189,11 +195,12 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 14 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+- `tests/e2e/game.spec.js` — 15 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
   including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef
   (4800×2400, 4 islands, 13 hides, 8 ambient species), HUD layout & target sizes, keyboard /
-  touch joystick movement, sparks → Evolve/Multiply/Boost, varied hostiles + evolving scatters
+  touch joystick movement, sparks → Evolve/Multiply/Boost, circular Boost charge ring + banking
+  three boosts, varied hostiles + evolving scatters
   helpers, Orca in sequence + Evolve double-tap debounce, hostile fight + drumsticks + Blood
   Moon, hiding + size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry,
   pause/mute, keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://`

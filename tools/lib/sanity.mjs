@@ -82,7 +82,9 @@ export function checkGame(g) {
     if (!h) bad('insideHideId points at a missing spot');
     else if (Math.hypot(p.x - h.x, p.y - h.y) > h.r + R.HIDE.exitPad + 2) bad('insideHideId set but player outside that spot');
   }
-  if (p.boostCd < -0.001 || p.boostCd > R.BOOST.cooldown + 0.001) bad(`boostCd out of range ${p.boostCd}`);
+  if (!Number.isInteger(p.boostCharges) || p.boostCharges < 0 || p.boostCharges > R.BOOST.maxCharges) bad(`boostCharges out of range ${p.boostCharges}`);
+  if (p.boostCd < -0.001 || p.boostCd > R.boostCooldown(st) + 0.001) bad(`boostCd out of range ${p.boostCd}`);
+  if (p.boostCharges === R.BOOST.maxCharges && p.boostCd !== 0) bad(`full boost bank should not be recharging (boostCd ${p.boostCd})`);
   if (p.boostT < -0.001 || p.boostT > R.BOOST.dashTime + 0.001) bad(`boostT out of range ${p.boostT}`);
 
   // --- xp / sparks / stages ---

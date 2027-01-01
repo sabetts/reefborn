@@ -13,6 +13,7 @@
  *     Pufferfish, stinging Jellyfish, lunging Barracuda, ambushing Stonefish, frenzying
  *     Sharks and swarming Clownfish all share the water even with a stage-0 Clownfish. When
  *     one spots you or an ally it chases and bites.
+ *   - Boost stores up to three charges (one to start, recharging one every 3.2 s).
  *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
  *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
  *   - Hiding places: 5 big seaweed patches, 4 large anemones, 4 small anemones. Each has a
@@ -173,7 +174,8 @@
       biteCd: 0.15,
       pulseCd: 0.5,
       boostT: 0,
-      boostCd: 0,
+      boostCd: R.BOOST.initialCharges < R.BOOST.maxCharges ? R.boostCooldown(st) : 0,
+      boostCharges: R.BOOST.initialCharges,
       boostDx: 1,
       boostDy: 0,
       oxygen: 0,
@@ -666,11 +668,13 @@
    * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
    * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
    * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
+   * Each Boost spends one stored charge (up to `BOOST.maxCharges`); charges recharge on the
+   * stage's Boost cooldown timer.
    */
   function boost(g) {
     if (!g || g.status !== 'playing') return { ok: false, reason: 'over' };
     const p = g.player;
-    if (p.boostCd > 0) return { ok: false, reason: 'cooldown' };
+    if (p.boostCharges <= 0) return { ok: false, reason: 'cooldown' };
     const B = R.BOOST;
     const pst = R.STAGES[p.stage];
 
@@ -691,7 +695,10 @@
     p.boostDx = dx;
     p.boostDy = dy;
     p.boostT = B.dashTime;
-    p.boostCd = R.boostCooldown(pst);
+    p.boostCharges--;
+    // A full bank has no recharge running, so spending from it starts the timer; spending
+    // while already below the cap leaves the in-progress recharge untouched.
+    if (p.boostCharges < B.maxCharges && p.boostCd <= 0) p.boostCd = R.boostCooldown(pst);
     p.vx = dx * B.dashSpeed;
     p.vy = dy * B.dashSpeed;
     g.boosts++;
@@ -1001,7 +1008,15 @@
     const p = g.player;
     const st = R.STAGES[p.stage];
     p.hitFlash = Math.max(0, p.hitFlash - dt);
-    p.boostCd = Math.max(0, p.boostCd - dt);
+    if (p.boostCharges < R.BOOST.maxCharges) {
+      p.boostCd = Math.max(0, p.boostCd - dt);
+      if (p.boostCd <= 0) {
+        p.boostCharges++;
+        p.boostCd = p.boostCharges < R.BOOST.maxCharges ? R.boostCooldown(st) : 0;
+      }
+    } else {
+      p.boostCd = 0;
+    }
 
     // mid-dash: keep momentum along the boost direction, ignore steering
     if (p.boostT > 0) {

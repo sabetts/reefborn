@@ -246,17 +246,54 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#schoolText')).toHaveText('School 2/9');
   await expect(page.locator('#btnMultiply')).toBeDisabled();
   await expect(page.locator('#btnBoost')).toBeEnabled();
-  // boost: click (mobile) / Space key (desktop) → dash + cooldown mask
+  // boost: click (mobile) / Space key (desktop) → dash, spends a charge, starts recharging
   if (testInfo.project.name === 'desktop') await page.keyboard.press('Space');
   else await press(page, '#btnBoost');
   await page.waitForTimeout(100);
   s = await state(page);
-  expect(s.boostCd).toBeGreaterThan(1);
   expect(s.boosts).toBe(1);
-  await expect(page.locator('#btnBoost')).toBeDisabled();
-  await expect(page.locator('#boostSub')).toContainText(/Recharging/);
-  await page.waitForFunction(() => window.__reefborn.state().boostCd === 0, null, { timeout: 6000 });
+  expect(s.maxBoostCharges).toBe(3);
+  expect(s.boostCharges).toBeLessThan(s.maxBoostCharges);
+  expect(s.boostCd).toBeGreaterThan(0);
+  if (s.boostCharges > 0) {
+    await expect(page.locator('#btnBoost')).toBeEnabled();
+  } else {
+    await expect(page.locator('#btnBoost')).toBeDisabled();
+    await expect(page.locator('#boostSub')).toContainText(/Recharging/);
+  }
+  const banked = s.boostCharges;
+  await page.waitForFunction((n) => window.__reefborn.state().boostCharges > n, banked, { timeout: 6000 });
   await expect(page.locator('#btnBoost')).toBeEnabled();
+});
+
+test('boost button is a circle with a three-segment charge ring and banks up to three boosts', async ({ page }) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.teleport(1200, 1400); });
+  const box = await page.locator('#btnBoost').boundingBox();
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+  expect(box.width).toBeGreaterThan(40);
+  const radius = await page.locator('#btnBoost').evaluate((el) => getComputedStyle(el).borderRadius);
+  expect(radius).toMatch(/50%|999/);
+  await expect(page.locator('#btnBoost .boost-ring .boost-ring-fill')).toHaveCount(3);
+  let s = await state(page);
+  expect(s.boostCharges).toBe(1);
+  expect(s.maxBoostCharges).toBe(3);
+  // wait for the bank to fill to three, then spend all three boosts in quick succession
+  await page.waitForFunction(() => window.__reefborn.state().boostCharges === 3, null, { timeout: 9000 });
+  await press(page, '#btnBoost');
+  await page.waitForTimeout(60);
+  expect((await state(page)).boostCharges).toBe(2);
+  await page.waitForFunction(() => !document.getElementById('btnBoost').disabled, null, { timeout: 2000 });
+  await press(page, '#btnBoost');
+  await page.waitForTimeout(60);
+  expect((await state(page)).boostCharges).toBe(1);
+  await press(page, '#btnBoost');
+  await page.waitForTimeout(60);
+  s = await state(page);
+  expect(s.boostCharges).toBe(0);
+  expect(s.boosts).toBe(3);
+  await expect(page.locator('#btnBoost')).toBeDisabled();
 });
 
 test('hostiles: varied species spawn, and evolving scatters the whole school of helpers', async ({ page }, testInfo) => {

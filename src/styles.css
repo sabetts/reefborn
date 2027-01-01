@@ -373,7 +373,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 9px;
+  gap: 14px;
   margin-left: auto;
   pointer-events: auto;
 }
@@ -394,13 +394,57 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   transition: transform 0.1s ease, filter 0.16s ease, opacity 0.16s ease, box-shadow 0.1s ease;
   touch-action: manipulation;
 }
-.action-btn > *:not(.cooldown-mask) { position: relative; z-index: 1; }
+.action-btn > * { position: relative; z-index: 1; }
 .action-btn.evolve { background: linear-gradient(180deg, #8ffbe0 0%, #3fe0e8 48%, #3aa6ff 100%); }
 .action-btn.multiply { background: linear-gradient(180deg, #fff0a0 0%, #ffc24a 48%, #ff8f6b 100%); }
-.action-btn.boost { background: linear-gradient(180deg, #ffa6bb 0%, #ff5f88 48%, #e63e72 100%); color: #ffffff; }
-.action-btn.boost .action-title, .action-btn.boost .action-sub { text-shadow: 0 2px 0 rgba(96, 12, 40, 0.6); }
-.action-btn.boost .action-icon { background: rgba(255, 255, 255, 0.24); }
-.action-btn.boost .action-key { background: rgba(255, 255, 255, 0.26); color: #ffffff; }
+.action-btn.boost {
+  width: 82px;
+  min-width: 82px;
+  height: 82px;
+  min-height: 82px;
+  padding: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  border-radius: 50%;
+  text-align: center;
+  background: linear-gradient(180deg, #ffa6bb 0%, #ff5f88 48%, #e63e72 100%);
+  color: #ffffff;
+}
+.action-btn.boost .action-text { align-items: center; gap: 0; }
+.action-btn.boost .action-title { font-size: 12.5px; line-height: 1.08; text-shadow: 0 2px 0 rgba(96, 12, 40, 0.6); }
+.action-btn.boost .action-sub { max-width: 68px; font-size: 8.5px; line-height: 1.1; text-shadow: 0 1px 0 rgba(96, 12, 40, 0.6); }
+.action-btn.boost .action-icon { width: 27px; height: 27px; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
+.action-btn.boost .action-icon svg { width: 17px; height: 17px; }
+.action-btn.boost .action-key { display: none; }
+.action-btn > .boost-ring {
+  position: absolute;
+  inset: -8px;
+  z-index: 0;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  overflow: visible;
+  pointer-events: none;
+}
+.boost-ring-track {
+  fill: none;
+  stroke: rgba(4, 22, 38, 0.72);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+.boost-ring-fill {
+  fill: none;
+  stroke: #fff7c2;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 3px rgba(255, 240, 170, 0.9));
+  transition: stroke-dashoffset 0.12s linear;
+  will-change: stroke-dashoffset;
+}
+.action-btn.boost.ambush .boost-ring-fill { stroke: #5a3000; filter: none; }
 .action-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink-deep), 0 4px 8px rgba(0, 12, 24, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.5); }
 .action-btn:disabled {
   cursor: default;
@@ -424,21 +468,9 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 }
 .action-btn.boost.ambush .action-title, .action-btn.boost.ambush .action-sub { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); }
 .action-btn.boost.ambush .action-icon { background: rgba(3, 26, 42, 0.14); }
-.action-btn.boost.ambush .action-key { background: rgba(3, 26, 42, 0.16); color: #3a2200; }
 @keyframes ambushBounce {
   0%, 100% { transform: translateY(0) scale(1) rotate(-1deg); box-shadow: 0 5px 0 #5a3000, 0 0 0 0 rgba(255, 224, 102, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
   50% { transform: translateY(-5px) scale(1.04) rotate(1deg); box-shadow: 0 10px 0 #5a3000, 0 0 0 10px rgba(255, 224, 102, 0), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
-}
-.cooldown-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: 15px;
-  background: rgba(4, 22, 38, 0.5);
-  transform-origin: left center;
-  transform: scaleX(0);
-  pointer-events: none;
-  will-change: transform;
 }
 .action-icon {
   flex: 0 0 auto;
@@ -960,6 +992,11 @@ kbd {
   .action-icon { width: 32px; height: 32px; border-radius: 11px; }
   .action-title { font-size: 15px; }
   .action-sub { font-size: 10px; max-width: 138px; }
+  .action-btn.boost { width: 74px; min-width: 74px; height: 74px; min-height: 74px; padding: 0; gap: 1px; border-radius: 50%; }
+  .action-btn.boost .action-title { font-size: 11.5px; }
+  .action-btn.boost .action-sub { max-width: 60px; font-size: 7.5px; }
+  .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
+  .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
   .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
@@ -1021,12 +1058,17 @@ kbd {
   .bar-value { font-size: 9.5px; right: 7px; }
   .icon-btn { width: 44px; height: 44px; border-radius: 13px; }
   .hud-bottom { align-items: flex-end; }
-  .actions { flex-direction: row; align-items: flex-end; gap: 7px; }
+  .actions { flex-direction: row; align-items: center; gap: 12px; }
   .action-btn { min-width: 0; min-height: 44px; padding: 5px 11px 5px 8px; border-radius: 15px; gap: 7px; }
   .action-icon { width: 28px; height: 28px; border-radius: 9px; }
   .action-icon svg { width: 18px; height: 18px; }
   .action-title { font-size: 13.5px; }
   .action-sub, .action-key { display: none; }
+  .action-btn.boost { width: 58px; min-width: 58px; height: 58px; min-height: 58px; padding: 0; gap: 0; border-radius: 50%; }
+  .action-btn.boost .action-title { font-size: 10px; }
+  .action-btn.boost .action-icon { width: 22px; height: 22px; border-radius: 50%; }
+  .action-btn.boost .action-icon svg { width: 14px; height: 14px; }
+  .action-btn > .boost-ring { inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); }
   .school-chip, .stealth-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
   /* dock the toast under the status card so it covers neither the card nor the fish */
   .toast {
@@ -1080,5 +1122,5 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .action-btn.ready, .action-btn.boost.ambush, .hp-bar.low, .o2-bar.empty, .spark-badge.pop, .stealth-chip, .moon-chip, .swim-hint.show, .new-best { animation: none; }
-  .toast, .bar-fill, .overlay, .btn, .icon-btn, .action-btn { transition: none; }
+  .toast, .bar-fill, .overlay, .btn, .icon-btn, .action-btn, .boost-ring-fill { transition: none; }
 }

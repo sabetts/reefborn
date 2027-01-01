@@ -44,7 +44,7 @@
     evolveSub: $('evolveSub'),
     multiplySub: $('multiplySub'),
     boostSub: $('boostSub'),
-    boostCd: $('boostCd'),
+    boostSegs: [$('boostSeg0'), $('boostSeg1'), $('boostSeg2')],
     toast: $('toast'),
     swimHint: $('swimHint'),
     joystick: $('joystick'),
@@ -383,7 +383,7 @@
     if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
     else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Keep swimming!`;
     else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
-    else if (reason === 'cooldown') msg = 'Boost is still recharging — one more second!';
+    else if (reason === 'cooldown') msg = 'Boost is recharging — no boosts stored yet!';
     toast(msg, 1800, 'warn');
     audio.play('deny');
   }
@@ -575,6 +575,10 @@
     const r = Math.round(v * 1000) / 1000;
     if (hudCache[key] !== r) { hudCache[key] = r; el.style.transform = 'scaleX(' + r + ')'; }
   }
+  function setRing(el, key, v) {
+    const r = Math.round(clamp(v, 0, 1) * 1000) / 1000;
+    if (hudCache[key] !== r) { hudCache[key] = r; el.style.strokeDashoffset = String(100 - r * 100); }
+  }
 
   function updateHud(force) {
     const g = app.game;
@@ -653,24 +657,30 @@
     setClass(els.btnMultiply, 'btnMultiply', 'ready', canMultiply);
     setText(els.multiplySub, 'multiplySub', g.allies.length >= MAX_SCHOOL ? `School full (${MAX_SCHOOL} copies)` : '+1 copy · 1 ✦');
 
-    // Boost button
-    const cooling = p.boostCd > 0;
-    const canBoost = !cooling;
+    // Boost button: circular with a three-segment charge ring (stored boosts + next recharge)
+    const boostMax = R.BOOST.maxCharges;
+    const charges = p.boostCharges;
+    const canBoost = charges > 0;
     const hidden = !!p.hidden;
     const airborne = !!p.airborne;
     setDisabled(els.btnBoost, 'boostDisabled', !canBoost);
     setClass(els.btnBoost, 'btnBoost', 'ambush', canBoost && hidden);
     setClass(els.btnBoost, 'btnBoost', 'flying', airborne);
-    const boostMax = R.boostCooldown(st);
-    const boostFrac = cooling ? clamp(p.boostCd / boostMax, 0, 1) : 0;
-    setScale(els.boostCd, 'boostCd', boostFrac);
+    const boostCdMax = R.boostCooldown(st);
+    for (let i = 0; i < boostMax; i++) {
+      const fill = i < charges ? 1 : i === charges && p.boostCd > 0 ? 1 - p.boostCd / boostCdMax : 0;
+      setRing(els.boostSegs[i], 'boostSeg' + i, fill);
+    }
     let boostSub = 'Dash + chomp!';
-    if (hidden && !cooling) boostSub = 'Surprise chomp!';
-    else if (cooling) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
+    if (hidden && canBoost) boostSub = 'Surprise chomp!';
+    else if (!canBoost) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
     else if (airborne) boostSub = 'Air dash';
     else if (p.onLand) boostSub = 'Island hop';
     setText(els.boostSub, 'boostSub', boostSub);
-    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby hostiles');
+    const boostStatus = canBoost
+      ? `${charges}/${boostMax} boosts stored`
+      : `Boost is recharging (${charges}/${boostMax})`;
+    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && canBoost ? `Boost out of hiding for a surprise chomp — ${boostStatus}` : `Boost: dash and chomp nearby hostiles — ${boostStatus}`);
   }
 
   function updateMuteUi() {
@@ -803,6 +813,7 @@
           hidden: !!g.player.hidden, hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
           boostCd: g.player.boostCd, boostT: g.player.boostT,
+          boostCharges: g.player.boostCharges, maxBoostCharges: R.BOOST.maxCharges,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
           onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
           hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),

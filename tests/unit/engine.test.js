@@ -73,6 +73,8 @@ test('createGame: fresh Clownfish run with stock, hides, islands, plants and sky
   assert.ok(motes.every((f) => f.y < R.WORLD.skyH && f.air));
   assert.ok(g.food.filter((f) => f.key !== 'mote').every((f) => f.y > R.WATER.top && !f.air));
   assert.equal(g.bots.length, BOT.initial);
+  assert.equal(BOOST.maxCharges, 3);
+  assert.equal(g.player.boostCharges, BOOST.initialCharges);
   const openingSpecies = new Set(g.bots.map((b) => b.species));
   for (const h of HOSTILES) assert.ok(openingSpecies.has(h.key), `opening reef includes ${h.key}`);
   for (const b of g.bots) {
@@ -542,7 +544,8 @@ test('boost from hiding: surprise strike deals double damage, breaks cover, and 
   assert.equal(g.player.hidden, false);
   assert.equal(g.hideSuppressed, true);
   assert.equal(g.hideSpotId, 0);
-  assert.ok(Math.abs(g.player.boostCd - BOOST.cooldown) < 1e-9);
+  assert.equal(g.player.boostCharges, 0);
+  assert.ok(g.player.boostCd > BOOST.cooldown - 2 * DT && g.player.boostCd <= BOOST.cooldown, 'next charge keeps recharging');
   const ev = stepDrain(g, 1);
   assert.ok(ev.some((e) => e.type === 'unhide' && e.reason === 'boost'), 'breaking cover emits unhide');
   assert.ok(ev.some((e) => e.type === 'boost' && e.ambush === true));
@@ -1239,6 +1242,48 @@ test('no posthumous thorns: a defeated Pufferfish does not damage or kill the cl
   assert.equal(ev.some((e) => e.type === 'botDied' || e.type === 'meatDrop'), false);
   assert.equal(g.botKills, 0);
   leCheck(g);
+});
+
+test('boost charges: start with one, recharge on cooldown up to three, and spend without resetting an active timer', () => {
+  const g = quiet(newGame('boost-charges'));
+  park(g, 1200, 1400);
+  assert.equal(g.player.boostCharges, 1);
+  assert.ok(Math.abs(g.player.boostCd - BOOST.cooldown) < 1e-9, 'next charge starts recharging immediately');
+  assert.equal(Engine.boost(g).ok, true);
+  assert.equal(g.player.boostCharges, 0);
+  assert.deepEqual(Engine.boost(g), { ok: false, reason: 'cooldown' });
+  // one cooldown later a charge comes back and the bank keeps filling toward the cap
+  step(g, Math.round(BOOST.cooldown / DT) + 1);
+  assert.equal(g.player.boostCharges, 1);
+  step(g, Math.ceil(BOOST.cooldown / DT) + 1);
+  assert.equal(g.player.boostCharges, 2);
+  step(g, Math.ceil(BOOST.cooldown / DT) + 1);
+  assert.equal(g.player.boostCharges, 3);
+  assert.equal(g.player.boostCd, 0, 'a full bank stops recharging');
+  step(g, 600);
+  assert.equal(g.player.boostCharges, 3, 'charges never exceed the cap');
+  // spend all three stored boosts in quick succession; the fourth waits for a recharge
+  assert.equal(Engine.boost(g).ok, true);
+  assert.equal(g.player.boostCharges, 2);
+  assert.ok(Math.abs(g.player.boostCd - BOOST.cooldown) < 1e-9, 'spending from a full bank starts the timer');
+  assert.equal(Engine.boost(g).ok, true);
+  assert.equal(g.player.boostCharges, 1);
+  assert.equal(Engine.boost(g).ok, true);
+  assert.equal(g.player.boostCharges, 0);
+  assert.deepEqual(Engine.boost(g), { ok: false, reason: 'cooldown' });
+  leCheck(g);
+
+  // spending while a recharge is already in progress does not reset that timer
+  const g2 = quiet(newGame('boost-charges-timer'));
+  park(g2, 1200, 1400);
+  step(g2, Math.floor((BOOST.cooldown * 1.4) / DT));
+  assert.equal(g2.player.boostCharges, 2);
+  const remaining = g2.player.boostCd;
+  assert.ok(remaining > 0 && remaining < BOOST.cooldown);
+  assert.equal(Engine.boost(g2).ok, true);
+  assert.equal(g2.player.boostCharges, 1);
+  assert.ok(Math.abs(g2.player.boostCd - remaining) < 1e-9, 'active recharge timer is preserved');
+  leCheck(g2);
 });
 
 test('evolving clamps the Boost cooldown to the new stage and emits a sea event when leaving land by evolving', () => {

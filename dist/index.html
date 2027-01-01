@@ -386,7 +386,7 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 9px;
+  gap: 14px;
   margin-left: auto;
   pointer-events: auto;
 }
@@ -407,13 +407,57 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   transition: transform 0.1s ease, filter 0.16s ease, opacity 0.16s ease, box-shadow 0.1s ease;
   touch-action: manipulation;
 }
-.action-btn > *:not(.cooldown-mask) { position: relative; z-index: 1; }
+.action-btn > * { position: relative; z-index: 1; }
 .action-btn.evolve { background: linear-gradient(180deg, #8ffbe0 0%, #3fe0e8 48%, #3aa6ff 100%); }
 .action-btn.multiply { background: linear-gradient(180deg, #fff0a0 0%, #ffc24a 48%, #ff8f6b 100%); }
-.action-btn.boost { background: linear-gradient(180deg, #ffa6bb 0%, #ff5f88 48%, #e63e72 100%); color: #ffffff; }
-.action-btn.boost .action-title, .action-btn.boost .action-sub { text-shadow: 0 2px 0 rgba(96, 12, 40, 0.6); }
-.action-btn.boost .action-icon { background: rgba(255, 255, 255, 0.24); }
-.action-btn.boost .action-key { background: rgba(255, 255, 255, 0.26); color: #ffffff; }
+.action-btn.boost {
+  width: 82px;
+  min-width: 82px;
+  height: 82px;
+  min-height: 82px;
+  padding: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  border-radius: 50%;
+  text-align: center;
+  background: linear-gradient(180deg, #ffa6bb 0%, #ff5f88 48%, #e63e72 100%);
+  color: #ffffff;
+}
+.action-btn.boost .action-text { align-items: center; gap: 0; }
+.action-btn.boost .action-title { font-size: 12.5px; line-height: 1.08; text-shadow: 0 2px 0 rgba(96, 12, 40, 0.6); }
+.action-btn.boost .action-sub { max-width: 68px; font-size: 8.5px; line-height: 1.1; text-shadow: 0 1px 0 rgba(96, 12, 40, 0.6); }
+.action-btn.boost .action-icon { width: 27px; height: 27px; border-radius: 50%; background: rgba(255, 255, 255, 0.24); }
+.action-btn.boost .action-icon svg { width: 17px; height: 17px; }
+.action-btn.boost .action-key { display: none; }
+.action-btn > .boost-ring {
+  position: absolute;
+  inset: -8px;
+  z-index: 0;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  overflow: visible;
+  pointer-events: none;
+}
+.boost-ring-track {
+  fill: none;
+  stroke: rgba(4, 22, 38, 0.72);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+.boost-ring-fill {
+  fill: none;
+  stroke: #fff7c2;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 3px rgba(255, 240, 170, 0.9));
+  transition: stroke-dashoffset 0.12s linear;
+  will-change: stroke-dashoffset;
+}
+.action-btn.boost.ambush .boost-ring-fill { stroke: #5a3000; filter: none; }
 .action-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink-deep), 0 4px 8px rgba(0, 12, 24, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.5); }
 .action-btn:disabled {
   cursor: default;
@@ -437,21 +481,9 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
 }
 .action-btn.boost.ambush .action-title, .action-btn.boost.ambush .action-sub { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); }
 .action-btn.boost.ambush .action-icon { background: rgba(3, 26, 42, 0.14); }
-.action-btn.boost.ambush .action-key { background: rgba(3, 26, 42, 0.16); color: #3a2200; }
 @keyframes ambushBounce {
   0%, 100% { transform: translateY(0) scale(1) rotate(-1deg); box-shadow: 0 5px 0 #5a3000, 0 0 0 0 rgba(255, 224, 102, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
   50% { transform: translateY(-5px) scale(1.04) rotate(1deg); box-shadow: 0 10px 0 #5a3000, 0 0 0 10px rgba(255, 224, 102, 0), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
-}
-.cooldown-mask {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: 15px;
-  background: rgba(4, 22, 38, 0.5);
-  transform-origin: left center;
-  transform: scaleX(0);
-  pointer-events: none;
-  will-change: transform;
 }
 .action-icon {
   flex: 0 0 auto;
@@ -973,6 +1005,11 @@ kbd {
   .action-icon { width: 32px; height: 32px; border-radius: 11px; }
   .action-title { font-size: 15px; }
   .action-sub { font-size: 10px; max-width: 138px; }
+  .action-btn.boost { width: 74px; min-width: 74px; height: 74px; min-height: 74px; padding: 0; gap: 1px; border-radius: 50%; }
+  .action-btn.boost .action-title { font-size: 11.5px; }
+  .action-btn.boost .action-sub { max-width: 60px; font-size: 7.5px; }
+  .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
+  .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
   .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
@@ -1034,12 +1071,17 @@ kbd {
   .bar-value { font-size: 9.5px; right: 7px; }
   .icon-btn { width: 44px; height: 44px; border-radius: 13px; }
   .hud-bottom { align-items: flex-end; }
-  .actions { flex-direction: row; align-items: flex-end; gap: 7px; }
+  .actions { flex-direction: row; align-items: center; gap: 12px; }
   .action-btn { min-width: 0; min-height: 44px; padding: 5px 11px 5px 8px; border-radius: 15px; gap: 7px; }
   .action-icon { width: 28px; height: 28px; border-radius: 9px; }
   .action-icon svg { width: 18px; height: 18px; }
   .action-title { font-size: 13.5px; }
   .action-sub, .action-key { display: none; }
+  .action-btn.boost { width: 58px; min-width: 58px; height: 58px; min-height: 58px; padding: 0; gap: 0; border-radius: 50%; }
+  .action-btn.boost .action-title { font-size: 10px; }
+  .action-btn.boost .action-icon { width: 22px; height: 22px; border-radius: 50%; }
+  .action-btn.boost .action-icon svg { width: 14px; height: 14px; }
+  .action-btn > .boost-ring { inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); }
   .school-chip, .stealth-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
   /* dock the toast under the status card so it covers neither the card nor the fish */
   .toast {
@@ -1093,7 +1135,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .action-btn.ready, .action-btn.boost.ambush, .hp-bar.low, .o2-bar.empty, .spark-badge.pop, .stealth-chip, .moon-chip, .swim-hint.show, .new-best { animation: none; }
-  .toast, .bar-fill, .overlay, .btn, .icon-btn, .action-btn { transition: none; }
+  .toast, .bar-fill, .overlay, .btn, .icon-btn, .action-btn, .boost-ring-fill { transition: none; }
 }
 
   </style>
@@ -1171,7 +1213,14 @@ kbd {
             <kbd class="action-key">E</kbd>
           </button>
           <button class="action-btn boost" id="btnBoost" type="button" disabled aria-label="Boost: dash and chomp">
-            <span class="cooldown-mask" id="boostCd" aria-hidden="true"></span>
+            <svg class="boost-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <path class="boost-ring-track" d="M 17.06 22.36 A 43 43 0 0 1 82.94 22.36"/>
+              <path class="boost-ring-track" d="M 90.41 35.29 A 43 43 0 0 1 57.47 92.35"/>
+              <path class="boost-ring-track" d="M 42.53 92.35 A 43 43 0 0 1 9.59 35.29"/>
+              <path class="boost-ring-fill" id="boostSeg0" pathLength="100" d="M 17.06 22.36 A 43 43 0 0 1 82.94 22.36"/>
+              <path class="boost-ring-fill" id="boostSeg1" pathLength="100" d="M 90.41 35.29 A 43 43 0 0 1 57.47 92.35"/>
+              <path class="boost-ring-fill" id="boostSeg2" pathLength="100" d="M 42.53 92.35 A 43 43 0 0 1 9.59 35.29"/>
+            </svg>
             <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.4 2.2L5 13.8h5.4l-1 8 8.6-11.9h-5.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
             <span class="action-text"><span class="action-title">Boost</span><span class="action-sub" id="boostSub">Dash + chomp!</span></span>
             <kbd class="action-key">Space</kbd>
@@ -1540,9 +1589,13 @@ kbd {
     ripplePad: 34,
   });
 
-  // Boost: a short dash + strike on a cooldown. From hiding it is an ambush (extra damage)
-  // and makes you unhidden. While airborne it is just a dash (no strike).
+  // Boost: a short dash + strike on a rechargeable charge. You carry up to `maxCharges`
+  // stored boosts; each one recharges on the `cooldown` timer (even while you still have a
+  // charge banked). From hiding it is an ambush (extra damage) and makes you unhidden.
+  // While airborne it is just a dash (no strike).
   R.BOOST = Object.freeze({
+    maxCharges: 3,
+    initialCharges: 1,
     cooldown: 3.2,
     dashSpeed: 600,
     dashEndSpeed: 210,
@@ -1669,6 +1722,7 @@ kbd {
  *     Pufferfish, stinging Jellyfish, lunging Barracuda, ambushing Stonefish, frenzying
  *     Sharks and swarming Clownfish all share the water even with a stage-0 Clownfish. When
  *     one spots you or an ally it chases and bites.
+ *   - Boost stores up to three charges (one to start, recharging one every 3.2 s).
  *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
  *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
  *   - Hiding places: 5 big seaweed patches, 4 large anemones, 4 small anemones. Each has a
@@ -1829,7 +1883,8 @@ kbd {
       biteCd: 0.15,
       pulseCd: 0.5,
       boostT: 0,
-      boostCd: 0,
+      boostCd: R.BOOST.initialCharges < R.BOOST.maxCharges ? R.boostCooldown(st) : 0,
+      boostCharges: R.BOOST.initialCharges,
       boostDx: 1,
       boostDy: 0,
       oxygen: 0,
@@ -2322,11 +2377,13 @@ kbd {
    * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
    * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
    * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
+   * Each Boost spends one stored charge (up to `BOOST.maxCharges`); charges recharge on the
+   * stage's Boost cooldown timer.
    */
   function boost(g) {
     if (!g || g.status !== 'playing') return { ok: false, reason: 'over' };
     const p = g.player;
-    if (p.boostCd > 0) return { ok: false, reason: 'cooldown' };
+    if (p.boostCharges <= 0) return { ok: false, reason: 'cooldown' };
     const B = R.BOOST;
     const pst = R.STAGES[p.stage];
 
@@ -2347,7 +2404,10 @@ kbd {
     p.boostDx = dx;
     p.boostDy = dy;
     p.boostT = B.dashTime;
-    p.boostCd = R.boostCooldown(pst);
+    p.boostCharges--;
+    // A full bank has no recharge running, so spending from it starts the timer; spending
+    // while already below the cap leaves the in-progress recharge untouched.
+    if (p.boostCharges < B.maxCharges && p.boostCd <= 0) p.boostCd = R.boostCooldown(pst);
     p.vx = dx * B.dashSpeed;
     p.vy = dy * B.dashSpeed;
     g.boosts++;
@@ -2657,7 +2717,15 @@ kbd {
     const p = g.player;
     const st = R.STAGES[p.stage];
     p.hitFlash = Math.max(0, p.hitFlash - dt);
-    p.boostCd = Math.max(0, p.boostCd - dt);
+    if (p.boostCharges < R.BOOST.maxCharges) {
+      p.boostCd = Math.max(0, p.boostCd - dt);
+      if (p.boostCd <= 0) {
+        p.boostCharges++;
+        p.boostCd = p.boostCharges < R.BOOST.maxCharges ? R.boostCooldown(st) : 0;
+      }
+    } else {
+      p.boostCd = 0;
+    }
 
     // mid-dash: keep momentum along the boost direction, ignore steering
     if (p.boostT > 0) {
@@ -7397,7 +7465,7 @@ kbd {
     evolveSub: $('evolveSub'),
     multiplySub: $('multiplySub'),
     boostSub: $('boostSub'),
-    boostCd: $('boostCd'),
+    boostSegs: [$('boostSeg0'), $('boostSeg1'), $('boostSeg2')],
     toast: $('toast'),
     swimHint: $('swimHint'),
     joystick: $('joystick'),
@@ -7736,7 +7804,7 @@ kbd {
     if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
     else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Keep swimming!`;
     else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
-    else if (reason === 'cooldown') msg = 'Boost is still recharging — one more second!';
+    else if (reason === 'cooldown') msg = 'Boost is recharging — no boosts stored yet!';
     toast(msg, 1800, 'warn');
     audio.play('deny');
   }
@@ -7928,6 +7996,10 @@ kbd {
     const r = Math.round(v * 1000) / 1000;
     if (hudCache[key] !== r) { hudCache[key] = r; el.style.transform = 'scaleX(' + r + ')'; }
   }
+  function setRing(el, key, v) {
+    const r = Math.round(clamp(v, 0, 1) * 1000) / 1000;
+    if (hudCache[key] !== r) { hudCache[key] = r; el.style.strokeDashoffset = String(100 - r * 100); }
+  }
 
   function updateHud(force) {
     const g = app.game;
@@ -8006,24 +8078,30 @@ kbd {
     setClass(els.btnMultiply, 'btnMultiply', 'ready', canMultiply);
     setText(els.multiplySub, 'multiplySub', g.allies.length >= MAX_SCHOOL ? `School full (${MAX_SCHOOL} copies)` : '+1 copy · 1 ✦');
 
-    // Boost button
-    const cooling = p.boostCd > 0;
-    const canBoost = !cooling;
+    // Boost button: circular with a three-segment charge ring (stored boosts + next recharge)
+    const boostMax = R.BOOST.maxCharges;
+    const charges = p.boostCharges;
+    const canBoost = charges > 0;
     const hidden = !!p.hidden;
     const airborne = !!p.airborne;
     setDisabled(els.btnBoost, 'boostDisabled', !canBoost);
     setClass(els.btnBoost, 'btnBoost', 'ambush', canBoost && hidden);
     setClass(els.btnBoost, 'btnBoost', 'flying', airborne);
-    const boostMax = R.boostCooldown(st);
-    const boostFrac = cooling ? clamp(p.boostCd / boostMax, 0, 1) : 0;
-    setScale(els.boostCd, 'boostCd', boostFrac);
+    const boostCdMax = R.boostCooldown(st);
+    for (let i = 0; i < boostMax; i++) {
+      const fill = i < charges ? 1 : i === charges && p.boostCd > 0 ? 1 - p.boostCd / boostCdMax : 0;
+      setRing(els.boostSegs[i], 'boostSeg' + i, fill);
+    }
     let boostSub = 'Dash + chomp!';
-    if (hidden && !cooling) boostSub = 'Surprise chomp!';
-    else if (cooling) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
+    if (hidden && canBoost) boostSub = 'Surprise chomp!';
+    else if (!canBoost) boostSub = 'Recharging ' + p.boostCd.toFixed(1) + 's';
     else if (airborne) boostSub = 'Air dash';
     else if (p.onLand) boostSub = 'Island hop';
     setText(els.boostSub, 'boostSub', boostSub);
-    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby hostiles');
+    const boostStatus = canBoost
+      ? `${charges}/${boostMax} boosts stored`
+      : `Boost is recharging (${charges}/${boostMax})`;
+    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && canBoost ? `Boost out of hiding for a surprise chomp — ${boostStatus}` : `Boost: dash and chomp nearby hostiles — ${boostStatus}`);
   }
 
   function updateMuteUi() {
@@ -8156,6 +8234,7 @@ kbd {
           hidden: !!g.player.hidden, hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
           boostCd: g.player.boostCd, boostT: g.player.boostT,
+          boostCharges: g.player.boostCharges, maxBoostCharges: R.BOOST.maxCharges,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
           onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
           hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),

@@ -344,9 +344,13 @@
     ripplePad: 34,
   });
 
-  // Boost: a short dash + strike on a cooldown. From hiding it is an ambush (extra damage)
-  // and makes you unhidden. While airborne it is just a dash (no strike).
+  // Boost: a short dash + strike on a rechargeable charge. You carry up to `maxCharges`
+  // stored boosts; each one recharges on the `cooldown` timer (even while you still have a
+  // charge banked). From hiding it is an ambush (extra damage) and makes you unhidden.
+  // While airborne it is just a dash (no strike).
   R.BOOST = Object.freeze({
+    maxCharges: 3,
+    initialCharges: 1,
     cooldown: 3.2,
     dashSpeed: 600,
     dashEndSpeed: 210,

@@ -124,7 +124,7 @@ export function createAutopilot(opts = {}) {
         fleeY -= (dy / d) * w;
       }
     }
-    if (useBoost && p.boostCd <= 0 && !p.airborne && !p.hidden && closestBot && closestD < p.r * st.reach * 1.3 + closestBot.r + 14) {
+    if (useBoost && p.boostCharges > 0 && !p.airborne && !p.hidden && closestBot && closestD < p.r * st.reach * 1.3 + closestBot.r + 14) {
       Engine.boost(g);
     }
 
@@ -136,7 +136,7 @@ export function createAutopilot(opts = {}) {
       const needAir = st.breathes && p.oxygen < maxO2 * 0.4 && !p.atSurface;
       // If a chaser comes too close to the hiding spot, burst out with an ambush Boost.
       const chaseNear = nearestChaser(g, p);
-      if (useBoost && p.boostCd <= 0 && chaseNear.b && chaseNear.d < p.r * st.reach * 1.25 + chaseNear.b.r + 18) {
+      if (useBoost && p.boostCharges > 0 && chaseNear.b && chaseNear.d < p.r * st.reach * 1.25 + chaseNear.b.r + 18) {
         Engine.boost(g);
       }
       if (needRecover && !needAir) return { moveX: 0, moveY: 0 };

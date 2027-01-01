@@ -65,9 +65,11 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
 - **Drumsticks** — every defeated hostile drops a cartoon drumstick worth a big chunk of XP
   (base 12, scales with stage, ×2 during a Blood Moon). Tougher species drop more. Uneaten
   drumsticks vanish after 26 s.
-- **Boost** — a short dash with a wide chomp on a 3.2 s cooldown: 1.5× bite damage, or 2×
-  ("AMBUSH!") when used to break cover from a hiding spot. While flying or resting on an island
-  it is only a dash.
+- **Boost** — a short dash with a wide chomp: 1.5× bite damage, or 2× ("AMBUSH!") when used to
+  break cover from a hiding spot. While flying or resting on an island it is only a dash. You
+  start with one stored Boost and can bank up to **three** (one recharges every 3.2 s); the
+  circular Boost button shows them as three lit segments around its rim, with the next recharge
+  filling in.
 - **Hiding places** — 5 big seaweed patches, 4 large anemones and 4 small anemones. Inside one
   you are hidden: hostiles cannot see or bite you, and you will not auto-attack. **Each spot has
   a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
@@ -201,7 +203,8 @@ All four images are captured from the built game itself: `npm run screenshots` r
   with all randomness from a seeded mulberry32 state stored on the game. The simulator, probe
   and unit tests run the exact same `src/js/engine.js` the browser runs.
 - **Desktop & mobile:** responsive HUD with safe-area insets, dynamic touch joystick, big
-  thumb-sized action buttons with a Boost cooldown mask, `prefers-reduced-motion` support, and
+  thumb-sized action buttons and a circular Boost button with a three-segment charge ring,
+  `prefers-reduced-motion` support, and
   a single fixed-viewport layout that never scrolls except inside overlay panels.
 - **Saving:** best run and mute preference live in `localStorage` (inside try/catch; the game
   works fine when storage is unavailable).
@@ -213,7 +216,7 @@ All four images are captured from the built game itself: `npm run screenshots` r
 ## Balance snapshot
 
 `npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 58 s (range ~1:26–2:21), 0 invariant problems on the wider
-reef with all six hostile species active from the opening splash. Because evolving scatters helpers, the autopilot now
+the Sea Eagle, median win about 1 min 39 s (range ~1:26–2:13), 0 invariant problems on the wider
+reef with all six hostile species active from the opening splash and the three-charge Boost bank. Because evolving scatters helpers, the autopilot now
 evolves first and only multiplies after reaching the final form. A careless or idle player is
 still overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".
