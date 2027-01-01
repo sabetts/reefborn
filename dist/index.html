@@ -970,7 +970,7 @@ kbd {
 .stats {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0 15px;
 }
@@ -1144,7 +1144,7 @@ kbd {
   .best { margin-bottom: 7px; font-size: 11px; }
   .btn { padding: 8px 22px 9px; font-size: 14.5px; }
   .btn-row { gap: 8px; }
-  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 6px 0 8px; gap: 5px; }
+  .stats { grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 6px 0 8px; gap: 4px; }
   .stat { padding: 4px 3px; border-radius: 10px; }
   .stat-value { font-size: 14px; }
   .stat-label { font-size: 7.5px; letter-spacing: 0.02em; }
@@ -1216,7 +1216,7 @@ kbd {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c4-5.2 10.2-5.8 15.2-2.6L22.5 6v12l-4.8-3.4C12.7 17.8 6.5 17.2 2.5 12z" fill="currentColor"/><circle cx="16.2" cy="10.8" r="1.1" fill="#06273c"/></svg>
             <span id="schoolText">School 1/1</span>
           </div>
-          <div class="orb-chip" id="orbChip" title="Glowing Orbs in the Mariana Trench each unlock one more Multiply">
+          <div class="orb-chip" id="orbChip" role="status" aria-label="Glowing orbs: 0 of 8 — collect them in the Mariana Trench to unlock Multiply slots" title="Glowing Orbs in the Mariana Trench each unlock one more Multiply slot">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".65"/></svg>
             <span id="orbText">Orbs 0/8</span>
           </div>
@@ -1656,6 +1656,7 @@ kbd {
     ]),
     safeMargin: 160,
     safeMinSpacing: 520,
+    airPocketRangeMul: 1.35, // deep safe zones trap breathable bubbles for air-breathers (even too-big ones)
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true
@@ -2409,8 +2410,10 @@ kbd {
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
       const spec = pickHostileSpecies(g, false);
+      if (!spec) break;
       let room = remaining;
-      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (room <= 0) continue;
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnPackAway(g, size, 620, spec);
       remaining -= size;
@@ -2432,17 +2435,21 @@ kbd {
       const guards = T.orbs.guardCount;
       for (let i = 0; i < guards && remaining > 0; i++) {
         const spec = pickHostileSpecies(g, true);
+        if (!spec) break;
         const ang = rand(g) * TAU;
         const dist = randRange(g, 110, 190);
         makeBot(g, wrapX(g, orb.x + Math.cos(ang) * dist), clamp(orb.y + Math.sin(ang) * dist, T.top + 100, g.height - 120), -1, rand(g) * TAU, spec);
         remaining--;
       }
+      if (remaining <= 0) break;
     }
     let guard = 0;
     while (remaining > 0 && guard++ < 30) {
       const spec = pickHostileSpecies(g, true);
+      if (!spec) break;
       let room = remaining;
-      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (room <= 0) continue;
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnTrenchPack(g, size, T.spawnMinDist, spec);
       remaining -= size;
@@ -3185,7 +3192,7 @@ kbd {
       const topY = (isTrench ? R.TRENCH.top + 20 : R.WATER.top + 10) + b.r;
       const bottomY = isTrench
         ? g.height - R.WORLD.pad - b.r
-        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 70 - b.r);
+        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 25 - b.r);
       const topSoft = isTrench ? topY + 120 : R.WATER.top + 190;
       const bottomSoft = bottomY - 110;
       b.biteCd = Math.max(0, b.biteCd - dt);
@@ -3276,6 +3283,8 @@ kbd {
         } else {
           // --- graze on loose food pellets (scarcity pressure) ---
           const sense = B.foodSense * (isTrench ? 1 + (b.scale - 1) * 0.25 : 1);
+          const scanSense = spec.ambush ? Math.min(sense, Math.max(70, b.r * 2.5)) : sense;
+          const keepRange = spec.ambush ? scanSense * 1.1 : sense * 1.35;
           let food = null;
           if (b.foodId) {
             food = foodById.get(b.foodId) || null;
@@ -3283,14 +3292,14 @@ kbd {
             if (food) {
               const fd = wrapDistXY(g, food.x, food.y, b.x, b.y);
               const sameZone = isTrench ? food.y >= R.TRENCH.top : food.y < R.TRENCH.top;
-              if (food.air || !sameZone || fd > sense * 1.35) { food = null; b.foodId = 0; }
+              if (food.air || !sameZone || fd > keepRange) { food = null; b.foodId = 0; }
             } else {
               b.foodId = 0;
             }
           }
           if (!food && b.foodScanCd <= 0) {
             b.foodScanCd = B.foodScanInterval * (0.8 + rand(g) * 0.5);
-            let bestF = null, bestD = sense;
+            let bestF = null, bestD = scanSense;
             for (const f of g.food) {
               if (f.eaten || f.air) continue;
               if (isTrench ? f.y < R.TRENCH.top : f.y >= R.TRENCH.top) continue;
@@ -3505,10 +3514,21 @@ kbd {
     }
   }
 
+  /** Deep safe zones trap breathable bubbles: air-breathers refill near any live deep zone. */
+  function inTrenchAirPocket(g, e) {
+    for (const h of g.hides) {
+      if (!h.limited) continue;
+      if (h.retractT > 0 || h.energy <= 0) continue;
+      if (wrapDistXY(g, e.x, e.y, h.x, h.y) <= h.r * R.TRENCH.airPocketRangeMul + e.r * 0.25) return true;
+    }
+    return false;
+  }
+
   /**
    * Oxygen: air-breathing stages refill while flying in the sky band, at the water's
-   * surface or resting on an island, and drain underwater. At zero oxygen they start
-   * drowning (damage over time) until they reach air.
+   * surface, resting on an island, or near a deep safe zone's trapped air bubbles, and
+   * drain underwater. At zero oxygen they start drowning (damage over time) until they
+   * reach air.
    */
   function updateBreath(g, dt) {
     const p = g.player;
@@ -3521,8 +3541,9 @@ kbd {
       return;
     }
     const max = st.oxygen;
+    const airPocket = inTrenchAirPocket(g, p);
 
-    if (p.airborne || p.atSurface) {
+    if (p.airborne || p.atSurface || airPocket) {
       const before = p.oxygen;
       p.oxygen = Math.min(max, p.oxygen + dt * R.OXYGEN.refillPerSec);
       g.drowning = false;
@@ -3787,7 +3808,9 @@ kbd {
 
   function trenchBotCap(g) {
     const T = R.TRENCH;
-    return Math.min(T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
+    let speciesCap = 0;
+    for (const h of R.HOSTILES) if (h.trench) speciesCap += h.maxAlive === undefined ? T.hardCap : h.maxAlive;
+    return Math.min(speciesCap, T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
   }
 
   function aliveTrenchCount(g) {
@@ -3824,10 +3847,8 @@ kbd {
       pool.push({ h, w });
       total += w;
     }
-    if (!pool.length) {
-      for (const h of R.HOSTILES) if (!!h.trench === wantTrench) return h;
-      return R.HOSTILES[0];
-    }
+    // No eligible species left (every species in this zone is at its maxAlive cap).
+    if (!pool.length) return null;
     let roll = rand(g) * total;
     for (const e of pool) {
       roll -= e.w;
@@ -3862,10 +3883,18 @@ kbd {
       if (alive < cap) {
         const spec = pickHostileSpecies(g);
         let room = cap - alive;
-        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
-        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
-        spawnPackAway(g, size, R.BOT.spawnMinDist, spec);
-        g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
+        if (!spec) {
+          g.packTimer = 1.2;
+        } else {
+          if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+          if (room > 0) {
+            const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+            spawnPackAway(g, size, R.BOT.spawnMinDist, spec);
+            g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
+          } else {
+            g.packTimer = 1.2;
+          }
+        }
       } else {
         g.packTimer = 1.2;
       }
@@ -3880,10 +3909,18 @@ kbd {
       if (tAlive < tCap) {
         const spec = pickHostileSpecies(g, true);
         let room = tCap - tAlive;
-        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
-        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
-        spawnTrenchPack(g, size, T.spawnMinDist, spec);
-        g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+        if (!spec) {
+          g.trenchPackTimer = 1.4;
+        } else {
+          if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+          if (room > 0) {
+            const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+            spawnTrenchPack(g, size, T.spawnMinDist, spec);
+            g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+          } else {
+            g.trenchPackTimer = 1.4;
+          }
+        }
       } else {
         g.trenchPackTimer = 1.4;
       }
@@ -4748,14 +4785,15 @@ kbd {
     drawEye(ctx, u * 1.02, -u * 0.17, u * 0.19, u * 0.09, line, false);
   }
 
-  function drawShark(ctx, u, o) {
+  function drawShark(ctx, u, o, pal) {
     const t = o.time;
     const wag = Math.sin(t * (7 + o.speed * 0.016) + o.phase) * 0.26;
-    const line = '#08243c';
-    const body = '#82b6e6';
-    const dark = '#4a86c2';
-    const belly = '#eaf5fc';
-    const fin = '#5b9ad2';
+    const p = pal || {};
+    const line = p.line || '#08243c';
+    const body = p.body || '#82b6e6';
+    const dark = p.dark || '#4a86c2';
+    const belly = p.belly || '#eaf5fc';
+    const fin = p.fin || '#5b9ad2';
     const lw = Math.max(1.5, u * 0.115);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const bodyPath = () => {
@@ -5602,7 +5640,7 @@ kbd {
     ctx.beginPath(); ctx.moveTo(u * 1.48, u * 0.08); ctx.quadraticCurveTo(u * 1.1, u * 0.62 + Math.sin(t * 4 + o.phase) * u * 0.06, u * 0.42, u * 0.52); ctx.quadraticCurveTo(u * 0.95, u * 0.32, u * 1.48, u * 0.08); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff3dd';
     for (let i = 0; i < 5; i++) {
-      const tx = u * (1.32 - i * u * 0.14);
+      const tx = u * (1.32 - i * 0.14);
       ctx.beginPath(); ctx.moveTo(tx, u * 0.14); ctx.lineTo(tx - u * 0.04, u * 0.46 - i * u * 0.04); ctx.lineTo(tx + u * 0.04, u * 0.2); ctx.closePath(); ctx.fill();
     }
     drawEye(ctx, u * 1.18, -u * 0.12, u * 0.11, u * 0.055, line, true);
@@ -5621,7 +5659,7 @@ kbd {
       case 'viperfish': drawViperfish(ctx, u, o); break;
       case 'anglerfish': drawAnglerfish(ctx, u, o); break;
       case 'gulper': drawGulper(ctx, u, o); break;
-      case 'goblinshark': drawShark(ctx, u, o); break;
+      case 'goblinshark': drawShark(ctx, u, o, { line: '#240b16', body: '#b95f86', dark: '#7a3558', belly: '#ffe2ee', fin: '#96466c' }); break;
       case 'orca': drawOrca(ctx, u, o); break;
       case 'beluga': drawBeluga(ctx, u, o); break;
       case 'flyingfish': drawFlyingFish(ctx, u, o); break;
@@ -7645,7 +7683,7 @@ kbd {
     }
 
     function drawEntity(e, kind, alpha, time, game) {
-      const x = lerpX(e.px, e.x, alpha, game.width);
+      const x = lerpEntityX(e.px, e.x, alpha, game.width);
       let y = lerp(e.py, e.y, alpha);
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
@@ -7809,7 +7847,7 @@ kbd {
     function drawPlayerMarker(game, alpha) {
       const t = st.clock;
       const p = game.player;
-      const px = lerpX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
+      const px = lerpEntityX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
       const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
       const bob = Math.sin(t * 3.2) * 2.2;
@@ -7826,7 +7864,9 @@ kbd {
       ctx.restore();
     }
 
-    function drawEffects() {
+    function drawEffects(offset) {
+      const off = offset || 0;
+      const camX = st.cam.x - off;
       // bubbles
       ctx.lineWidth = 1.2;
       for (const b of st.bubbles) {
@@ -7860,7 +7900,7 @@ kbd {
         ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(2,16,28,.82)';
         ctx.lineWidth = Math.max(3, t.size * 0.26);
-        const tx = clamp(t.x, st.cam.x - textHalf, st.cam.x + textHalf);
+        const tx = clamp(t.x, camX - textHalf, camX + textHalf);
         const ty = yMax > yMin ? clamp(t.y, yMin, yMax) : t.y;
         ctx.strokeText(t.text, tx, ty);
         ctx.fillStyle = t.color;
@@ -7920,6 +7960,70 @@ kbd {
         ctx.fillRect(0, 0, w, h * 0.75);
       }
 
+      // Mariana Trench darkness: deep water closes in around the player's light.
+      if (darkT > 0.01) {
+        const a = darkT * (0.34 + depth * 0.52);
+        const lg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.16 - depth * 0.04), w / 2, h / 2, Math.max(w, h) * (0.82 - depth * 0.14));
+        lg.addColorStop(0, 'rgba(2,8,20,0)');
+        lg.addColorStop(0.42 + depth * 0.08, `rgba(2,8,20,${(a * 0.55).toFixed(3)})`);
+        lg.addColorStop(1, `rgba(1,4,12,${a.toFixed(3)})`);
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        if (depth > 0.25) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
+          ctx.fillStyle = `rgba(8,16,42,${((depth - 0.25) * 0.18).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = `rgba(80,190,230,${(0.04 + pulse * 0.03).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+        }
+      }
+
+      // Emissive orb glow on top of the darkness so glowing orbs stay bright in the deep.
+      if (darkT > 0.01) {
+        const zoomE = st.cam.zoom;
+        for (const o of game.orbs) {
+          if (o.collected) continue;
+          const sx = wrapDXW(o.x - st.cam.x, W) * zoomE + w / 2;
+          const sy = (o.y - st.cam.y) * zoomE + h / 2;
+          const rad = o.r * 9 * zoomE;
+          if (sx < -rad || sx > w + rad || sy < -rad || sy > h + rad) continue;
+          const pulse = 0.82 + 0.18 * Math.sin(t * 2.6 + o.phase);
+          const eg = ctx.createRadialGradient(sx, sy, 1, sx, sy, rad * pulse);
+          eg.addColorStop(0, 'rgba(235,255,255,.95)');
+          eg.addColorStop(0.16, 'rgba(130,240,255,.62)');
+          eg.addColorStop(0.48, 'rgba(80,160,255,.2)');
+          eg.addColorStop(1, 'rgba(60,120,255,0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(sx, sy, rad * pulse, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath(); ctx.arc(sx, sy, o.r * 0.34 * zoomE, 0, TAU); ctx.fill();
+        }
+        // live deep safe zones glow faintly through the dark and release air bubbles
+        for (const zone of game.hides) {
+          if (!zone.limited || zone.retractT > 0 || zone.energy <= 0) continue;
+          const sx = wrapDXW(zone.x - st.cam.x, W) * zoomE + w / 2;
+          const sy = (zone.y - st.cam.y) * zoomE + h / 2;
+          const rad = zone.r * 1.65 * zoomE;
+          if (sx < -rad || sx > w + rad || sy < -rad || sy > h + rad) continue;
+          const eg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rad);
+          const tint = zone.kind === 'vent' ? '255,150,80' : zone.kind === 'tubeworm' ? '110,255,220' : '150,210,255';
+          eg.addColorStop(0, `rgba(${tint},.26)`);
+          eg.addColorStop(0.55, `rgba(${tint},.09)`);
+          eg.addColorStop(1, `rgba(${tint},0)`);
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(sx, sy, rad, 0, TAU); ctx.fill();
+          for (let k = 0; k < 3; k++) {
+            const ph = ((t * 0.32 + k * 0.37 + zone.phase * 0.1) % 1 + 1) % 1;
+            const bx = sx + Math.sin(t * 1.4 + k * 2.1 + zone.phase) * zone.r * 0.42 * zoomE;
+            const by = sy - ph * zone.r * 1.3 * zoomE;
+            ctx.strokeStyle = `rgba(190,245,255,${(0.45 * (1 - ph)).toFixed(3)})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(bx, by, 2.4 * zoomE + k, 0, TAU); ctx.stroke();
+          }
+        }
+      }
+
       // off-screen indicators for hostiles that are actively hunting you
       const zoom = st.cam.zoom;
       const margin = 26;
@@ -7947,25 +8051,6 @@ kbd {
         shown++;
       }
       ctx.restore();
-
-      // Mariana Trench darkness: deep water closes in around the player's light.
-      if (darkT > 0.01) {
-        const a = darkT * (0.34 + depth * 0.52);
-        const lg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.16 - depth * 0.04), w / 2, h / 2, Math.max(w, h) * (0.82 - depth * 0.14));
-        lg.addColorStop(0, 'rgba(2,8,20,0)');
-        lg.addColorStop(0.42 + depth * 0.08, `rgba(2,8,20,${(a * 0.55).toFixed(3)})`);
-        lg.addColorStop(1, `rgba(1,4,12,${a.toFixed(3)})`);
-        ctx.fillStyle = lg;
-        ctx.fillRect(0, 0, w, h);
-        if (depth > 0.25) {
-          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
-          ctx.fillStyle = `rgba(8,16,42,${((depth - 0.25) * 0.18).toFixed(3)})`;
-          ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = `rgba(80,190,230,${(0.04 + pulse * 0.03).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-        }
-      }
 
       // low health / drowning warning vignette
       const p = game.player;
@@ -8025,6 +8110,7 @@ kbd {
     function wrapXW(x, W) { return ((x % W) + W) % W; }
     function wrapDXW(dx, W) { dx = ((dx % W) + W) % W; return dx > W / 2 ? dx - W : dx; }
     function lerpX(a, b, k, W) { return wrapXW(a + wrapDXW(b - a, W) * k, W); }
+    function lerpEntityX(a, b, k, W) { return lerp(a + wrapDXW(b - a, W), b, k); }
 
     function render(game, dt, alpha) {
       if (!st.width || !st.height) resize();
@@ -8083,6 +8169,11 @@ kbd {
       for (const off of offsets) {
         const v = off === 0 ? view : { x0: view.x0 - off, x1: view.x1 - off, y0: view.y0, y1: view.y1 };
         c.save();
+        // Clip each world copy to its own [off, off + W] tile so oversized backgrounds
+        // cannot overpaint a neighbouring copy near the seam.
+        c.beginPath();
+        c.rect(off, -4000, W, 16000);
+        c.clip();
         c.translate(off, 0);
         drawWorldFloor(v, game);
         drawHides('back', game, v);
@@ -8094,10 +8185,10 @@ kbd {
         drawFood(game, v);
         drawEntities(game, alpha, v);
         drawHides('front', game, v);
+        drawPlayerMarker(game, alpha);
+        drawEffects(off);
         c.restore();
       }
-      drawPlayerMarker(game, alpha);
-      drawEffects();
       c.restore();
 
       drawScreenFx(game, alpha);
@@ -8501,7 +8592,7 @@ kbd {
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by defeated hostiles!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Evolving scatters your copies, so Multiply again afterwards. Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy; each orb lets you Multiply one more time. Copies follow you and fight beside you — until you evolve into a new form.</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy slot; each orb lets you Multiply one more time (spending 1 ✦ Spark per copy). Copies follow you and fight beside you — until you evolve into a new form.</span></div>
         <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Deep-sea <b>tube worms, vents and glass sponges</b> are safe zones too — but their cover retracts after a short breather, so keep swimming! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.orb}</span><span><b>The Mariana Trench</b> lies below the reef: dark water, looping left-to-right with no edges, huge fish that grow deadlier the deeper you go — and <b>glowing orbs</b> hidden at every depth.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
@@ -8947,6 +9038,7 @@ kbd {
     const slots = Math.min(MAX_SCHOOL, g.orbsFound);
     setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (slots + 1));
     setText(els.orbText, 'orbs', 'Orbs ' + g.orbsFound + '/' + R.TRENCH.orbs.count);
+    setAttr(els.orbChip, 'orbAria', 'aria-label', `Glowing orbs: ${g.orbsFound} of ${R.TRENCH.orbs.count} — collect them in the Mariana Trench to unlock Multiply slots`);
     setClass(els.orbChip, 'orbChip', 'has', g.orbsFound > 0);
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
     setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);

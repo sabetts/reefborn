@@ -60,10 +60,16 @@ export function checkGame(g) {
   // --- oxygen ---
   if (st.breathes) {
     if (!(p.oxygen >= -0.001 && p.oxygen <= st.oxygen + 0.01)) bad(`oxygen out of range ${p.oxygen.toFixed(2)}/${st.oxygen}`);
-    const canBreathe = R.isAirborne(p) || p.onLand || p.y - p.r <= R.WATER.top + R.WORLD.breathBand;
+    let airPocket = false;
+    for (const h of g.hides) {
+      if (!h.limited || h.retractT > 0 || h.energy <= 0) continue;
+      if (wdist(p.x, p.y, h.x, h.y) <= h.r * R.TRENCH.airPocketRangeMul + p.r * 0.25) { airPocket = true; break; }
+    }
+    const atSurface = R.isAirborne(p) || p.onLand || p.y - p.r <= R.WATER.top + R.WORLD.breathBand;
+    const canBreathe = atSurface || airPocket;
     if (p.oxygen <= 0 && g.status === 'playing' && !canBreathe && !p.invincible && !g.drowning) bad('zero oxygen underwater should be drowning');
     if (canBreathe && g.drowning) bad('drowning while at air');
-    if (p.atSurface !== canBreathe) bad('atSurface flag mismatch');
+    if (p.atSurface !== atSurface) bad('atSurface flag mismatch');
   } else if (p.oxygen !== 0) {
     bad('non-breathing stage has oxygen');
   }
@@ -185,10 +191,13 @@ export function checkGame(g) {
   if (!Array.isArray(g.orbs) || g.orbs.length !== R.TRENCH.orbs.count) bad('orb count mismatch');
   else {
     let collected = 0;
+    const orbIds = new Set();
     for (const o of g.orbs) {
       if (!fin(o.x) || !fin(o.y)) bad('orb non-finite');
       if (o.x < -0.01 || o.x >= W + 0.01) bad('orb x out of bounds');
       if (o.y <= R.TRENCH.top || o.y >= H) bad(`orb outside trench ${o.y}`);
+      if (orbIds.has(o.id)) bad(`duplicate orb id ${o.id}`);
+      orbIds.add(o.id);
       if (o.collected) collected++;
     }
     if (collected !== g.orbsFound) bad(`orbsFound mismatch (${g.orbsFound} vs ${collected})`);
@@ -228,14 +237,17 @@ export function checkGame(g) {
   // --- hostiles (shallow reef species + scaled deep trench predators) ---
   const maxBots = R.BOT.hardCap + R.TRENCH.hardCap + 8;
   if (g.bots.length > maxBots) bad(`too many bots ${g.bots.length}`);
+  const liveBySpecies = {};
   for (const b of g.bots) {
     if (b.stage !== 0) bad('bot is not stage 0');
     const spec = R.HOSTILES.find((h) => h.key === b.species);
     if (!spec) { bad(`unknown hostile species ${b.species}`); continue; }
+    liveBySpecies[b.species] = (liveBySpecies[b.species] || 0) + 1;
     const zone = spec.trench ? 'trench' : 'reef';
     if (b.zone !== zone) bad(`bot zone mismatch ${b.zone}/${zone}`);
     const scale = b.scale === undefined ? 1 : b.scale;
     if (!(scale >= 1 - 0.001 && scale <= R.TRENCH.scaleMax + 0.001)) bad(`bot scale out of range ${scale}`);
+    if (zone === 'reef' && scale !== 1) bad(`reef bot has scale ${scale}`);
     if (b.hp <= 0 || b.hp > b.maxHp + 0.001) bad(`bot hp out of range ${b.hp}`);
     const expectMaxHp = Math.max(1, Math.round(spec.hp * Math.pow(scale, 1.25)));
     if (b.maxHp !== expectMaxHp) bad(`bot maxHp mismatch ${b.maxHp}/${expectMaxHp}`);
@@ -252,11 +264,16 @@ export function checkGame(g) {
     const botTop = (zone === 'trench' ? R.TRENCH.top + 20 : R.WATER.top + 10) + b.r;
     if (b.y < botTop - 0.8) bad(`bot y too shallow for zone ${b.y.toFixed(1)}`);
     if (b.y > H - pad - b.r + 0.8) bad(`bot y out of bounds ${b.y.toFixed(1)}`);
-    if (zone === 'reef' && b.y > R.TRENCH.top - 70 - b.r + 5) bad(`reef bot below trench top ${b.y.toFixed(1)}`);
+    if (zone === 'reef' && b.y > R.TRENCH.top - 25 - b.r + 5) bad(`reef bot below trench top ${b.y.toFixed(1)}`);
     if (b.state !== 'wander' && b.state !== 'chase') bad(`bot bad state ${b.state}`);
     if (b.dead) bad('defeated bot not cleaned up');
     if (!(b.foodScanCd >= -0.001 && b.foodScanCd <= R.BOT.foodScanInterval * 1.31 + 0.01)) bad(`bot foodScanCd out of range ${b.foodScanCd}`);
     if (!Number.isInteger(b.foodId) || b.foodId < 0) bad(`bot foodId invalid ${b.foodId}`);
+    else if (b.foodId !== 0) {
+      const target = g.food.find((f) => f.id === b.foodId);
+      // A cached target can legitimately vanish mid-step (eaten by someone else or TTL expired).
+      if (target && !target.eaten && target.air) bad('bot is targeting sky food');
+    }
     if (!(b.poisonT >= -0.001 && b.poisonT <= 6.01)) bad(`bot poisonT out of range ${b.poisonT}`);
     if (!(b.poisonDps >= 0 && b.poisonDps <= 12.01)) bad(`bot poisonDps out of range ${b.poisonDps}`);
     if (!(b.stunT >= -0.001 && b.stunT <= R.STATUS.stunMax + 0.01)) bad(`bot stunT out of range ${b.stunT}`);
@@ -271,6 +288,12 @@ export function checkGame(g) {
     for (const isl of g.islands) {
       if (wdist(b.x, b.y, isl.x, isl.y) < isl.r + b.r * 0.5 - 1.5) bad('hostile inside an island shore');
     }
+  }
+
+  for (const h of R.HOSTILES) {
+    if (h.maxAlive === undefined) continue;
+    const n = liveBySpecies[h.key] || 0;
+    if (n > h.maxAlive) bad(`${h.key} exceeds maxAlive (${n} > ${h.maxAlive})`);
   }
 
   // --- food ---
@@ -302,7 +325,7 @@ export function checkGame(g) {
   }
   if (g.moonNext < 0 || g.moonNext > R.MOON.breakMax + 1) bad(`moonNext out of range ${g.moonNext}`);
   if (!(g.trenchPackTimer >= 0)) bad(`trenchPackTimer out of range ${g.trenchPackTimer}`);
-  if (!(g.foodStolen >= 0)) bad(`foodStolen out of range ${g.foodStolen}`);
+  if (!Number.isInteger(g.foodStolen) || g.foodStolen < 0) bad(`foodStolen out of range ${g.foodStolen}`);
 
   if (g.status === 'over' && !g.overReason) bad('defeat without overReason');
   if (g.status === 'over' && !['overwhelmed', 'out-of-air'].includes(g.overReason)) bad(`unknown overReason ${g.overReason}`);

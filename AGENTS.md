@@ -107,8 +107,8 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   hostile species with the same art key.
 - **Mariana Trench & orbs:** `R.TRENCH` owns `top`/`bottom`, deep predator scaling
   (`scaleMin` 1 → `scaleMax` 2.8, `scaleCurve` 1.2 via `R.trenchScaleAt(y)`), spawning caps, and
-  `orbs` (`count = MAX_SCHOOL`, spread across shuffled x slices and depths from
-  `depthPadTop` to `depthPadBottom`). `g.orbs` entries `{id,x,y,r,phase,collected}`; only the
+  `orbs` (`count = MAX_SCHOOL`, spread across shuffled x slices with orb index `i`
+  placed from shallow to deep between `depthPadTop` and `depthPadBottom`, plus x/y jitter). `g.orbs` entries `{id,x,y,r,phase,collected}`; only the
   player collects by touch in `updateOrbs` (`collectOrb`), which increments `g.orbsFound` and
   emits `{type:'orb', count, max, slots}`. The darkness/lighting is renderer-only
   (`drawScreenFx` radial darkness by player y, `drawOrbs` glow) and never changes gameplay.
@@ -151,9 +151,12 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   and the button is disabled only when `boostCharges === 0`.
 - **Oxygen:** only stages with `breathes` (Narwhal 22 s, Beluga 24 s, Flying Fish 20 s, Sea Eagle
   26 s). Refills at 45/s while airborne, at the water surface (within `WORLD.breathBand` of the
-  top), or on land; drains at 1/s underwater. At zero: `drowning = true`, `drown` events every
-  ~3.5% max HP, and defeat with `overReason = 'out-of-air'`. Invincible players take no drowning
-  damage. Non-breathers always have `oxygen === 0`, `atSurface` false unless set by the rule.
+  top), on land, or near any live deep safe zone (`R.TRENCH.airPocketRangeMul` air pocket,
+  even for animals too big to hide, so deep orbs stay reachable and sanity's `canBreathe`
+  includes it while `atSurface` stays the surface/land/sky flag); drains at 1/s underwater.
+  At zero: `drowning = true`, `drown` events every ~3.5% max HP, and defeat with
+  `overReason = 'out-of-air'`. Invincible players take no drowning damage. Non-breathers
+  always have `oxygen === 0`, `atSurface` false unless set by the rule.
 - **Sky & land:** winged stages (`canFly`) may enter `y < WORLD.skyH` and are clamped ≥
   `pad + r`; everyone else clamps at `WATER.top + r`. `R.isAirborne(e)` and `R.topFor(e)` are the
   single helpers. `walks: true` stages (Sea Turtle, Sea Eagle) may enter islands; everyone else
@@ -211,7 +214,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 57 tests: layout/hides/safe zones/islands/plants/orbs, determinism
+- `tests/unit/engine.test.js` — 61 tests: layout/hides/safe zones/islands/plants/orbs, determinism
   hash, XP/sparks/evolve/multiply gating, formation, evolving scatters helpers, food & drumsticks
   & motes, hiding & size limits, ambush, Boost charges/cooldowns/pierce/dive, oxygen & drowning,
   sky & glide, land & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis,
@@ -219,7 +222,9 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   no posthumous thorns, Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze,
   Blood Moon, hostile roster/opening-pool/caps/behaviours (Puffer thorns, Jellyfish sting,
   Barracuda lunge, Stonefish ambush, Shark frenzy), glowing orbs, retracting deep safe zones,
-  horizontal wrap movement/targeting, depth scaling, hostile food grazing, autopilot smoke run.
+  horizontal wrap movement/targeting, all-orb collection/idempotence, air-pocket oxygen refill
+  and orb reachability, depth scaling, hostile food grazing/competition, maxAlive caps at high
+  stage, hash sensitivity for new state fields, autopilot smoke run.
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
   refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
@@ -227,13 +232,14 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 17 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+- `tests/e2e/game.spec.js` — 18 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
   including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef +
   trench (4800×5600, 4 islands, 13 reef hides + 8 limited deep zones, 8 orbs, ambient species),
   HUD layout & target sizes, keyboard / touch joystick movement, sparks → Evolve/Multiply (locked
   until orbs)/Boost, circular Boost charge ring + banking three boosts, Mariana Trench orbs +
-  retracting safe zones + depth scaling + wrap loop, hostile food grazing, varied hostiles +
+  retracting safe zones + depth scaling + wrap loop, seam-render visibility for player and dark
+  orbs, hostile food grazing, varied hostiles +
   evolving scatters helpers, Orca in sequence + Evolve double-tap debounce, hostile fight +
   drumsticks + Blood Moon, hiding + size limits + ambush, islands + fruit, oxygen + sky +
   victory + defeat + retry, pause/mute, keyboard repeat/Space-on-focused-button/Enter-resume
@@ -264,4 +270,6 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   file (hoisted) — fine, but don't convert to `const` arrows without reordering.
 - Copy XP share is `R.ALLY.foodXpMul = 0.3`; meat/fruit use the same rule.
 - The simulator autopilot is intentionally not part of the game; keep it deterministic so
-  `simulate --json` stays byte-identical for identical arguments.
+  `simulate --json` stays byte-identical for identical arguments. From stage 9 it seeks
+  uncollected orbs when a plan wants copies (`cloneTarget > 0`), retreating to the reef when
+  hurt/done, and uses deep air pockets; `cloneTarget` is still capped by `orbsFound`.

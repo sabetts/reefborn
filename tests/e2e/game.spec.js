@@ -235,6 +235,8 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#multiplySub')).toContainText(/Find a glowing orb/i);
   await expect(page.locator('#btnEvolve')).toHaveClass(/ready/);
   await expect(page.locator('#toast')).toContainText(/Spark earned/);
+  await page.keyboard.press('KeyQ');
+  await expect(page.locator('#toast')).toContainText(/Multiply is locked/i);
   await shot(page, testInfo, 'spark-ready');
   // evolve via the button
   await clickEvolve(page);
@@ -378,6 +380,74 @@ test('Mariana Trench: orbs unlock Multiply, safe zones retract, deep fish scale 
   const wrapped = (await state(page)).player.x;
   expect(wrapped).toBeGreaterThanOrEqual(0);
   expect(wrapped).toBeLessThan(300);
+});
+
+test('looping seam rendering keeps the player and glowing orbs visible on both sides', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.setInvincible(true); });
+  const countOrange = () => page.evaluate(() => {
+    const cv = document.getElementById('stage');
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    const x0 = Math.floor(w * 0.35), x1 = Math.floor(w * 0.65);
+    const y0 = Math.floor(h * 0.35), y1 = Math.floor(h * 0.65);
+    const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      if (r > 150 && r > g * 1.35 && g > b * 1.1) n++;
+    }
+    return n;
+  });
+  const waitOrange = async () => {
+    let n = 0;
+    for (let i = 0; i < 12; i++) {
+      n = await countOrange();
+      if (n > 8) return n;
+      await page.waitForTimeout(120);
+    }
+    return n;
+  };
+  // near the right seam
+  await page.evaluate(() => window.__reefborn.teleport(4770, 1400));
+  expect(await waitOrange(), 'player visible near right seam').toBeGreaterThan(8);
+  await shot(page, testInfo, 'wrap-right-seam');
+  // near the left seam
+  await page.evaluate(() => window.__reefborn.teleport(30, 1400));
+  expect(await waitOrange(), 'player visible near left seam').toBeGreaterThan(8);
+  await shot(page, testInfo, 'wrap-left-seam');
+  // near the seam AND in the dark trench, a glowing orb stays bright on top of the darkness
+  const orb = await page.evaluate(() => {
+    const r = window.__reefborn;
+    const W = r.state().width;
+    const candidates = r.state().orbs.filter((o) => !o.collected);
+    candidates.sort((a, b) => Math.min(a.x, W - a.x) - Math.min(b.x, W - b.x));
+    const o = candidates[0];
+    r.teleport(o.x - 90, o.y);
+    return o;
+  });
+  const countBright = () => page.evaluate(() => {
+    const cv = document.getElementById('stage');
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    const x0 = Math.floor(w * 0.25), x1 = Math.floor(w * 0.75);
+    const y0 = Math.floor(h * 0.25), y1 = Math.floor(h * 0.75);
+    const data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      if (data[i] > 190 && data[i + 1] > 215 && data[i + 2] > 225) n++;
+    }
+    return n;
+  });
+  let bright = 0;
+  for (let i = 0; i < 12; i++) {
+    bright = await countBright();
+    if (bright > 20) break;
+    await page.waitForTimeout(120);
+  }
+  expect(bright, `orb ${orb.id} bright in the dark trench`).toBeGreaterThan(20);
+  await shot(page, testInfo, 'seam-orb');
 });
 
 test('hostile fish eat food pellets in the water', async ({ page }) => {

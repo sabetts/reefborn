@@ -216,7 +216,7 @@
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by defeated hostiles!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Evolving scatters your copies, so Multiply again afterwards. Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy; each orb lets you Multiply one more time. Copies follow you and fight beside you — until you evolve into a new form.</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy slot; each orb lets you Multiply one more time (spending 1 ✦ Spark per copy). Copies follow you and fight beside you — until you evolve into a new form.</span></div>
         <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Deep-sea <b>tube worms, vents and glass sponges</b> are safe zones too — but their cover retracts after a short breather, so keep swimming! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.orb}</span><span><b>The Mariana Trench</b> lies below the reef: dark water, looping left-to-right with no edges, huge fish that grow deadlier the deeper you go — and <b>glowing orbs</b> hidden at every depth.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
@@ -662,6 +662,7 @@
     const slots = Math.min(MAX_SCHOOL, g.orbsFound);
     setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (slots + 1));
     setText(els.orbText, 'orbs', 'Orbs ' + g.orbsFound + '/' + R.TRENCH.orbs.count);
+    setAttr(els.orbChip, 'orbAria', 'aria-label', `Glowing orbs: ${g.orbsFound} of ${R.TRENCH.orbs.count} — collect them in the Mariana Trench to unlock Multiply slots`);
     setClass(els.orbChip, 'orbChip', 'has', g.orbsFound > 0);
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
     setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);

@@ -64,11 +64,36 @@ export function createAutopilot(opts = {}) {
   function nearestHide(g, p) {
     let best = null, bd = Infinity;
     for (const h of g.hides) {
-      if (h.limited && (h.retractT > 0 || h.energy <= 0.25)) continue;
+      if (h.limited && (h.retractT > 0 || h.energy <= 0.35)) continue;
       const d = wdist(g, h.x, h.y, p.x, p.y);
       if (d < bd) { bd = d; best = h; }
     }
     return best ? { h: best, d: bd } : null;
+  }
+
+  function nearestAirPocket(g, p) {
+    let best = null, bd = Infinity;
+    const rangeMul = R.TRENCH.airPocketRangeMul;
+    for (const h of g.hides) {
+      if (!h.limited || h.retractT > 0 || h.energy <= 0) continue;
+      const d = wdist(g, h.x, h.y, p.x, p.y);
+      if (d < bd) { bd = d; best = h; }
+    }
+    if (!best) return null;
+    const inside = bd <= best.r * rangeMul;
+    return { h: best, d: bd, inside };
+  }
+
+  function nearestOrb(g, p) {
+    let best = null, bestScore = Infinity;
+    for (const o of g.orbs) {
+      if (o.collected) continue;
+      const d = wdist(g, o.x, o.y, p.x, p.y);
+      const depth = Math.max(0, o.y - R.TRENCH.top);
+      const score = d + depth * 2.2;
+      if (score < bestScore) { bestScore = score; best = o; }
+    }
+    return best ? { o: best, d: wdist(g, best.x, best.y, p.x, p.y) } : null;
   }
 
   function bestFood(g, p, airMode, maxDist) {
@@ -141,7 +166,9 @@ export function createAutopilot(opts = {}) {
 
     // --- if hidden: stay while recovering, otherwise step out ---
     if (p.hidden) {
-      const needRecover = hpRatio < 0.45 && airOk;
+      const curHide = g.hides.find((x) => x.id === g.hideSpotId) || g.hides[0];
+      const limitedOut = curHide.limited && (curHide.energy < 0.35 || curHide.retractT > 0);
+      const needRecover = hpRatio < 0.45 && airOk && !limitedOut;
       const needAir = st.breathes && p.oxygen < maxO2 * 0.4 && !p.atSurface;
       // If a chaser comes too close to the hiding spot, burst out with an ambush Boost.
       const chaseNear = nearestChaser(g, p);
@@ -149,15 +176,19 @@ export function createAutopilot(opts = {}) {
         Engine.boost(g);
       }
       if (needRecover && !needAir) return { moveX: 0, moveY: 0 };
-      const h = g.hides.find((x) => x.id === g.hideSpotId) || g.hides[0];
-      const dir = wrapDX(g, p.x - h.x) >= 0 ? 1 : -1;
-      return moveToward(g, p, h.x + dir * (h.r + p.r + 90), h.y, 1);
+      const dir = wrapDX(g, p.x - curHide.x) >= 0 ? 1 : -1;
+      return moveToward(g, p, curHide.x + dir * (curHide.r + p.r + 90), curHide.y, 1);
     }
 
     // --- oxygen management ---
     if (st.breathes && !p.airborne) {
+      const pocket = nearestAirPocket(g, p);
       const lowAir = p.oxygen < maxO2 * 0.32;
+      if (pocket && pocket.inside && p.oxygen < maxO2 * 0.86) {
+        return moveToward(g, p, pocket.h.x, pocket.h.y, 0.5);
+      }
       if (lowAir && !p.atSurface) {
+        if (p.y > R.TRENCH.top && pocket) return moveToward(g, p, pocket.h.x, pocket.h.y, 1);
         const ty = st.canFly ? R.WORLD.skyH - 130 : R.WATER.top + p.r + 34;
         return moveToward(g, p, p.x, ty, 1);
       }
@@ -187,12 +218,20 @@ export function createAutopilot(opts = {}) {
       return moveToward(g, p, p.x + 40 * Math.sin(t * 0.5), R.WATER.top + 340, 0.85);
     }
 
-    // --- retreat to a nearby anemone when hurt ---
+    // --- retreat to a nearby safe zone when hurt ---
     const needRecover = hpRatio < 0.45 && p.hp < p.maxHp - 1 && airOk;
     if (useHides && needRecover && nearThreat > 0) {
       const h = nearestHide(g, p);
       if (h && h.d < 620) return moveToward(g, p, h.h.x, h.h.y, 1);
     }
+
+    // --- glowing-orb seeking (once the school plans want copies) ---
+    if (cloneTarget > 0 && g.orbsFound < cloneTarget && p.stage >= 9 && hpRatio > 0.65) {
+      const goal = nearestOrb(g, p);
+      if (goal && (nearThreat === 0 || goal.d < 900)) return moveToward(g, p, goal.o.x, goal.o.y, 1);
+    }
+    // Don't linger in the deep trench without a goal: head back up to the reef.
+    if (p.y > R.TRENCH.top - 40) return moveToward(g, p, p.x, R.TRENCH.top - 170, 1);
 
     // --- food seeking ---
     const airMode = !!p.airborne;

@@ -593,8 +593,10 @@
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
       const spec = pickHostileSpecies(g, false);
+      if (!spec) break;
       let room = remaining;
-      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (room <= 0) continue;
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnPackAway(g, size, 620, spec);
       remaining -= size;
@@ -616,17 +618,21 @@
       const guards = T.orbs.guardCount;
       for (let i = 0; i < guards && remaining > 0; i++) {
         const spec = pickHostileSpecies(g, true);
+        if (!spec) break;
         const ang = rand(g) * TAU;
         const dist = randRange(g, 110, 190);
         makeBot(g, wrapX(g, orb.x + Math.cos(ang) * dist), clamp(orb.y + Math.sin(ang) * dist, T.top + 100, g.height - 120), -1, rand(g) * TAU, spec);
         remaining--;
       }
+      if (remaining <= 0) break;
     }
     let guard = 0;
     while (remaining > 0 && guard++ < 30) {
       const spec = pickHostileSpecies(g, true);
+      if (!spec) break;
       let room = remaining;
-      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      if (room <= 0) continue;
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnTrenchPack(g, size, T.spawnMinDist, spec);
       remaining -= size;
@@ -1369,7 +1375,7 @@
       const topY = (isTrench ? R.TRENCH.top + 20 : R.WATER.top + 10) + b.r;
       const bottomY = isTrench
         ? g.height - R.WORLD.pad - b.r
-        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 70 - b.r);
+        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 25 - b.r);
       const topSoft = isTrench ? topY + 120 : R.WATER.top + 190;
       const bottomSoft = bottomY - 110;
       b.biteCd = Math.max(0, b.biteCd - dt);
@@ -1460,6 +1466,8 @@
         } else {
           // --- graze on loose food pellets (scarcity pressure) ---
           const sense = B.foodSense * (isTrench ? 1 + (b.scale - 1) * 0.25 : 1);
+          const scanSense = spec.ambush ? Math.min(sense, Math.max(70, b.r * 2.5)) : sense;
+          const keepRange = spec.ambush ? scanSense * 1.1 : sense * 1.35;
           let food = null;
           if (b.foodId) {
             food = foodById.get(b.foodId) || null;
@@ -1467,14 +1475,14 @@
             if (food) {
               const fd = wrapDistXY(g, food.x, food.y, b.x, b.y);
               const sameZone = isTrench ? food.y >= R.TRENCH.top : food.y < R.TRENCH.top;
-              if (food.air || !sameZone || fd > sense * 1.35) { food = null; b.foodId = 0; }
+              if (food.air || !sameZone || fd > keepRange) { food = null; b.foodId = 0; }
             } else {
               b.foodId = 0;
             }
           }
           if (!food && b.foodScanCd <= 0) {
             b.foodScanCd = B.foodScanInterval * (0.8 + rand(g) * 0.5);
-            let bestF = null, bestD = sense;
+            let bestF = null, bestD = scanSense;
             for (const f of g.food) {
               if (f.eaten || f.air) continue;
               if (isTrench ? f.y < R.TRENCH.top : f.y >= R.TRENCH.top) continue;
@@ -1689,10 +1697,21 @@
     }
   }
 
+  /** Deep safe zones trap breathable bubbles: air-breathers refill near any live deep zone. */
+  function inTrenchAirPocket(g, e) {
+    for (const h of g.hides) {
+      if (!h.limited) continue;
+      if (h.retractT > 0 || h.energy <= 0) continue;
+      if (wrapDistXY(g, e.x, e.y, h.x, h.y) <= h.r * R.TRENCH.airPocketRangeMul + e.r * 0.25) return true;
+    }
+    return false;
+  }
+
   /**
    * Oxygen: air-breathing stages refill while flying in the sky band, at the water's
-   * surface or resting on an island, and drain underwater. At zero oxygen they start
-   * drowning (damage over time) until they reach air.
+   * surface, resting on an island, or near a deep safe zone's trapped air bubbles, and
+   * drain underwater. At zero oxygen they start drowning (damage over time) until they
+   * reach air.
    */
   function updateBreath(g, dt) {
     const p = g.player;
@@ -1705,8 +1724,9 @@
       return;
     }
     const max = st.oxygen;
+    const airPocket = inTrenchAirPocket(g, p);
 
-    if (p.airborne || p.atSurface) {
+    if (p.airborne || p.atSurface || airPocket) {
       const before = p.oxygen;
       p.oxygen = Math.min(max, p.oxygen + dt * R.OXYGEN.refillPerSec);
       g.drowning = false;
@@ -1971,7 +1991,9 @@
 
   function trenchBotCap(g) {
     const T = R.TRENCH;
-    return Math.min(T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
+    let speciesCap = 0;
+    for (const h of R.HOSTILES) if (h.trench) speciesCap += h.maxAlive === undefined ? T.hardCap : h.maxAlive;
+    return Math.min(speciesCap, T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
   }
 
   function aliveTrenchCount(g) {
@@ -2008,10 +2030,8 @@
       pool.push({ h, w });
       total += w;
     }
-    if (!pool.length) {
-      for (const h of R.HOSTILES) if (!!h.trench === wantTrench) return h;
-      return R.HOSTILES[0];
-    }
+    // No eligible species left (every species in this zone is at its maxAlive cap).
+    if (!pool.length) return null;
     let roll = rand(g) * total;
     for (const e of pool) {
       roll -= e.w;
@@ -2046,10 +2066,18 @@
       if (alive < cap) {
         const spec = pickHostileSpecies(g);
         let room = cap - alive;
-        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
-        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
-        spawnPackAway(g, size, R.BOT.spawnMinDist, spec);
-        g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
+        if (!spec) {
+          g.packTimer = 1.2;
+        } else {
+          if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+          if (room > 0) {
+            const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+            spawnPackAway(g, size, R.BOT.spawnMinDist, spec);
+            g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
+          } else {
+            g.packTimer = 1.2;
+          }
+        }
       } else {
         g.packTimer = 1.2;
       }
@@ -2064,10 +2092,18 @@
       if (tAlive < tCap) {
         const spec = pickHostileSpecies(g, true);
         let room = tCap - tAlive;
-        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
-        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
-        spawnTrenchPack(g, size, T.spawnMinDist, spec);
-        g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+        if (!spec) {
+          g.trenchPackTimer = 1.4;
+        } else {
+          if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(0, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+          if (room > 0) {
+            const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+            spawnTrenchPack(g, size, T.spawnMinDist, spec);
+            g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+          } else {
+            g.trenchPackTimer = 1.4;
+          }
+        }
       } else {
         g.trenchPackTimer = 1.4;
       }

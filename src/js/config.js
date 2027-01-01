@@ -387,6 +387,7 @@
     ]),
     safeMargin: 160,
     safeMinSpacing: 520,
+    airPocketRangeMul: 1.35, // deep safe zones trap breathable bubbles for air-breathers (even too-big ones)
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true

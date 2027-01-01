@@ -366,14 +366,15 @@
     drawEye(ctx, u * 1.02, -u * 0.17, u * 0.19, u * 0.09, line, false);
   }
 
-  function drawShark(ctx, u, o) {
+  function drawShark(ctx, u, o, pal) {
     const t = o.time;
     const wag = Math.sin(t * (7 + o.speed * 0.016) + o.phase) * 0.26;
-    const line = '#08243c';
-    const body = '#82b6e6';
-    const dark = '#4a86c2';
-    const belly = '#eaf5fc';
-    const fin = '#5b9ad2';
+    const p = pal || {};
+    const line = p.line || '#08243c';
+    const body = p.body || '#82b6e6';
+    const dark = p.dark || '#4a86c2';
+    const belly = p.belly || '#eaf5fc';
+    const fin = p.fin || '#5b9ad2';
     const lw = Math.max(1.5, u * 0.115);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const bodyPath = () => {
@@ -1220,7 +1221,7 @@
     ctx.beginPath(); ctx.moveTo(u * 1.48, u * 0.08); ctx.quadraticCurveTo(u * 1.1, u * 0.62 + Math.sin(t * 4 + o.phase) * u * 0.06, u * 0.42, u * 0.52); ctx.quadraticCurveTo(u * 0.95, u * 0.32, u * 1.48, u * 0.08); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff3dd';
     for (let i = 0; i < 5; i++) {
-      const tx = u * (1.32 - i * u * 0.14);
+      const tx = u * (1.32 - i * 0.14);
       ctx.beginPath(); ctx.moveTo(tx, u * 0.14); ctx.lineTo(tx - u * 0.04, u * 0.46 - i * u * 0.04); ctx.lineTo(tx + u * 0.04, u * 0.2); ctx.closePath(); ctx.fill();
     }
     drawEye(ctx, u * 1.18, -u * 0.12, u * 0.11, u * 0.055, line, true);
@@ -1239,7 +1240,7 @@
       case 'viperfish': drawViperfish(ctx, u, o); break;
       case 'anglerfish': drawAnglerfish(ctx, u, o); break;
       case 'gulper': drawGulper(ctx, u, o); break;
-      case 'goblinshark': drawShark(ctx, u, o); break;
+      case 'goblinshark': drawShark(ctx, u, o, { line: '#240b16', body: '#b95f86', dark: '#7a3558', belly: '#ffe2ee', fin: '#96466c' }); break;
       case 'orca': drawOrca(ctx, u, o); break;
       case 'beluga': drawBeluga(ctx, u, o); break;
       case 'flyingfish': drawFlyingFish(ctx, u, o); break;
@@ -3263,7 +3264,7 @@
     }
 
     function drawEntity(e, kind, alpha, time, game) {
-      const x = lerpX(e.px, e.x, alpha, game.width);
+      const x = lerpEntityX(e.px, e.x, alpha, game.width);
       let y = lerp(e.py, e.y, alpha);
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
@@ -3427,7 +3428,7 @@
     function drawPlayerMarker(game, alpha) {
       const t = st.clock;
       const p = game.player;
-      const px = lerpX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
+      const px = lerpEntityX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
       const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
       const bob = Math.sin(t * 3.2) * 2.2;
@@ -3444,7 +3445,9 @@
       ctx.restore();
     }
 
-    function drawEffects() {
+    function drawEffects(offset) {
+      const off = offset || 0;
+      const camX = st.cam.x - off;
       // bubbles
       ctx.lineWidth = 1.2;
       for (const b of st.bubbles) {
@@ -3478,7 +3481,7 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = 'rgba(2,16,28,.82)';
         ctx.lineWidth = Math.max(3, t.size * 0.26);
-        const tx = clamp(t.x, st.cam.x - textHalf, st.cam.x + textHalf);
+        const tx = clamp(t.x, camX - textHalf, camX + textHalf);
         const ty = yMax > yMin ? clamp(t.y, yMin, yMax) : t.y;
         ctx.strokeText(t.text, tx, ty);
         ctx.fillStyle = t.color;
@@ -3538,6 +3541,70 @@
         ctx.fillRect(0, 0, w, h * 0.75);
       }
 
+      // Mariana Trench darkness: deep water closes in around the player's light.
+      if (darkT > 0.01) {
+        const a = darkT * (0.34 + depth * 0.52);
+        const lg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.16 - depth * 0.04), w / 2, h / 2, Math.max(w, h) * (0.82 - depth * 0.14));
+        lg.addColorStop(0, 'rgba(2,8,20,0)');
+        lg.addColorStop(0.42 + depth * 0.08, `rgba(2,8,20,${(a * 0.55).toFixed(3)})`);
+        lg.addColorStop(1, `rgba(1,4,12,${a.toFixed(3)})`);
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        if (depth > 0.25) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
+          ctx.fillStyle = `rgba(8,16,42,${((depth - 0.25) * 0.18).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = `rgba(80,190,230,${(0.04 + pulse * 0.03).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+        }
+      }
+
+      // Emissive orb glow on top of the darkness so glowing orbs stay bright in the deep.
+      if (darkT > 0.01) {
+        const zoomE = st.cam.zoom;
+        for (const o of game.orbs) {
+          if (o.collected) continue;
+          const sx = wrapDXW(o.x - st.cam.x, W) * zoomE + w / 2;
+          const sy = (o.y - st.cam.y) * zoomE + h / 2;
+          const rad = o.r * 9 * zoomE;
+          if (sx < -rad || sx > w + rad || sy < -rad || sy > h + rad) continue;
+          const pulse = 0.82 + 0.18 * Math.sin(t * 2.6 + o.phase);
+          const eg = ctx.createRadialGradient(sx, sy, 1, sx, sy, rad * pulse);
+          eg.addColorStop(0, 'rgba(235,255,255,.95)');
+          eg.addColorStop(0.16, 'rgba(130,240,255,.62)');
+          eg.addColorStop(0.48, 'rgba(80,160,255,.2)');
+          eg.addColorStop(1, 'rgba(60,120,255,0)');
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(sx, sy, rad * pulse, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          ctx.beginPath(); ctx.arc(sx, sy, o.r * 0.34 * zoomE, 0, TAU); ctx.fill();
+        }
+        // live deep safe zones glow faintly through the dark and release air bubbles
+        for (const zone of game.hides) {
+          if (!zone.limited || zone.retractT > 0 || zone.energy <= 0) continue;
+          const sx = wrapDXW(zone.x - st.cam.x, W) * zoomE + w / 2;
+          const sy = (zone.y - st.cam.y) * zoomE + h / 2;
+          const rad = zone.r * 1.65 * zoomE;
+          if (sx < -rad || sx > w + rad || sy < -rad || sy > h + rad) continue;
+          const eg = ctx.createRadialGradient(sx, sy, 2, sx, sy, rad);
+          const tint = zone.kind === 'vent' ? '255,150,80' : zone.kind === 'tubeworm' ? '110,255,220' : '150,210,255';
+          eg.addColorStop(0, `rgba(${tint},.26)`);
+          eg.addColorStop(0.55, `rgba(${tint},.09)`);
+          eg.addColorStop(1, `rgba(${tint},0)`);
+          ctx.fillStyle = eg;
+          ctx.beginPath(); ctx.arc(sx, sy, rad, 0, TAU); ctx.fill();
+          for (let k = 0; k < 3; k++) {
+            const ph = ((t * 0.32 + k * 0.37 + zone.phase * 0.1) % 1 + 1) % 1;
+            const bx = sx + Math.sin(t * 1.4 + k * 2.1 + zone.phase) * zone.r * 0.42 * zoomE;
+            const by = sy - ph * zone.r * 1.3 * zoomE;
+            ctx.strokeStyle = `rgba(190,245,255,${(0.45 * (1 - ph)).toFixed(3)})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(bx, by, 2.4 * zoomE + k, 0, TAU); ctx.stroke();
+          }
+        }
+      }
+
       // off-screen indicators for hostiles that are actively hunting you
       const zoom = st.cam.zoom;
       const margin = 26;
@@ -3565,25 +3632,6 @@
         shown++;
       }
       ctx.restore();
-
-      // Mariana Trench darkness: deep water closes in around the player's light.
-      if (darkT > 0.01) {
-        const a = darkT * (0.34 + depth * 0.52);
-        const lg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.16 - depth * 0.04), w / 2, h / 2, Math.max(w, h) * (0.82 - depth * 0.14));
-        lg.addColorStop(0, 'rgba(2,8,20,0)');
-        lg.addColorStop(0.42 + depth * 0.08, `rgba(2,8,20,${(a * 0.55).toFixed(3)})`);
-        lg.addColorStop(1, `rgba(1,4,12,${a.toFixed(3)})`);
-        ctx.fillStyle = lg;
-        ctx.fillRect(0, 0, w, h);
-        if (depth > 0.25) {
-          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
-          ctx.fillStyle = `rgba(8,16,42,${((depth - 0.25) * 0.18).toFixed(3)})`;
-          ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = `rgba(80,190,230,${(0.04 + pulse * 0.03).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-        }
-      }
 
       // low health / drowning warning vignette
       const p = game.player;
@@ -3643,6 +3691,7 @@
     function wrapXW(x, W) { return ((x % W) + W) % W; }
     function wrapDXW(dx, W) { dx = ((dx % W) + W) % W; return dx > W / 2 ? dx - W : dx; }
     function lerpX(a, b, k, W) { return wrapXW(a + wrapDXW(b - a, W) * k, W); }
+    function lerpEntityX(a, b, k, W) { return lerp(a + wrapDXW(b - a, W), b, k); }
 
     function render(game, dt, alpha) {
       if (!st.width || !st.height) resize();
@@ -3701,6 +3750,11 @@
       for (const off of offsets) {
         const v = off === 0 ? view : { x0: view.x0 - off, x1: view.x1 - off, y0: view.y0, y1: view.y1 };
         c.save();
+        // Clip each world copy to its own [off, off + W] tile so oversized backgrounds
+        // cannot overpaint a neighbouring copy near the seam.
+        c.beginPath();
+        c.rect(off, -4000, W, 16000);
+        c.clip();
         c.translate(off, 0);
         drawWorldFloor(v, game);
         drawHides('back', game, v);
@@ -3712,10 +3766,10 @@
         drawFood(game, v);
         drawEntities(game, alpha, v);
         drawHides('front', game, v);
+        drawPlayerMarker(game, alpha);
+        drawEffects(off);
         c.restore();
       }
-      drawPlayerMarker(game, alpha);
-      drawEffects();
       c.restore();
 
       drawScreenFx(game, alpha);

@@ -7,7 +7,7 @@
  *
  * Usage:
  *   npm run screenshots                         # all four scenes → docs/screenshots/*.jpg
- *   node tools/screenshots.mjs --only reef      # one scene: start | reef | blood-moon | mobile
+ *   node tools/screenshots.mjs --only reef      # one scene: start | reef | blood-moon | trench | mobile
  *   node tools/screenshots.mjs --out <dir>      # write somewhere else
  *
  * Requires the Playwright Chromium browser (`npx playwright install chromium` once).
@@ -61,6 +61,7 @@ async function snap(page, file, quality) {
  *   reef       – Beluga + 2 copies ambushing a clownfish pack between a kelp patch and an island
  *                (staged dynamically on the wide looping reef, with ambient sea life around)
  *   blood-moon – Flying Fish school gliding through the red Blood Moon sky
+ *   trench     – Orca beside a glowing orb and deep predator in the dark Mariana Trench
  *   mobile     – Sea Turtles munching island fruit on a 390×844 touch phone
  */
 const SCENES = {
@@ -153,6 +154,37 @@ const SCENES = {
       await snap(page, file, 90);
       const s = await page.evaluate(() => window.__reefborn.state());
       return `${s.stageName} + ${s.allies} copies, airborne=${s.airborne}, bloodMoon=${s.bloodMoon}`;
+    },
+  },
+  trench: {
+    seed: 'trench',
+    viewport: { width: 1440, height: 810 },
+    file: 'trench.jpg',
+    async run(page, file) {
+      await startRun(page);
+      await page.evaluate(() => {
+        const r = window.__reefborn;
+        r.setInvincible(true);
+        r.clearBots();
+        r.addSpark(20);
+        let guard = 0;
+        while (r.state().stage < 8 && guard++ < 20) r.evolve(); // Orca (non-breather)
+        r.teleport(1500, 1400);
+        const orbs = r.state().orbs.slice().sort((a, b) => a.y - b.y);
+        const orb = orbs[2];
+        r.teleport(orb.x - 170, orb.y + 40);
+      });
+      await waitToastGone(page);
+      await page.waitForTimeout(700);
+      await page.evaluate(() => {
+        const r = window.__reefborn;
+        r.spawnHostile('anglerfish', 330, -20);
+        r.spawnHostile('viperfish', 390, 110);
+      });
+      await page.waitForTimeout(450);
+      await snap(page, file, 90);
+      const s = await page.evaluate(() => window.__reefborn.state());
+      return `${s.stageName} in trench depth ${Math.round(s.player.y)}, orbs ${s.orbsFound}/${s.orbs.length}`;
     },
   },
   mobile: {

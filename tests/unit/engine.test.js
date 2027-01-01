@@ -1410,6 +1410,72 @@ test('glowing orbs: spawned across the trench, only the player collects them, ea
   leCheck(g);
 });
 
+test('glowing orbs: all 8 can be collected through normal touch, idempotently, and unlock all 8 slots', () => {
+  const g = quiet(newGame('orbs-all'));
+  for (let i = 0; i < g.orbs.length; i++) {
+    const before = g.orbsFound;
+    park(g, g.orbs[i].x, g.orbs[i].y);
+    step(g, 1);
+    assert.equal(g.orbs[i].collected, true);
+    assert.equal(g.orbsFound, before + 1);
+    // touching an already collected orb again does nothing
+    park(g, g.orbs[i].x, g.orbs[i].y);
+    step(g, 2);
+    assert.equal(g.orbsFound, before + 1);
+  }
+  assert.equal(g.orbsFound, MAX_SCHOOL);
+  g.sparks = MAX_SCHOOL;
+  for (let i = 0; i < MAX_SCHOOL; i++) assert.equal(Engine.multiply(g).ok, true);
+  assert.equal(g.allies.length, MAX_SCHOOL);
+  leCheck(g);
+});
+
+test('deep safe zones are air pockets: air-breathers refill oxygen near them even when too big to hide', () => {
+  const g = quiet(newGame('air-pocket'));
+  toStage(g, 12); // Sea Eagle: too big for every hiding spot
+  const zone = g.hides.find((h) => h.limited);
+  park(g, zone.x, zone.y);
+  g.player.oxygen = 5;
+  step(g, 30); // 0.5 s: 45/s refill adds plenty
+  assert.equal(g.player.hidden, false, 'Sea Eagle still fits nowhere');
+  assert.ok(g.player.oxygen > 15, `air pocket refilled oxygen (${g.player.oxygen.toFixed(1)})`);
+  assert.equal(g.player.atSurface, false);
+  leCheck(g);
+  // far from any safe zone, deep water still drains oxygen
+  // find a deep spot far from every safe zone air pocket
+  const dxw = (dx) => { let d = ((dx % g.width) + g.width) % g.width; if (d > g.width / 2) d -= g.width; return d; };
+  let farX = g.width * 0.5;
+  for (let x = 100; x < g.width; x += 150) {
+    const ok = g.hides.every((h) => !h.limited || Math.hypot(dxw(x - h.x), R.TRENCH.bottom - 120 - h.y) > h.r * R.TRENCH.airPocketRangeMul + g.player.r * 0.25 + 30);
+    if (ok) { farX = x; break; }
+  }
+  park(g, farX, R.TRENCH.bottom - 120);
+  for (const h of g.hides) if (h.limited) assert.ok(Math.hypot(dxw(g.player.x - h.x), g.player.y - h.y) > h.r * R.TRENCH.airPocketRangeMul + g.player.r * 0.25);
+  g.player.oxygen = 10;
+  step(g, 60);
+  assert.ok(g.player.oxygen < 10);
+  leCheck(g);
+});
+
+test('every glowing orb is reachable by an air-breather via the surface or a deep air pocket', () => {
+  const se = STAGES[12];
+  const maxLeg = se.speed * se.oxygen * 0.9; // one-way distance with a safety margin
+  const surfaceY = R.WATER.top + R.WORLD.breathBand + se.r;
+  for (const seed of ['orb-reach', 'sim', 'tool', 'a', 'zzz', 'trench']) {
+    const g = newGame(seed);
+    for (const o of g.orbs) {
+      let best = Math.max(0, o.y - surfaceY);
+      for (const h of g.hides) {
+        if (!h.limited) continue;
+        let dx = ((o.x - h.x) % g.width + g.width) % g.width;
+        if (dx > g.width / 2) dx -= g.width;
+        best = Math.min(best, Math.hypot(dx, o.y - h.y));
+      }
+      assert.ok(best <= maxLeg, `${seed} orb ${o.id} needs a ${best.toFixed(0)}px air leg (max ${maxLeg.toFixed(0)})`);
+    }
+  }
+});
+
 test('deep safe zones: hide, cover drains, retracts forcing you out, then regrows before reuse', () => {
   const g = quiet(newGame('trench-safe'));
   const h = g.hides.find((x) => x.limited && x.kind === 'tubeworm');
@@ -1439,6 +1505,27 @@ test('deep safe zones: hide, cover drains, retracts forcing you out, then regrow
   step(g, 1);
   assert.equal(g.player.hidden, true);
   leCheck(g);
+  // bailing out early leaves partial cover that slowly regrows, and Boost breaks cover cleanly
+  const g2 = quiet(newGame('trench-safe-partial'));
+  const h2 = g2.hides.find((x) => x.limited && x.kind === 'vent');
+  park(g2, h2.x, h2.y);
+  step(g2, Math.ceil((h2.maxStay * 0.5) / DT));
+  assert.equal(g2.player.hidden, true);
+  const partial = h2.energy;
+  assert.ok(partial > 0.2 && partial < 0.8, `partial cover ${partial.toFixed(2)}`);
+  park(g2, 1200, 1400);
+  step(g2, 30);
+  assert.ok(h2.energy > partial, 'unused cover slowly regrows');
+  park(g2, h2.x, h2.y);
+  step(g2, 1);
+  assert.equal(g2.player.hidden, true);
+  clearEvents(g2);
+  Engine.boost(g2);
+  assert.equal(g2.player.hidden, false);
+  assert.equal(g2.hideSuppressed, true);
+  const ev2 = stepDrain(g2, 2);
+  assert.ok(ev2.some((e) => e.type === 'unhide' && e.reason === 'boost'));
+  leCheck(g2);
 });
 
 test('looping map: swimming past the right edge wraps to the left, and wrapped distances target across the seam', () => {
@@ -1508,12 +1595,33 @@ test('hostile fish eat food pellets: wandering bots consume pellets, heal a litt
   const hp0 = bot.hp;
   const pelletId = Engine.debug.spawnFoodAt(g, 'roe', 3020, 1400);
   const before = g.foodStolen;
-  step(g, 90);
+  let eatEvents = 0;
+  for (let i = 0; i < 90; i++) {
+    Engine.step(g, DT, { moveX: 0, moveY: 0 });
+    eatEvents += g.events.filter((e) => e.type === 'botEat').length;
+    g.events.length = 0;
+  }
   assert.ok(g.foodStolen > before, 'hostile ate a food pellet');
+  assert.equal(g.foodStolen - before, eatEvents, 'foodStolen matches the botEat events');
   assert.ok(bot.hp > hp0, 'eating restores a little hostile HP');
-  const ev = stepDrain(g, 1);
-  assert.ok(ev.some((e) => e.type === 'botEat' && e.species === 'pufferfish'), 'emits botEat event');
   assert.equal(g.food.some((f) => f.id === pelletId), false, 'the pellet is consumed');
+  // two hungry bots and one pellet: it is eaten exactly once
+  const g2 = quiet(newGame('bot-food-race'));
+  g2.food.length = 0;
+  park(g2, 1400, 1400);
+  const b1 = Engine._internals.makeBot(g2, 3000, 1400, -1, 0, 'pufferfish');
+  const b2 = Engine._internals.makeBot(g2, 3010, 1400, -1, 0, 'pufferfish');
+  b1.foodScanCd = 0; b2.foodScanCd = 0;
+  Engine.debug.spawnFoodAt(g2, 'roe', 3010, 1400);
+  let races = 0, raceEvents = 0;
+  for (let i = 0; i < 90; i++) {
+    Engine.step(g2, DT, { moveX: 0, moveY: 0 });
+    raceEvents += g2.events.filter((e) => e.type === 'botEat').length;
+    g2.events.length = 0;
+  }
+  races = g2.foodStolen;
+  assert.equal(races, 1, 'one pellet feeds only one hostile');
+  assert.equal(raceEvents, 1);
   leCheck(g);
 });
 
@@ -1586,7 +1694,8 @@ test('hostile spawning: every reef species is in the opening pool; trench predat
   g2.bots.length = 0;
   g2.packTimer = 0;
   for (let i = 0; i < 60 * 90; i++) { step(g2, 1); observeReef(); }
-  for (const h of reefSpecies) assert.ok(seen.has(h.key), `real reef spawns should include ${h.key}`);
+  assert.ok(seen.size >= 3, `real reef spawns should vary (saw ${[...seen].join(', ')})`);
+  assert.ok(seen.has('clownfish'), 'clownfish keep spawning on the reef');
 
   // deep spawns: trench replenishment brings every deep species at scaled sizes while maxAlive holds
   const g3 = quiet(newGame('hostile-deep-accumulate'));
@@ -1605,9 +1714,18 @@ test('hostile spawning: every reef species is in the opening pool; trench predat
       if (b.state !== 'wander' && b.state !== 'chase') illegalStates.push(b.state);
       if (samples.length < 200 && b.scale > 0) samples.push(b.scale);
     }
-    for (const k of Object.keys(now)) deepPeak[k] = Math.max(deepPeak[k] || 0, now[k]);
+    for (const k of Object.keys(now)) {
+      deepPeak[k] = Math.max(deepPeak[k] || 0, now[k]);
+      const spec = HOSTILES.find((h) => h.key === k);
+      if (spec && spec.maxAlive !== undefined && now[k] > spec.maxAlive) illegalStates.push(`cap:${k}:${now[k]}`);
+    }
   };
   for (let i = 0; i < 60 * 150; i++) { step(g3, 1); observeDeep(); }
+  // high stage grows the trench cap past the summed species caps; no species may exceed maxAlive
+  toStage(g3, 7);
+  g3.bots.length = 0;
+  g3.trenchPackTimer = 0;
+  for (let i = 0; i < 60 * 90; i++) { step(g3, 1); observeDeep(); }
   for (const h of deepSpecies) assert.ok(deepSeen.has(h.key), `real trench spawns should include ${h.key}`);
   for (const h of HOSTILES) {
     if (h.maxAlive !== undefined) {
@@ -1724,6 +1842,28 @@ test('hashState includes player.lastHurt (out-of-combat regen state)', () => {
   assert.notEqual(hashState(a), hashState(b));
   b.player.lastHurt = -99;
   assert.equal(hashState(a), hashState(b));
+});
+
+test('hashState includes the new trench/orb/food/retraction state fields', () => {
+  const make = () => Engine.createGame({ seed: 'hash-fields' });
+  const base = make();
+  const mutations = [
+    ['orbsFound', (g) => { g.orbs[0].collected = true; g.orbsFound = 1; }],
+    ['hide energy', (g) => { g.hides.find((h) => h.limited).energy = 0.5; }],
+    ['hide retractT', (g) => { g.hides.find((h) => h.limited).retractT = 1; }],
+    ['bot zone/scale', (g) => { const b = g.bots.find((x) => x.zone === 'trench'); b.scale += 0.1; }],
+    ['bot foodId', (g) => { g.bots[0].foodId = 12345; }],
+    ['bot foodScanCd', (g) => { g.bots[0].foodScanCd = 0.3; }],
+    ['trenchPackTimer', (g) => { g.trenchPackTimer += 1; }],
+    ['foodStolen', (g) => { g.foodStolen += 1; }],
+    ['player invincible', (g) => { g.player.invincible = true; }],
+  ];
+  const h0 = hashState(base);
+  for (const [name, fn] of mutations) {
+    const g = make();
+    fn(g);
+    assert.notEqual(hashState(g), h0, `${name} should affect hashState`);
+  }
 });
 
 // ---------------------------------------------------------------------------

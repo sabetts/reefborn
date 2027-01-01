@@ -62,7 +62,7 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   dark and deep. Huge deep-sea predators prowl there — **Viperfish** (fast lungers),
   **Anglerfish** (armored ambushers with a glowing lure), **Gulper Eels** (frenzied brutes)
   and **Goblin Sharks** (elite hunters) — and they spawn bigger and stronger the deeper you go
-  (up to ~2.8× size, HP, damage and XP near the floor). They stay in the trench; the reef's
+  (up to ~2.8× size, ~3.6× HP, ~2× damage and ~3.4× XP near the floor). They stay in the trench; the reef's
   shallow hostiles stay above it.
 - **Glowing Orbs** — 8 bright orbs pulse at different depths and around the whole loop of the
   trench. Touch one to collect it and unlock one more Multiply slot; the HUD orb counter shows
@@ -72,8 +72,10 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
 - **Deep-sea safe zones** — the trench has 8 themed boltholes: giant **tube worms**, glowing
   **vent gardens** and branching **glass sponges**. Hide in one for a breather while it fits
   your animal, but its cover slowly retracts (you can see the shrinking meter) and then forces
-  you out; it takes several seconds to regrow before you can use it again. The reef's 13
-  seaweed/anemone spots are unlimited, but the deep ones keep you moving.
+  you out; it takes several seconds to regrow before you can use it again. They also trap
+  **breathable bubbles**: air-breathers (even a Sea Eagle too big to hide) refill oxygen near a
+  live zone, making the deepest glowing orbs reachable by hopping between air pockets. The
+  reef's 13 seaweed/anemone spots are unlimited, but the deep ones keep you moving.
 - **Hungry hostiles & food scarcity** — hostile fish also graze on loose water food pellets
   (plankton, roe, golden roe and dropped drumsticks) when they are not chasing you. Each pellet
   they swallow heals them a little and leaves fewer snacks for you, so the reef's food supply
@@ -197,10 +199,10 @@ npm run screenshots                                         # regenerate the REA
   `?debug=1` behave the same as locally).
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-It runs 17 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+It runs 18 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
-`test-results/screenshots/`. Unit suites: 57 engine tests, 9 build-guard tests, 10 tool tests.
+`test-results/screenshots/`. Unit suites: 61 engine tests, 9 build-guard tests, 10 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
@@ -212,10 +214,11 @@ safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
   <img src="docs/screenshots/blood-moon.jpg" alt="A Flying Fish school soaring through the red Blood Moon sky" width="49%">
 </p>
 <p align="center">
+  <img src="docs/screenshots/trench.jpg" alt="The dark Mariana Trench with a glowing orb, bioluminescence and a deep-sea predator" width="49%">
   <img src="docs/screenshots/mobile.jpg" alt="Reefborn on a phone: Sea Turtles eating fruit on an island" width="300">
 </p>
 
-All four images are captured from the built game itself: `npm run screenshots` runs
+All five images are captured from the built game itself: `npm run screenshots` runs
 `tools/screenshots.mjs` (Playwright + the `?debug=1` hooks with fixed seeds) and rewrites
 `docs/screenshots/`.
 
@@ -240,10 +243,11 @@ All four images are captured from the built game itself: `npm run screenshots` r
 
 ## Balance snapshot
 
-`npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): 8/10 seeded games
-reach the Sea Eagle, median win about 2 min 10 s (range ~1:34–2:25), 0 invariant problems on the
-looping reef + trench with the ten hostile species active, trench depth scaling, retracting safe
-zones, food-grazing hostiles and the three-charge Boost bank. Because Multiply starts locked
-until orbs are found and evolving scatters helpers, the autopilot rarely banks a school in these
-runs; the two losses are overwhelmed on the opening reef. A careless or idle player is still
-overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".
+`npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): 10/10 seeded games
+reach the Sea Eagle, median win about 2 min 24 s (range ~1:34–2:52), 0 invariant problems on the
+looping reef + trench with the ten hostile species active, trench depth scaling, retracting deep
+air-pocket safe zones, food-grazing hostiles and the three-charge Boost bank. Because Multiply
+starts locked until orbs are found and evolving scatters helpers, the autopilot only detours for
+glowing orbs after stage 9 and rarely banks a large school in these runs. A careless or idle
+player is still overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of
+air".
