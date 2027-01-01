@@ -81,7 +81,7 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
     'Clownfish', 'Pufferfish', 'Sea Turtle', 'Jellyfish', 'Barracuda', 'Stonefish', 'Shark',
     'Electric Eel', 'Orca', 'Narwhal', 'Beluga', 'Flying Fish', 'Sea Eagle',
   ]);
-  await expect(page.locator('.rule')).toHaveCount(8);
+  await expect(page.locator('.rule')).toHaveCount(9);
   // portraits actually painted
   const painted = await page.evaluate(() => {
     const canvases = [...document.querySelectorAll('.path-item canvas')];
@@ -124,15 +124,21 @@ test('start screen: cartoon title, 13 creatures shown, rules, and the Dive in bu
   }
 });
 
-test('wide reef: 4800×2400 world with scaled content and varied ambient sea life', async ({ page }, testInfo) => {
+test('wide reef: 4800×5600 looping world with Mariana Trench, orbs and ambient sea life', async ({ page }, testInfo) => {
   await boot(page);
   const s = await state(page);
   expect(s.width).toBe(4800);
-  expect(s.height).toBe(2400);
+  expect(s.height).toBe(5600);
+  expect(s.trenchTop).toBe(2400);
   expect(s.player.x).toBe(2400);
   expect(s.islands.length).toBe(4);
-  expect(s.hides.length).toBe(13);
+  expect(s.hides.length).toBe(21);
   expect(s.hides.filter((h) => h.kind === 'seaweed')).toHaveLength(5);
+  expect(s.hides.filter((h) => h.limited)).toHaveLength(8);
+  expect(s.hides.filter((h) => h.limited).every((h) => h.y > 2400)).toBe(true);
+  expect(s.orbs.length).toBe(8);
+  expect(s.orbs.every((o) => o.y > 2400)).toBe(true);
+  expect(s.trenchBots).toBeGreaterThanOrEqual(14);
   // harmless reef wildlife of several species swims around the world
   const species = s.ambient.species;
   for (const name of ['sardine', 'bluetang', 'yellowtang', 'angelfish', 'butterflyfish', 'seahorse', 'manta', 'jelly']) {
@@ -159,7 +165,9 @@ test('Dive in: HUD is on screen, readable and correctly sized on this viewport',
   await expect(page.locator('#stageStep')).toHaveText(/^(Stage )?1\/13$/);
   await expect(page.locator('#hpText')).toHaveText('34 / 34');
   await expect(page.locator('#xpText')).toHaveText('0 / 26');
-  await expect(page.locator('#schoolText')).toHaveText('School 1/9');
+  await expect(page.locator('#schoolText')).toHaveText('School 1/1');
+  await expect(page.locator('#orbText')).toHaveText('Orbs 0/8');
+  await expect(page.locator('#orbChip')).toBeVisible();
   await expect(page.locator('#btnEvolve')).toBeDisabled();
   await expect(page.locator('#btnMultiply')).toBeDisabled();
   await expect(page.locator('#btnBoost')).toBeEnabled();
@@ -169,7 +177,7 @@ test('Dive in: HUD is on screen, readable and correctly sized on this viewport',
   await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Pufferfish/);
   // every interactive control sits inside the viewport and is at least 40px tall (thumb friendly)
   const vp = page.viewportSize();
-  for (const sel of ['#btnBoost', '#btnEvolve', '#btnMultiply', '#btnPause', '#btnMute', '.status-card', '#schoolChip']) {
+  for (const sel of ['#btnBoost', '#btnEvolve', '#btnMultiply', '#btnPause', '#btnMute', '.status-card', '#schoolChip', '#orbChip']) {
     const box = await page.locator(sel).boundingBox();
     expect(box, sel + ' should have a box').toBeTruthy();
     expect(box.x, sel + ' left').toBeGreaterThanOrEqual(-0.5);
@@ -223,7 +231,8 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#sparkCount')).toHaveText('1');
   await expect(page.locator('#sparkBadge')).toHaveClass(/has/);
   await expect(page.locator('#btnEvolve')).toBeEnabled();
-  await expect(page.locator('#btnMultiply')).toBeEnabled();
+  await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#multiplySub')).toContainText(/Find a glowing orb/i);
   await expect(page.locator('#btnEvolve')).toHaveClass(/ready/);
   await expect(page.locator('#toast')).toContainText(/Spark earned/);
   await shot(page, testInfo, 'spark-ready');
@@ -235,16 +244,23 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#stageName')).toHaveText('Pufferfish');
   await expect(page.locator('#btnEvolve')).toBeDisabled();
   await expect(page.locator('#btnEvolve')).toHaveAttribute('aria-label', /Evolve into Sea Turtle/);
-  // multiply via the button
+  // multiply stays locked without an orb even with a banked Spark
   await page.evaluate((n) => window.__reefborn.addXp(n), s.xpMax);
+  await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#multiplySub')).toContainText(/Find a glowing orb/i);
+  // collecting a glowing orb unlocks one copy slot; then Multiply works via the button
+  await page.evaluate(() => window.__reefborn.collectOrb(0));
+  await expect(page.locator('#orbText')).toHaveText('Orbs 1/8');
+  await expect(page.locator('#schoolText')).toHaveText('School 1/2');
   await expect(page.locator('#btnMultiply')).toBeEnabled();
   await press(page, '#btnMultiply');
   await page.waitForTimeout(120);
   s = await state(page);
   expect(s.allies).toBe(1);
   expect(s.clonesMade).toBe(1);
-  await expect(page.locator('#schoolText')).toHaveText('School 2/9');
+  await expect(page.locator('#schoolText')).toHaveText('School 2/2');
   await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#multiplySub')).toContainText(/Find another glowing orb/i);
   await expect(page.locator('#btnBoost')).toBeEnabled();
   // boost: click (mobile) / Space key (desktop) → dash, spends a charge, starts recharging
   if (testInfo.project.name === 'desktop') await page.keyboard.press('Space');
@@ -296,6 +312,94 @@ test('boost button is a circle with a three-segment charge ring and banks up to 
   await expect(page.locator('#btnBoost')).toBeDisabled();
 });
 
+test('Mariana Trench: orbs unlock Multiply, safe zones retract, deep fish scale up and the map loops', async ({ page, context }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.setInvincible(true); });
+  // Multiply starts locked even with a spark banked
+  await page.evaluate(() => window.__reefborn.addSpark(1));
+  await expect(page.locator('#btnMultiply')).toBeDisabled();
+  await expect(page.locator('#multiplySub')).toContainText(/Find a glowing orb/i);
+  // touch the first glowing orb in the trench
+  const orb = (await state(page)).orbs[0];
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [orb.x, orb.y]);
+  await page.waitForFunction(() => window.__reefborn.state().orbsFound === 1);
+  await expect(page.locator('#orbText')).toHaveText('Orbs 1/8');
+  await expect(page.locator('#schoolText')).toHaveText('School 1/2');
+  await expect(page.locator('#btnMultiply')).toBeEnabled();
+  await expect(page.locator('#toast')).toContainText(/Glowing Orb/i);
+  await press(page, '#btnMultiply');
+  await page.waitForTimeout(100);
+  expect((await state(page)).allies).toBe(1);
+  await expect(page.locator('#schoolText')).toHaveText('School 2/2');
+  await shot(page, testInfo, 'orb-trench');
+  // a deep safe zone hides briefly, then retracts and forces you to keep swimming
+  const zone = (await state(page)).hides.find((h) => h.limited && h.kind === 'sponge');
+  await page.evaluate(([x, y]) => window.__reefborn.teleport(x, y), [zone.x, zone.y]);
+  await page.waitForFunction(() => window.__reefborn.state().hidden === true);
+  await page.waitForFunction(() => window.__reefborn.state().hidden === false, null, { timeout: 7000 });
+  const zs = await state(page);
+  const zNow = zs.hides.find((h) => h.id === zone.id);
+  expect(zNow.energy).toBe(0);
+  expect(zNow.retractT).toBeGreaterThan(0);
+  await expect(page.locator('#toast')).toContainText(/retracts/i);
+  // deep predators get bigger and tougher the deeper they spawn
+  const trenchTop = (await state(page)).trenchTop;
+  const height = (await state(page)).height;
+  await page.evaluate(([y]) => window.__reefborn.teleport(1200, y), [trenchTop + 220]);
+  const shallowId = await page.evaluate(() => window.__reefborn.spawnHostile('viperfish', 240, 0));
+  let s = await state(page);
+  const shallow = s.botsDetail.find((b) => b.id === shallowId);
+  expect(shallow.zone).toBe('trench');
+  await page.evaluate(([y]) => window.__reefborn.teleport(1200, y), [height - 240]);
+  const deepId = await page.evaluate(() => window.__reefborn.spawnHostile('viperfish', 240, 0));
+  s = await state(page);
+  const deep = s.botsDetail.find((b) => b.id === deepId);
+  expect(deep.zone).toBe('trench');
+  expect(deep.scale).toBeGreaterThan(shallow.scale * 1.25);
+  expect(deep.r).toBeGreaterThan(shallow.r);
+  expect(deep.maxHp).toBeGreaterThan(shallow.maxHp);
+  await page.waitForTimeout(250);
+  await shot(page, testInfo, 'trench');
+  // the map loops left-to-right: swim past the right edge and reappear on the left
+  await page.evaluate(() => window.__reefborn.teleport(4770, 1400));
+  if (testInfo.project.name === 'desktop') {
+    await page.keyboard.down('KeyD');
+    await page.waitForTimeout(450);
+    await page.keyboard.up('KeyD');
+  } else {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 560, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 195, y: 560, id: 1 }] });
+    await page.waitForTimeout(450);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await page.waitForTimeout(120);
+  const wrapped = (await state(page)).player.x;
+  expect(wrapped).toBeGreaterThanOrEqual(0);
+  expect(wrapped).toBeLessThan(300);
+});
+
+test('hostile fish eat food pellets in the water', async ({ page }) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => {
+    const r = window.__reefborn;
+    r.clearBots();
+    r.setInvincible(true);
+    r.teleport(1200, 1400);
+  });
+  await page.waitForTimeout(80);
+  const beforeStolen = (await state(page)).foodStolen;
+  await page.evaluate(() => {
+    const r = window.__reefborn;
+    r.spawnHostile('pufferfish', 700, 0);
+    r.spawnFoodAt('roe', 725, 0);
+  });
+  await page.waitForFunction((n) => window.__reefborn.state().foodStolen > n, beforeStolen, { timeout: 5000 });
+  expect((await state(page)).foodStolen).toBeGreaterThan(beforeStolen);
+});
+
 test('hostiles: varied species spawn, and evolving scatters the whole school of helpers', async ({ page }, testInfo) => {
   await boot(page);
   await startRun(page);
@@ -305,11 +409,12 @@ test('hostiles: varied species spawn, and evolving scatters the whole school of 
     r.setInvincible(true);
     r.teleport(1200, 1400);
     r.addSpark(4);
+    r.collectOrb(0); r.collectOrb(1); r.collectOrb(2);
     r.multiply(); r.multiply(); r.multiply();
   });
   let s = await state(page);
   expect(s.allies).toBe(3);
-  await expect(page.locator('#schoolText')).toHaveText('School 4/9');
+  await expect(page.locator('#schoolText')).toHaveText('School 4/4');
   // every hostile species can be present at once and reports its own name/size
   await page.evaluate(() => {
     const r = window.__reefborn;
@@ -327,7 +432,8 @@ test('hostiles: varied species spawn, and evolving scatters the whole school of 
   expect(s.stageName).toBe('Pufferfish');
   expect(s.allies).toBe(0);
   expect(s.alliesLost).toBeGreaterThanOrEqual(3);
-  await expect(page.locator('#schoolText')).toHaveText('School 1/9');
+  await expect(page.locator('#schoolText')).toHaveText('School 1/4');
+  await expect(page.locator('#orbText')).toHaveText('Orbs 3/8');
   await expect(page.locator('#toast')).toContainText(/helpers scatter/i);
 });
 
@@ -559,7 +665,7 @@ test('air: oxygen bar, surfacing, sky flight, victory, keep swimming, defeat and
   await page.evaluate(() => { const r = window.__reefborn; r.addSpark(1); r.evolve(); });
   await page.waitForFunction(() => window.__reefborn.state().screen === 'victory');
   await expect(page.locator('#overlayTitle')).toHaveText('Apex of the Reef!');
-  await expect(page.locator('.stat')).toHaveCount(6);
+  await expect(page.locator('.stat')).toHaveCount(7);
   await expect(page.locator('#overlayPanel')).toContainText('Sea Eagle');
   await expect(page.locator('#btnEvolve')).toBeDisabled();
   await shot(page, testInfo, 'victory');

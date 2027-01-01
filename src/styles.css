@@ -322,6 +322,26 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   font-variant-numeric: tabular-nums;
 }
 .school-chip svg { width: 19px; height: 19px; color: #ffd166; filter: drop-shadow(0 1.5px 0 rgba(3, 26, 46, 0.8)); }
+.orb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #123b5c, #081f38);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink-deep), inset 0 2px 0 rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #d8f6ff;
+  text-shadow: 0 1.5px 0 rgba(3, 26, 46, 0.8);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.orb-chip svg { width: 17px; height: 17px; color: #7fe8ff; filter: drop-shadow(0 0 5px rgba(90, 230, 255, 0.8)); }
+.orb-chip.has { background: linear-gradient(180deg, #1c6d8f, #0d3f68); color: #fff6b8; box-shadow: 0 4px 0 var(--ink-deep), 0 0 14px rgba(110, 235, 255, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.2); }
+.orb-chip.has svg { color: #fff3a0; }
 
 .stealth-chip {
   display: none;
@@ -997,7 +1017,7 @@ kbd {
   .action-btn.boost .action-sub { max-width: 60px; font-size: 7.5px; }
   .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
-  .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
+  .school-chip, .stealth-chip, .orb-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
   .moon-sub { font-size: 9.5px; }
@@ -1069,7 +1089,7 @@ kbd {
   .action-btn.boost .action-icon { width: 22px; height: 22px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 14px; height: 14px; }
   .action-btn > .boost-ring { inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); }
-  .school-chip, .stealth-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
+  .school-chip, .stealth-chip, .orb-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
   /* dock the toast under the status card so it covers neither the card nor the fish */
   .toast {
     position: absolute;

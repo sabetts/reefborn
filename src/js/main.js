@@ -34,6 +34,8 @@
     btnPause: $('btnPause'),
     schoolChip: $('schoolChip'),
     schoolText: $('schoolText'),
+    orbChip: $('orbChip'),
+    orbText: $('orbText'),
     stealthChip: $('stealthChip'),
     moonChip: $('moonChip'),
     moonTime: $('moonTime'),
@@ -70,6 +72,7 @@
     bots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></svg>',
     tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="8" r="5.4" fill="currentColor"/><circle cx="6.8" cy="11.6" r="3.6" fill="currentColor"/><circle cx="17.2" cy="11.6" r="3.6" fill="currentColor"/></svg>',
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>',
+    orb: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.2" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".65"/></svg>',
   };
 
   // ---------------------------------------------------------------------------
@@ -213,8 +216,9 @@
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by defeated hostiles!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Evolving scatters your copies, so Multiply again afterwards. Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks and fight beside you — until you evolve into a new form.</span></div>
-        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy; each orb lets you Multiply one more time. Copies follow you and fight beside you — until you evolve into a new form.</span></div>
+        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Deep-sea <b>tube worms, vents and glass sponges</b> are safe zones too — but their cover retracts after a short breather, so keep swimming! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico red">${ICON.orb}</span><span><b>The Mariana Trench</b> lies below the reef: dark water, looping left-to-right with no edges, huge fish that grow deadlier the deeper you go — and <b>glowing orbs</b> hidden at every depth.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
         <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild reef hostiles</b> are everywhere from the start: swarming clownfish, spiky pufferfish, stinging jellyfish, lunging barracuda, ambushing stonefish and elite sharks!</span></div>
@@ -246,6 +250,7 @@
       ['Sparks earned', String(g.sparksEarned)],
       ['Snacks munched', String(g.foodEaten)],
       ['Hostiles outswum', String(g.botKills)],
+      ['Glowing orbs', g.orbsFound + '/' + R.TRENCH.orbs.count],
       ['School size', (g.allies.length + 1) + ' fish'],
     ];
     return '<div class="stats">' + items.map((it) => `<div class="stat"><div class="stat-value">${esc(it[1])}</div><div class="stat-label">${esc(it[0])}</div></div>`).join('') + '</div>';
@@ -284,7 +289,7 @@
       ${app.lastRunWasBest ? '<div class="new-best">New best run!</div>' : ''}
       ${statsHtml(g)}
       <div class="btn-row"><button class="btn" type="button" data-primary data-action="play-again">Try again</button></div>
-      <p class="mini-note">Fun tip: evolve early, bring some copies along, and hide in the anemones for a sneaky Boost surprise!</p>
+      <p class="mini-note">Fun tip: dive into the Mariana Trench for glowing orbs — each one unlocks another copy for Multiply — and use deep safe zones for a quick breather!</p>
     `;
   }
 
@@ -382,6 +387,7 @@
     let msg = 'Not yet!';
     if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
     else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Keep swimming!`;
+    else if (reason === 'orb-locked') msg = 'Multiply is locked — find a glowing orb in the Mariana Trench!';
     else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
     else if (reason === 'cooldown') msg = 'Boost is recharging — no boosts stored yet!';
     toast(msg, 1800, 'warn');
@@ -458,6 +464,8 @@
       case 'sea': return 'splash';
       case 'hideTooBig': return 'deny';
       case 'hide': return 'hide';
+      case 'orb': return 'spark';
+      case 'zoneRetract': return 'deny';
       case 'moonStart': return 'moonStart';
       case 'moonEnd': return 'moonEnd';
       case 'boost': return ev.ambush ? 'ambush' : 'boost';
@@ -488,10 +496,20 @@
         break;
       }
       case 'clone':
-        toast(`A copy of you joins the school (${ev.count}/${MAX_SCHOOL})`, 1600);
+        toast(`A copy of you joins the school (${ev.count}/${ev.slots || MAX_SCHOOL})`, 1600);
+        break;
+      case 'orb':
+        toast(ev.slots >= MAX_SCHOOL
+          ? `Glowing Orb! Multiply fully unlocked (${ev.count}/${ev.max})!`
+          : `Glowing Orb! Multiply unlocked: +1 copy slot (${ev.count}/${ev.max})`, 3000, 'gold');
         break;
       case 'hide':
-        toast('Hidden! Hostiles cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        toast(ev.limited
+          ? 'Safe zone! Catch your breath — its cover will retract soon!'
+          : 'Hidden! Hostiles cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        break;
+      case 'zoneRetract':
+        toast('The safe zone retracts — keep swimming!', 2400, 'warn');
         break;
       case 'moonStart':
         toast('Blood Moon! Drumsticks give ×2 XP and you swim 10% faster for 4:00!', 3600, 'moon');
@@ -505,7 +523,9 @@
           app.lastTooBigToast = now;
           const msg = ev.kind === 'seaweed'
             ? 'Too big even for this seaweed patch! Only smaller animals fit here.'
-            : 'Too big for this anemone! Try a big seaweed patch — if you fit!';
+            : ev.kind === 'anemone'
+              ? 'Too big for this anemone! Try a big seaweed patch — if you fit!'
+              : `Too big for this ${ev.kind === 'tubeworm' ? 'tube worm cluster' : ev.kind === 'vent' ? 'vent garden' : 'glass sponge'}! Find a bigger safe zone.`;
           toast(msg, 2400, 'warn');
         }
         break;
@@ -638,8 +658,11 @@
     setClass(els.sparkBadge, 'sparkBadge', 'has', sparks > 0);
     setClass(els.statusCard, 'statusCard', 'has-spark', sparks > 0);
 
-    // School + stealth + Blood Moon chips
-    setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (MAX_SCHOOL + 1));
+    // School + orbs + stealth + Blood Moon chips
+    const slots = Math.min(MAX_SCHOOL, g.orbsFound);
+    setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (slots + 1));
+    setText(els.orbText, 'orbs', 'Orbs ' + g.orbsFound + '/' + R.TRENCH.orbs.count);
+    setClass(els.orbChip, 'orbChip', 'has', g.orbsFound > 0);
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
     setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);
     if (g.bloodMoon) setText(els.moonTime, 'moonTime', fmtTime(Math.ceil(g.moonLeft)));
@@ -651,11 +674,21 @@
     setText(els.evolveSub, 'evolveSub', next ? `${next.power} · ${next.name}` : 'Apex reached!');
     setAttr(els.btnEvolve, 'evolveAria', 'aria-label', next ? `Evolve into ${next.name}: ${next.blurb}` : 'Already at the final form, the Sea Eagle');
 
-    // Multiply button
-    const canMultiply = g.allies.length < MAX_SCHOOL && sparks > 0;
+    // Multiply button (locked until glowing orbs unlock copy slots)
+    const canMultiply = g.allies.length < MAX_SCHOOL && g.allies.length < slots && sparks > 0;
     setDisabled(els.btnMultiply, 'multiplyDisabled', !canMultiply);
     setClass(els.btnMultiply, 'btnMultiply', 'ready', canMultiply);
-    setText(els.multiplySub, 'multiplySub', g.allies.length >= MAX_SCHOOL ? `School full (${MAX_SCHOOL} copies)` : '+1 copy · 1 ✦');
+    let multiplySub = '+1 copy · 1 ✦';
+    if (g.allies.length >= MAX_SCHOOL) multiplySub = `School full (${MAX_SCHOOL} copies)`;
+    else if (g.allies.length >= slots) multiplySub = g.orbsFound > 0 ? 'Find another glowing orb' : 'Find a glowing orb in the trench';
+    setText(els.multiplySub, 'multiplySub', multiplySub);
+    setAttr(els.btnMultiply, 'aria-label', canMultiply
+      ? 'Multiply: add a copy of yourself'
+      : g.allies.length >= MAX_SCHOOL
+        ? 'Multiply: school is full'
+        : g.allies.length >= slots
+          ? 'Multiply locked: find a glowing orb in the Mariana Trench'
+          : 'Multiply: needs an Evolution Spark');
 
     // Boost button: circular with a three-segment charge ring (stored boosts + next recharge)
     const boostMax = R.BOOST.maxCharges;
@@ -806,9 +839,11 @@
         const st = STAGES[g.stage];
         return {
           screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
-          width: g.width, height: g.height, ambient: renderer.ambientSummary(),
+          width: g.width, height: g.height, trenchTop: R.TRENCH.top, ambient: renderer.ambientSummary(),
           stage: g.stage, stageName: st.name, xp: g.xp, xpMax: g.xpMax, sparks: g.sparks, sparksEarned: g.sparksEarned,
-          hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, bots: g.bots.length, food: g.food.length,
+          hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, maxCopies: Math.min(MAX_SCHOOL, g.orbsFound),
+          orbsFound: g.orbsFound, orbs: g.orbs.map((o) => ({ id: o.id, x: o.x, y: o.y, r: o.r, collected: !!o.collected })),
+          bots: g.bots.length, trenchBots: g.bots.filter((b) => b.zone === 'trench').length, food: g.food.length, foodStolen: g.foodStolen,
           oxygen: g.player.oxygen, maxOxygen: st.breathes ? st.oxygen : 0, breathes: !!st.breathes, canFly: !!st.canFly,
           hidden: !!g.player.hidden, hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
@@ -816,11 +851,11 @@
           boostCharges: g.player.boostCharges, maxBoostCharges: R.BOOST.maxCharges,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
           onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
-          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),
+          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR, limited: !!h.limited, energy: h.energy, retractT: h.retractT, maxStay: h.maxStay })),
           islands: g.islands.map((i) => ({ id: i.id, x: Math.round(i.x), y: Math.round(i.y), r: i.r })),
           plants: g.plants.map((pl) => ({ id: pl.id, islandId: pl.islandId, kind: pl.kind, x: Math.round(pl.x), y: Math.round(pl.y) })),
           fruitsDetail: g.fruits.map((f) => ({ id: f.id, plantId: f.plantId, islandId: f.islandId, state: f.state, x: Math.round(f.x), y: Math.round(f.y), t: f.t })),
-          botsDetail: g.bots.map((b) => ({ id: b.id, species: b.species, name: R.hostileByKey(b.species).name, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, maxHp: b.maxHp, r: b.r, targetId: b.targetId, alertT: b.alertT })),
+          botsDetail: g.bots.map((b) => ({ id: b.id, species: b.species, name: R.hostileByKey(b.species).name, zone: b.zone, scale: b.scale, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, maxHp: b.maxHp, r: b.r, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
           foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost, totalXp: g.totalXp,
@@ -838,6 +873,7 @@
       spawnBotAt(x, y, wanderAngle, species) { return Engine.debug.spawnBot(app.game, x, y, wanderAngle, species); },
       spawnHostile(species, dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy, species); },
       growFruit(plantIndex) { const id = Engine.debug.growFruit(app.game, plantIndex === undefined ? 0 : plantIndex); drainEvents(); return id; },
+      collectOrb(index) { const n = Engine.debug.collectOrb(app.game, index === undefined ? 0 : index); drainEvents(); updateHud(true); return n; },
       startMoon() {
         const g = app.game;
         if (!g.bloodMoon) {

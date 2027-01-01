@@ -16,9 +16,12 @@
   // across the top (the surface / air). Winged stages can fly in the sky band and
   // must hold their breath when they dive; whale stages (Narwhal, Beluga) stay in
   // the water and must surface in the top water band to breathe.
+  // The map loops horizontally (x wraps with no left/right edge). Below the sunlit
+  // reef lies the deep, dark Mariana Trench (`R.TRENCH.top` to the bottom).
   R.WORLD = Object.freeze({
-    width: 4800, // twice as wide as tall: a long reef to explore
-    height: 2400,
+    width: 4800, // wraps left-to-right: a long looping reef to explore
+    height: 5600, // 2400 sunlit reef + 3200 deep Mariana Trench
+    reefBottom: 2400, // below this is trench darkness
     pad: 34,
     skyH: 300, // y < skyH is air (sky band)
     waterPad: 16, // water surface line sits just below the sky band
@@ -29,7 +32,7 @@
     top: R.WORLD.skyH + R.WORLD.waterPad, // top boundary for swimming creatures
     bottom: R.WORLD.height - R.WORLD.pad,
     cx: R.WORLD.width / 2,
-    cy: R.WORLD.skyH + (R.WORLD.height - R.WORLD.pad - R.WORLD.skyH) / 2,
+    cy: R.WORLD.skyH + (R.WORLD.reefBottom - R.WORLD.skyH) / 2,
   });
 
   R.FIXED_DT = 1 / 60;
@@ -211,6 +214,12 @@
     packDelay: 2.4,
     packFirstDelay: 6,
     spawnMinDist: 760,
+    // Hostiles graze on loose food pellets when wandering, creating scarcity.
+    foodSense: 250,
+    foodEatPad: 10,
+    foodScanInterval: 0.45,
+    foodHaste: 1.3,
+    foodHealFrac: 0.03,
   });
 
   /*
@@ -266,6 +275,31 @@
       chaseMul: 1.12, wanderMul: 0.6, xpBase: 30, xpPerStage: 7,
       armor: 0.9, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.35 }),
     }),
+    // --- Mariana Trench predators: bigger and nastier the deeper they spawn (R.TRENCH.scale) ---
+    Object.freeze({
+      key: 'viperfish', name: 'Viperfish', trench: true, unlockStage: 0, weight: 10, min: 1, max: 2, maxAlive: 8,
+      r: 26, speed: 238, hp: 66, dmg: 12, biteCd: 0.62, vision: 520,
+      chaseMul: 1.15, wanderMul: 0.55, xpBase: 26, xpPerStage: 6,
+      lunge: Object.freeze({ every: 2.2, time: 0.4, speedMul: 1.65, range: 340 }),
+    }),
+    Object.freeze({
+      key: 'anglerfish', name: 'Anglerfish', trench: true, unlockStage: 0, weight: 9, min: 1, max: 1, maxAlive: 6,
+      r: 32, speed: 104, hp: 124, dmg: 18, biteCd: 0.95, vision: 300,
+      chaseMul: 1.35, wanderMul: 0, xpBase: 34, xpPerStage: 8,
+      armor: 0.78, ambush: true,
+    }),
+    Object.freeze({
+      key: 'gulper', name: 'Gulper Eel', trench: true, unlockStage: 0, weight: 7, min: 1, max: 1, maxAlive: 5,
+      r: 38, speed: 150, hp: 190, dmg: 24, biteCd: 0.85, vision: 420,
+      chaseMul: 1.2, wanderMul: 0.45, xpBase: 46, xpPerStage: 10,
+      armor: 0.88, frenzy: Object.freeze({ hpFrac: 0.45, speedMul: 1.45 }),
+    }),
+    Object.freeze({
+      key: 'goblinshark', name: 'Goblin Shark', trench: true, unlockStage: 0, weight: 5, min: 1, max: 1, maxAlive: 4,
+      r: 44, speed: 208, hp: 300, dmg: 30, biteCd: 0.78, vision: 620,
+      chaseMul: 1.14, wanderMul: 0.55, xpBase: 64, xpPerStage: 14,
+      armor: 0.82, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.4 }),
+    }),
   ]);
 
   // Status effects applied to hostiles.
@@ -316,6 +350,43 @@
     startClear: 380,
     speedMul: 0.9,
     exitPad: 10, // hysteresis: once hidden, stay hidden until the centre is this far past the rim
+  });
+
+  // The Mariana Trench: dark, dangerous deep water below the sunlit reef. Predators
+  // spawn bigger and stronger the deeper they are (scale grows from scaleMin at the
+  // rim to scaleMax at the trench floor). Safe zones are giant tube worms, glass
+  // sponges and vent gardens; staying hidden drains their cover until their plumes
+  // retract, forcing you to keep swimming. Glowing Orbs each unlock one more copy
+  // that Multiply can create.
+  R.TRENCH = Object.freeze({
+    top: R.WORLD.reefBottom,
+    bottom: R.WORLD.height - R.WORLD.pad,
+    initialBots: 20,
+    baseCap: 18,
+    capPerStage: 2,
+    hardCap: 30,
+    packDelay: 3.8,
+    packFirstDelay: 6,
+    spawnMinDist: 720,
+    scaleMin: 1.0,
+    scaleMax: 2.8,
+    scaleCurve: 1.2,
+    foodShare: 0.28,
+    darkFull: 4300,
+    orbs: Object.freeze({
+      count: R.MAX_SCHOOL,
+      r: 23,
+      depthPadTop: 340,
+      depthPadBottom: 280,
+      guardCount: 2,
+    }),
+    safeZones: Object.freeze([
+      Object.freeze({ kind: 'tubeworm', r: 112, maxR: 46, count: 3, maxStay: 6, retractTime: 10, regenPerSec: 0.06 }),
+      Object.freeze({ kind: 'vent', r: 92, maxR: 36, count: 3, maxStay: 5, retractTime: 9, regenPerSec: 0.05 }),
+      Object.freeze({ kind: 'sponge', r: 74, maxR: 28, count: 2, maxStay: 4, retractTime: 8, regenPerSec: 0.08 }),
+    ]),
+    safeMargin: 160,
+    safeMinSpacing: 520,
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true
@@ -403,6 +474,18 @@
   /** Effective Boost cooldown for a stage (Barracuda's Swift shortens it). */
   R.boostCooldown = function (st) {
     return R.BOOST.cooldown * (st && st.boostCdMul ? st.boostCdMul : 1);
+  };
+  /** 0 at the reef/trench boundary, 1 at the trench floor. */
+  R.trenchDepthFrac = function (y) {
+    const T = R.TRENCH;
+    const f = (y - T.top) / Math.max(1, T.bottom - T.top);
+    return f < 0 ? 0 : f > 1 ? 1 : f;
+  };
+  /** Predator size/stat scale at depth y (1 in the reef, up to scaleMax at the floor). */
+  R.trenchScaleAt = function (y) {
+    const T = R.TRENCH;
+    if (y < T.top) return 1;
+    return T.scaleMin + (T.scaleMax - T.scaleMin) * Math.pow(R.trenchDepthFrac(y), T.scaleCurve);
   };
   R.foodXpAt = function (baseXp, stage, isAlly) {
     let xp = Math.max(1, Math.round(baseXp * (1 + R.XP_STAGE_SCALE * stage)));

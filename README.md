@@ -5,12 +5,13 @@
 ![Reefborn gameplay: a Beluga and two copies ambushing a clownfish pack between a kelp hiding spot and a fruit island](docs/screenshots/reef.jpg)
 
 A bright, cartoonish evolution-survival game that ships as **one dependency-free HTML file** —
-`dist/index.html` — and plays on desktop and mobile. Explore a wide **4800×2400** cartoon reef
-full of harmless sea life and varied hostile predators, starting as the weakest animal in the
-sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to **Evolve** into the next
-animal (each with its own ability) or **Multiply** to grow a school of copies, and climb all
-twelve evolutions to the **Sea Eagle**, apex of sky and sea. Evolving scatters your copies, so
-you rebuild your helpers after each new form.
+`dist/index.html` — and plays on desktop and mobile. Explore a wide **4800×5600** cartoon world
+that loops left-to-right with no side edges: a sunlit reef on top and the dark, dangerous
+**Mariana Trench** below, full of harmless sea life and varied hostile predators. Start as the
+weakest animal in the sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to
+**Evolve** into the next animal (each with its own ability), dive for **glowing orbs** to
+unlock **Multiply** slots, and climb all twelve evolutions to the **Sea Eagle**, apex of sky and
+sea. Evolving scatters your copies, so you rebuild your helpers after each new form.
 
 ```
 Clownfish → Pufferfish → Sea Turtle → Jellyfish → Barracuda → Stonefish → Shark
@@ -30,7 +31,7 @@ npm start          # builds, then serves dist/index.html on http://127.0.0.1:808
 |---|---|---|
 | Swim | `WASD` or arrow keys | Drag anywhere on the water (floating joystick) |
 | Evolve (1 ✦ Spark) | `E` or the **Evolve** button | **Evolve** button |
-| Multiply (1 ✦ Spark) | `Q` or the **Multiply** button | **Multiply** button |
+| Multiply (1 ✦ Spark + orb slot) | `Q` or the **Multiply** button | **Multiply** button |
 | Boost (dash + chomp) | `Space` or the **Boost** button | **Boost** button |
 | Pause | `P` / `Esc` or the pause button | pause button |
 | Sound on/off | `M` or the speaker button | speaker button |
@@ -44,18 +45,41 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   the sky band. Eating fills the XP bar; every full bar earns a **✦ Evolution Spark** (overflow
   rolls into the next bar, and sparks bank up).
 - **Evolve or Multiply** — spend a spark on **Evolve** (next animal, full heal, new ability and
-  bigger stats) or **Multiply** (a copy of your current animal that follows in formation, eats
-  and fights; up to 8 copies = a school of 9). Copies are a little less tough and get a reduced
-  share of food XP. **Evolving into a new form dismisses your whole army of helpers**, so copies
-  never carry over — Multiply again to rebuild your school.
-- **A living wide reef** — the playfield is twice as wide as it is tall (4800×2400), with
-  4 fruit islands and 13 hiding spots spread across it. Harmless reef animals swim around for
-  company and scatter out of your way: schooling **sardines**, **blue tangs**, **yellow tangs**,
-  **angelfish**, **butterflyfish**, **seahorses**, gentle **manta rays** and little pastel
-  **jellyfish**, plus seabirds overhead. They are decoration only — they cannot hurt you, and
-  you cannot eat or attack them.
-- **Wild reef hostiles** — the water is dangerous from the first splash: every hostile species
-  patrols the reef from stage 0, and the opening packs already include all of them. **Clownfish**
+  bigger stats). **Multiply starts locked at zero copies!** Each **glowing orb** you find in the
+  Mariana Trench unlocks one more copy slot for the rest of the run; then spend a spark to add a
+  copy of your current animal that follows in formation, eats and fights (up to 8 copies = a
+  school of 9). Copies are a little less tough and get a reduced share of food XP. **Evolving
+  into a new form dismisses your whole army of helpers**, so copies never carry over — Multiply
+  again to rebuild your school.
+- **A living, looping world** — the playfield is a 4800×5600 cylinder that wraps around
+  left-to-right (swim past the right edge and reappear on the left; there is no side wall). It
+  has 4 fruit islands, 13 reef hiding spots and 8 deep-sea safe zones. Harmless reef animals
+  swim around for company and scatter out of your way: schooling **sardines**, **blue tangs**,
+  **yellow tangs**, **angelfish**, **butterflyfish**, **seahorses**, gentle **manta rays** and
+  little pastel **jellyfish**, plus seabirds overhead. They are decoration only — they cannot
+  hurt you, and you cannot eat or attack them.
+- **The Mariana Trench** — below the sunlit reef (from y 2400 down to 5600) the water turns
+  dark and deep. Huge deep-sea predators prowl there — **Viperfish** (fast lungers),
+  **Anglerfish** (armored ambushers with a glowing lure), **Gulper Eels** (frenzied brutes)
+  and **Goblin Sharks** (elite hunters) — and they spawn bigger and stronger the deeper you go
+  (up to ~2.8× size, HP, damage and XP near the floor). They stay in the trench; the reef's
+  shallow hostiles stay above it.
+- **Glowing Orbs** — 8 bright orbs pulse at different depths and around the whole loop of the
+  trench. Touch one to collect it and unlock one more Multiply slot; the HUD orb counter shows
+  your progress (0/8). They are guarded by deep-sea packs, the water is dark, and the limited
+  safe zones make a single non-stop sweep nearly impossible — you have to retreat, regroup and
+  dive again for the deeper ones.
+- **Deep-sea safe zones** — the trench has 8 themed boltholes: giant **tube worms**, glowing
+  **vent gardens** and branching **glass sponges**. Hide in one for a breather while it fits
+  your animal, but its cover slowly retracts (you can see the shrinking meter) and then forces
+  you out; it takes several seconds to regrow before you can use it again. The reef's 13
+  seaweed/anemone spots are unlimited, but the deep ones keep you moving.
+- **Hungry hostiles & food scarcity** — hostile fish also graze on loose water food pellets
+  (plankton, roe, golden roe and dropped drumsticks) when they are not chasing you. Each pellet
+  they swallow heals them a little and leaves fewer snacks for you, so the reef's food supply
+  is a real competition.
+- **Wild reef hostiles** — the water is dangerous from the first splash: every shallow hostile
+  species patrols the reef from stage 0, and the opening packs already include all of them. **Clownfish**
   are weak swarmers whose call alerts their packmates. **Pufferfish** are armored and prickle
   anything that bites them. **Jellyfish** drift slowly and fire a stinging area pulse.
   **Barracuda** are fast and periodically lunge. **Stonefish** lie still in ambush, armored and
@@ -70,13 +94,14 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   start with one stored Boost and can bank up to **three** (one recharges every 3.2 s); the
   circular Boost button shows them as three lit segments around its rim, with the next recharge
   filling in.
-- **Hiding places** — 5 big seaweed patches, 4 large anemones and 4 small anemones. Inside one
-  you are hidden: hostiles cannot see or bite you, and you will not auto-attack. **Each spot has
-  a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
-  Eagle is too big to hide anywhere. The ring turns dull when you are too big. Boosting out of
-  hiding is an ambush strike and makes you unhidden; that spot will not hide you again until
-  you leave and come back. Once hidden, cover holds until you move a little past the rim, so
-  wobbling at the edge does not flicker hide/unhide.
+- **Hiding places** — 5 big seaweed patches, 4 large anemones and 4 small anemones in the reef
+  (unlimited), plus the 8 time-limited deep-sea safe zones in the trench. Inside one you are
+  hidden: hostiles cannot see or bite you, and you will not auto-attack. **Each spot has a
+  maximum creature size:** large animals only fit in the biggest spots, and the Sea Eagle is
+  too big to hide anywhere. The ring turns dull when you are too big or the zone is spent.
+  Boosting out of hiding is an ambush strike and makes you unhidden; that spot will not hide
+  you again until you leave and come back. Once hidden, cover holds until you move a little
+  past the rim, so wobbling at the edge does not flicker hide/unhide.
 - **The sky band & oxygen** — the top strip of the map is open sky. **Air-breathers** (Narwhal,
   Beluga, Flying Fish, Sea Eagle) have an oxygen bar: it drains underwater and refills in the
   sky, at the water's surface or on land. At zero oxygen you start taking drowning damage until
@@ -124,11 +149,11 @@ src/
   index.template.html   markup, meta/CSP, inline favicon
   styles.css            cartoon HUD, overlays and responsive layout (no external fonts)
   js/
-    config.js           all tuning: stages, abilities, hostile species, food, oxygen, hide groups, islands, fruit, boost, moon
+    config.js           all tuning: stages, abilities, hostiles, food, oxygen, hides, trench, orbs, islands, fruit, boost, moon
     rng.js              xmur3 seed hash + mulberry32 step
     engine.js           deterministic gameplay engine (no DOM/canvas/time) — the single source of truth
     audio.js            tiny WebAudio synth (no audio files)
-    render.js           procedural canvas 2D art: fish, anemones, seaweed, islands, sky, Blood Moon, FX
+    render.js           procedural canvas 2D art: fish, anemones, deep safe zones, trench, orbs, islands, sky, Blood Moon, FX
     input.js            keyboard + floating touch joystick
     main.js             loop (fixed 1/60 s steps), HUD, overlays, audio/FX wiring, debug hooks
 tools/
@@ -172,10 +197,10 @@ npm run screenshots                                         # regenerate the REA
   `?debug=1` behave the same as locally).
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-It runs 14 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+It runs 17 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
-`test-results/screenshots/`. Unit suites: 51 engine tests, 9 build-guard tests, 10 tool tests.
+`test-results/screenshots/`. Unit suites: 57 engine tests, 9 build-guard tests, 10 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
@@ -196,27 +221,29 @@ All four images are captured from the built game itself: `npm run screenshots` r
 
 ## Technical notes
 
-- **One file, zero dependencies:** `dist/index.html` inlines all CSS and JS (about 340 KB), uses
+- **One file, zero dependencies:** `dist/index.html` inlines all CSS and JS (about 395 KB), uses
   no network, fonts, images or audio files, and carries a strict CSP (`default-src 'none'` with
   inline style/script only). Art is drawn with Canvas 2D paths; sounds are WebAudio oscillators.
 - **Deterministic core:** the engine is a pure state machine driven by `step(game, dt, input)`
   with all randomness from a seeded mulberry32 state stored on the game. The simulator, probe
   and unit tests run the exact same `src/js/engine.js` the browser runs.
 - **Desktop & mobile:** responsive HUD with safe-area insets, dynamic touch joystick, big
-  thumb-sized action buttons and a circular Boost button with a three-segment charge ring,
-  `prefers-reduced-motion` support, and
-  a single fixed-viewport layout that never scrolls except inside overlay panels.
+  thumb-sized action buttons, a circular Boost button with a three-segment charge ring, the
+  orb counter and trench darkness/lighting, `prefers-reduced-motion` support, and a single
+  fixed-viewport layout that never scrolls except inside overlay panels.
 - **Saving:** best run and mute preference live in `localStorage` (inside try/catch; the game
   works fine when storage is unavailable).
 - **URL options:** `?seed=<text>` fixes the world seed; `?debug=1` exposes `window.__reefborn`
   (state snapshot, `addXp`, `addSpark`, `evolve`, `multiply`, `boost`, `hurt`, `spawnBot`,
   `spawnHostile`, `teleport`, `clearBots`, `setInvincible`, `spawnFoodAt`, `dropMeat`, `growFruit`,
-  `startMoon`, `endMoon`, `pause`, `resume`). None of this is present without `?debug=1`.
+  `collectOrb`, `startMoon`, `endMoon`, `pause`, `resume`). None of this is present without `?debug=1`.
 
 ## Balance snapshot
 
-`npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 39 s (range ~1:26–2:13), 0 invariant problems on the wider
-reef with all six hostile species active from the opening splash and the three-charge Boost bank. Because evolving scatters helpers, the autopilot now
-evolves first and only multiplies after reaching the final form. A careless or idle player is
-still overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".
+`npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): 8/10 seeded games
+reach the Sea Eagle, median win about 2 min 10 s (range ~1:34–2:25), 0 invariant problems on the
+looping reef + trench with the ten hostile species active, trench depth scaling, retracting safe
+zones, food-grazing hostiles and the three-charge Boost bank. Because Multiply starts locked
+until orbs are found and evolving scatters helpers, the autopilot rarely banks a school in these
+runs; the two losses are overwhelmed on the opening reef. A careless or idle player is still
+overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".

@@ -59,7 +59,7 @@ async function snap(page, file, quality) {
  * Each scene uses the public debug hooks to stage a reproducible moment:
  *   start      – title screen with the 13-stage evolution path
  *   reef       – Beluga + 2 copies ambushing a clownfish pack between a kelp patch and an island
- *                (staged dynamically on the wide 4800×2400 reef, with ambient sea life around)
+ *                (staged dynamically on the wide looping reef, with ambient sea life around)
  *   blood-moon – Flying Fish school gliding through the red Blood Moon sky
  *   mobile     – Sea Turtles munching island fruit on a 390×844 touch phone
  */
@@ -88,6 +88,7 @@ const SCENES = {
         let guard = 0;
         while (r.state().stage < 10 && guard++ < 24) r.evolve(); // Beluga
         r.addSpark(6);
+        r.collectOrb(0); r.collectOrb(1);
         guard = 0;
         while (r.state().allies < 2 && guard++ < 12) r.multiply();
         // pick a kelp patch near an island and stage the school in clear water between them
@@ -139,6 +140,7 @@ const SCENES = {
         let guard = 0;
         while (r.state().stage < 11 && guard++ < 20) r.evolve(); // Flying Fish
         r.addSpark(3);
+        r.collectOrb(0); r.collectOrb(1); r.collectOrb(2);
         guard = 0;
         while (r.state().allies < 3 && guard++ < 8) r.multiply();
         r.startMoon();
@@ -170,6 +172,7 @@ const SCENES = {
         let guard = 0;
         while (r.state().stage < 2 && guard++ < 6) r.evolve(); // Sea Turtle (walks on land)
         r.addSpark(3);
+        r.collectOrb(0); r.collectOrb(1);
         guard = 0;
         while (r.state().allies < 2 && guard++ < 5) r.multiply();
         r.teleport(isl.x - 46, isl.y + 14);

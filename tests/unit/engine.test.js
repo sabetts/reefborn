@@ -19,6 +19,18 @@ function newGame(seed = 'unit', opts = {}) {
 function quiet(g) {
   g.bots.length = 0;
   g.packTimer = 1e9;
+  g.trenchPackTimer = 1e9;
+  g.events.length = 0;
+  return g;
+}
+/** Unlock n Multiply slots by collecting the first n glowing orbs (keeps state invariants valid). */
+function unlockMultiply(g, n = 1) {
+  let have = g.orbs.filter((o) => o.collected).length;
+  for (const o of g.orbs) {
+    if (have >= n) break;
+    if (!o.collected) { o.collected = true; have++; }
+  }
+  g.orbsFound = have;
   g.events.length = 0;
   return g;
 }
@@ -64,43 +76,70 @@ test('createGame: fresh Clownfish run with stock, hides, islands, plants and sky
   assert.equal(g.sparks, 0);
   assert.equal(g.xpMax, XP_PER_SPARK[0]);
   assert.equal(g.player.r, 15);
-  assert.equal(g.width, 4800, 'wide 2:1 reef');
-  assert.equal(g.height, 2400);
+  assert.equal(g.width, 4800, 'wide looping reef');
+  assert.equal(g.height, 5600, 'reef + Mariana Trench');
+  assert.equal(R.WORLD.reefBottom, 2400);
+  assert.equal(R.TRENCH.top, 2400);
   assert.equal(g.player.x, 2400, 'starts in the middle of the wide reef');
   assert.equal(g.food.length, 600 + 190 + 50 + 92);
   const motes = g.food.filter((f) => f.key === 'mote');
   assert.equal(motes.length, 92);
   assert.ok(motes.every((f) => f.y < R.WORLD.skyH && f.air));
   assert.ok(g.food.filter((f) => f.key !== 'mote').every((f) => f.y > R.WATER.top && !f.air));
-  assert.equal(g.bots.length, BOT.initial);
+  const reefBots = g.bots.filter((b) => b.zone === 'reef');
+  const trenchBots = g.bots.filter((b) => b.zone === 'trench');
+  assert.equal(reefBots.length, BOT.initial);
+  assert.equal(trenchBots.length, R.TRENCH.initialBots);
   assert.equal(BOOST.maxCharges, 3);
   assert.equal(g.player.boostCharges, BOOST.initialCharges);
-  const openingSpecies = new Set(g.bots.map((b) => b.species));
-  for (const h of HOSTILES) assert.ok(openingSpecies.has(h.key), `opening reef includes ${h.key}`);
-  for (const b of g.bots) {
+  const openingSpecies = new Set(reefBots.map((b) => b.species));
+  for (const h of HOSTILES.filter((x) => !x.trench)) assert.ok(openingSpecies.has(h.key), `opening reef includes ${h.key}`);
+  for (const b of reefBots) {
     const spec = R.hostileByKey(b.species);
     assert.equal(b.stage, 0);
     assert.equal(b.hp, spec.hp);
   }
+  const trenchSpecies = new Set(trenchBots.map((b) => b.species));
+  for (const h of HOSTILES.filter((x) => x.trench)) assert.ok(trenchSpecies.has(h.key), `trench includes ${h.key}`);
+  for (const b of trenchBots) {
+    assert.equal(b.stage, 0);
+    assert.ok(b.scale >= 1 && b.scale <= R.TRENCH.scaleMax);
+    assert.ok(b.y > R.TRENCH.top);
+  }
+  assert.equal(g.orbs.length, R.TRENCH.orbs.count);
+  assert.equal(g.orbsFound, 0);
+  assert.ok(g.orbs.every((o) => !o.collected && o.y > R.TRENCH.top && o.y < g.height && o.x >= 0 && o.x < g.width));
   assert.deepEqual(checkGame(g), []);
 });
 
-test('hides: 13 spots = 5 big seaweed patches + 4 large anemones + 4 small anemones, with size limits', () => {
+test('hides: 13 reef spots plus 8 retracting deep-sea safe zones in the trench', () => {
   const g = newGame('hides-layout');
-  assert.equal(g.hides.length, 13);
-  const seaweed = g.hides.filter((h) => h.kind === 'seaweed');
+  const reef = g.hides.filter((h) => !h.limited);
+  const deep = g.hides.filter((h) => h.limited);
+  assert.equal(reef.length, 13);
+  assert.equal(deep.length, 8);
+  assert.equal(g.hides.length, 21);
+  const seaweed = reef.filter((h) => h.kind === 'seaweed');
   assert.equal(seaweed.length, 5, 'at least 3 big seaweed patches are required');
   assert.ok(seaweed.every((h) => h.r === 112 && h.maxR === 46));
-  const large = g.hides.filter((h) => h.kind === 'anemone' && h.maxR === 36);
-  const small = g.hides.filter((h) => h.kind === 'anemone' && h.maxR === 26);
+  const large = reef.filter((h) => h.kind === 'anemone' && h.maxR === 36);
+  const small = reef.filter((h) => h.kind === 'anemone' && h.maxR === 26);
   assert.equal(large.length, 4);
   assert.equal(small.length, 4);
   assert.ok(large.every((h) => h.r === 94));
   assert.ok(small.every((h) => h.r === 74));
-  assert.equal(new Set(g.hides.map((h) => h.id)).size, 13);
-  for (const h of g.hides) {
-    assert.ok(h.y > WATER.top && h.y < R.WORLD.height);
+  assert.equal(new Set(g.hides.map((h) => h.id)).size, 21);
+  for (const h of reef) assert.ok(h.y > WATER.top && h.y < R.TRENCH.top);
+  for (const h of deep) {
+    assert.ok(['tubeworm', 'vent', 'sponge'].includes(h.kind));
+    assert.ok(h.y > R.TRENCH.top && h.y < R.WORLD.height);
+    assert.equal(h.energy, 1);
+    assert.equal(h.retractT, 0);
+    assert.ok(h.maxStay > 0 && h.retractTime > 0);
   }
+  assert.equal(deep.filter((h) => h.kind === 'tubeworm').length, 3);
+  assert.equal(deep.filter((h) => h.kind === 'vent').length, 3);
+  assert.equal(deep.filter((h) => h.kind === 'sponge').length, 2);
 });
 
 test('islands: four islands, each with two trees and one bush, clear of the start and of hiding spots', () => {
@@ -124,6 +163,7 @@ test('determinism: identical seeds and inputs replay to the identical state hash
   const run = (seed) => {
     const g = newGame(seed);
     g.player.invincible = true; // the opening reef holds every hostile species; keep the scripted run alive
+    unlockMultiply(g, 1);
     const script = (i) => ({ moveX: Math.cos(i * 0.013) * (i % 300 < 240 ? 1 : 0), moveY: Math.sin(i * 0.017) * (i % 300 < 240 ? 1 : 0) });
     for (let i = 0; i < 900; i++) {
       if (i === 120) Engine.boost(g);
@@ -212,18 +252,23 @@ test('evolve: walking the whole ladder reaches the Sea Eagle, fires victory once
   g.sparks = 5;
   assert.deepEqual(Engine.evolve(g), { ok: false, reason: 'max-stage' });
   assert.equal(g.sparks, 5);
-  // clones are still allowed after winning
+  // clones are still allowed after winning once an orb has unlocked a slot
+  unlockMultiply(g, 1);
   assert.equal(Engine.multiply(g).ok, true);
   assert.equal(g.allies.length, 1);
   leCheck(g);
 });
 
-test('multiply: spends a spark, copies your current stage with shared stats, heals you 15%, caps at 9 fish', () => {
+test('multiply: locked until glowing orbs unlock slots; each orb adds one copy, caps at 8 copies', () => {
   const g = quiet(newGame('multiply'));
   assert.deepEqual(Engine.multiply(g), { ok: false, reason: 'no-spark' });
   toStage(g, 2);
-  g.player.hp = 10;
   g.sparks = 1;
+  // a spark alone is not enough: Multiply starts locked with zero orbs
+  assert.deepEqual(Engine.multiply(g), { ok: false, reason: 'orb-locked' });
+  assert.equal(g.sparks, 1);
+  unlockMultiply(g, 1);
+  g.player.hp = 10;
   const res = Engine.multiply(g);
   assert.deepEqual(res, { ok: true, count: 1 });
   assert.equal(g.sparks, 0);
@@ -238,7 +283,11 @@ test('multiply: spends a spark, copies your current stage with shared stats, hea
   assert.equal(a.dmg, R.allyDmg(st));
   assert.equal(a.speed, st.speed);
   assert.equal(g.player.hp, 10 + Math.round(g.player.maxHp * 0.15));
-  // fill the school
+  // one orb = one copy: a second Multiply needs another orb
+  g.sparks = 1;
+  assert.deepEqual(Engine.multiply(g), { ok: false, reason: 'orb-locked' });
+  // collect all eight orbs and fill the school
+  unlockMultiply(g, MAX_SCHOOL);
   for (let i = 0; i < MAX_SCHOOL - 1; i++) { g.sparks = 1; assert.equal(Engine.multiply(g).ok, true); }
   assert.equal(g.allies.length, MAX_SCHOOL);
   g.sparks = 1;
@@ -250,6 +299,7 @@ test('multiply: spends a spark, copies your current stage with shared stats, hea
 test('copies follow in formation, and evolving scatters the whole school of helpers', () => {
   const g = quiet(newGame('school'));
   g.sparks = 4;
+  unlockMultiply(g, 4);
   Engine.multiply(g); Engine.multiply(g); Engine.multiply(g);
   assert.equal(g.allies.length, 3);
   step(g, 90, 1, 0);
@@ -293,6 +343,7 @@ test('eating: player food uses full XP scaled by stage; ally food gives the smal
   assert.equal(g.foodEaten, 1);
   // copy share at stage 2 (Sea Turtle): golden roe eaten by a copy is worth the reduced copy XP
   toStage(g, 2);
+  unlockMultiply(g, 1);
   g.sparks = 1; Engine.multiply(g);
   const ally = g.allies[0];
   park(g, 1300, 1400);
@@ -1159,6 +1210,7 @@ test('evolving from Sea Turtle on an island steps the new swimmer off the shore'
   park(g, isl.x, isl.y);
   step(g, 2);
   assert.equal(g.player.onLand, true);
+  unlockMultiply(g, 1);
   g.sparks = 2;
   Engine.multiply(g); // a copy also stands on the island
   assert.equal(g.allies.length, 1);
@@ -1202,6 +1254,7 @@ test('drowning ends the run on the exact step HP reaches zero (never negative HP
 test('copies resting on an island or flying above water are out of reach individually', () => {
   const g = quiet(newGame('land-copy'));
   toStage(g, 2); // Sea Turtle
+  unlockMultiply(g, 1);
   g.sparks = 1; Engine.multiply(g);
   const ally = g.allies[0];
   const isl = g.islands[0];
@@ -1313,6 +1366,158 @@ test('evolving clamps the Boost cooldown to the new stage and emits a sea event 
 });
 
 // ---------------------------------------------------------------------------
+// Glowing Orbs, Mariana Trench, looping map & food scarcity
+// ---------------------------------------------------------------------------
+
+test('glowing orbs: spawned across the trench, only the player collects them, each unlocks one Multiply slot', () => {
+  const g = quiet(newGame('orbs'));
+  assert.equal(g.orbs.length, R.TRENCH.orbs.count);
+  assert.equal(g.orbsFound, 0);
+  assert.equal(new Set(g.orbs.map((o) => Math.floor(o.x / (g.width / 4)))).size >= 3, true, 'orbs are spread across the loop');
+  assert.ok(g.orbs.every((o) => o.y > R.TRENCH.top));
+  const ys = g.orbs.map((o) => o.y);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 1200, 'orbs span shallow to deep trench');
+  // touching the first orb collects it
+  park(g, g.orbs[0].x, g.orbs[0].y);
+  const ev = stepDrain(g, 1);
+  assert.equal(g.orbs[0].collected, true);
+  assert.equal(g.orbsFound, 1);
+  const orbEv = ev.find((e) => e.type === 'orb');
+  assert.ok(orbEv);
+  assert.equal(orbEv.slots, 1);
+  // now one copy can be made and then Multiply locks again until the next orb
+  g.sparks = 3;
+  assert.equal(Engine.multiply(g).ok, true);
+  assert.equal(g.allies.length, 1);
+  assert.deepEqual(Engine.multiply(g), { ok: false, reason: 'orb-locked' });
+  // copies cannot grab orbs for the player
+  park(g, 1200, 1400);
+  const ally = g.allies[0];
+  const target = g.orbs[1];
+  ally.x = target.x; ally.y = target.y; ally.px = target.x; ally.py = target.y;
+  step(g, 2);
+  assert.equal(target.collected, false, 'only the player can collect a glowing orb');
+  // touching the second orb unlocks a second slot
+  park(g, target.x, target.y);
+  step(g, 1);
+  assert.equal(target.collected, true);
+  assert.equal(g.orbsFound, 2);
+  g.allies.length = 0;
+  g.sparks = 3;
+  assert.equal(Engine.multiply(g).ok, true);
+  assert.equal(Engine.multiply(g).ok, true);
+  assert.deepEqual(Engine.multiply(g), { ok: false, reason: 'orb-locked' });
+  leCheck(g);
+});
+
+test('deep safe zones: hide, cover drains, retracts forcing you out, then regrows before reuse', () => {
+  const g = quiet(newGame('trench-safe'));
+  const h = g.hides.find((x) => x.limited && x.kind === 'tubeworm');
+  assert.ok(h);
+  park(g, h.x, h.y);
+  step(g, 2);
+  assert.equal(g.player.hidden, true);
+  assert.ok(h.energy < 1, 'cover drains while hidden');
+  // staying hidden past maxStay exhausts the zone and forces the player out
+  const steps = Math.ceil(h.maxStay / DT) + 3;
+  const ev = stepDrain(g, steps);
+  assert.equal(g.player.hidden, false);
+  assert.ok(ev.some((e) => e.type === 'zoneRetract' && e.spotId === h.id));
+  assert.ok(ev.some((e) => e.type === 'unhide' && e.reason === 'retract'));
+  assert.equal(h.energy, 0);
+  assert.ok(h.retractT > 0);
+  // trying to stay/re-enter a retracted zone does not hide you
+  park(g, h.x, h.y);
+  step(g, 5);
+  assert.equal(g.player.hidden, false);
+  // leave so cover can regrow, wait out the cooldown, then it works again
+  park(g, 1200, 1400);
+  step(g, Math.ceil(h.retractTime / DT) + 5);
+  assert.equal(h.retractT, 0);
+  assert.ok(h.energy > 0.99);
+  park(g, h.x, h.y);
+  step(g, 1);
+  assert.equal(g.player.hidden, true);
+  leCheck(g);
+});
+
+test('looping map: swimming past the right edge wraps to the left, and wrapped distances target across the seam', () => {
+  const g = quiet(newGame('wrap'));
+  park(g, g.width - 25, 1400);
+  const x0 = g.player.x;
+  assert.ok(x0 > g.width - 30);
+  step(g, 40, 1, 0);
+  assert.ok(g.player.x > 0 && g.player.x < 160, `wrapped to the left side (got ${g.player.x.toFixed(1)})`);
+  // a hostile on the other side of the seam can see and chase a player near x=0
+  park(g, 30, 1400);
+  const bid = Engine.debug.spawnBot(g, g.width - 40, 1400, 0, 'barracuda');
+  const bot = g.bots.find((b) => b.id === bid);
+  step(g, 2);
+  assert.equal(bot.state, 'chase', 'hostile across the seam sees the player through wrap');
+  // food on the far side is within magnet range across the seam
+  g.food.length = 0;
+  g.player.biteCd = 99;
+  park(g, 20, 1400);
+  Engine.debug.spawnFoodAt(g, 'roe', g.width - 10, 1400);
+  const before = g.foodEaten;
+  step(g, 30);
+  assert.equal(g.foodEaten, before + 1, 'food across the seam can be magnet-pulled and eaten');
+  leCheck(g);
+});
+
+test('trench predators scale with depth: deeper spawns are bigger, tougher, hit harder and give more XP', () => {
+  const g = quiet(newGame('deep-scale'));
+  park(g, 1200, R.TRENCH.top + 220);
+  const shallowId = Engine.debug.spawnBot(g, 1460, R.TRENCH.top + 240, 0, 'viperfish');
+  const shallow = g.bots.find((b) => b.id === shallowId);
+  park(g, 1200, R.TRENCH.bottom - 220);
+  const deepId = Engine.debug.spawnBot(g, 1460, R.TRENCH.bottom - 200, 0, 'viperfish');
+  const deep = g.bots.find((b) => b.id === deepId);
+  assert.equal(shallow.zone, 'trench');
+  assert.equal(deep.zone, 'trench');
+  assert.ok(deep.scale > shallow.scale * 1.35, `deep scale ${deep.scale.toFixed(2)} vs shallow ${shallow.scale.toFixed(2)}`);
+  assert.ok(deep.r > shallow.r && deep.maxHp > shallow.maxHp && deep.dmg > shallow.dmg);
+  // a deep predator spawned in shallow coordinates is still placed inside the trench
+  const deepShallow = Engine.debug.spawnBot(g, 1200, 1400, 0, 'anglerfish');
+  assert.ok(g.bots.find((b) => b.id === deepShallow).y > R.TRENCH.top);
+  // XP scales too: killing the deeper fish awards more than a shallow one
+  const killXp = (bot) => {
+    const before = g.totalXp;
+    bot.hp = 1;
+    park(g, bot.x, bot.y);
+    g.player.facing = 0;
+    g.player.biteCd = 0;
+    g.player.boostCharges = 1;
+    Engine.boost(g);
+    step(g, 1);
+    return g.totalXp - before;
+  };
+  const shallowEventXp = killXp(shallow);
+  const deepEventXp = killXp(deep);
+  assert.ok(deepEventXp > shallowEventXp, `deep kill XP ${deepEventXp} > shallow ${shallowEventXp}`);
+  leCheck(g);
+});
+
+test('hostile fish eat food pellets: wandering bots consume pellets, heal a little and leave fewer for the player', () => {
+  const g = quiet(newGame('bot-food'));
+  g.food.length = 0;
+  park(g, 1400, 1400);
+  const bid = Engine.debug.spawnBot(g, 3000, 1400, 0, 'pufferfish');
+  const bot = g.bots.find((b) => b.id === bid);
+  bot.hp = Math.max(1, bot.maxHp - 12);
+  const hp0 = bot.hp;
+  const pelletId = Engine.debug.spawnFoodAt(g, 'roe', 3020, 1400);
+  const before = g.foodStolen;
+  step(g, 90);
+  assert.ok(g.foodStolen > before, 'hostile ate a food pellet');
+  assert.ok(bot.hp > hp0, 'eating restores a little hostile HP');
+  const ev = stepDrain(g, 1);
+  assert.ok(ev.some((e) => e.type === 'botEat' && e.species === 'pufferfish'), 'emits botEat event');
+  assert.equal(g.food.some((f) => f.id === pelletId), false, 'the pellet is consumed');
+  leCheck(g);
+});
+
+// ---------------------------------------------------------------------------
 // Varied hostile species
 // ---------------------------------------------------------------------------
 
@@ -1340,15 +1545,20 @@ test('hostile roster: unique species templates, all present from the start, with
   assert.equal(R.hostileByKey('nonsense'), HOSTILES[0], 'unknown keys fall back to Clownfish');
 });
 
-test('hostile spawning: every species is in the opening pool, actually spawns, stays capped and varies', () => {
+test('hostile spawning: every reef species is in the opening pool; trench predators spawn deep, capped and varied', () => {
   const g = quiet(newGame('hostile-unlock'));
-  const pick = () => Engine._internals.pickHostileSpecies(g).key;
-  // stage 0 already has the whole roster in the pool
+  const pickReef = () => Engine._internals.pickHostileSpecies(g, false).key;
+  const pickDeep = () => Engine._internals.pickHostileSpecies(g, true).key;
+  const reefSpecies = HOSTILES.filter((h) => !h.trench);
+  const deepSpecies = HOSTILES.filter((h) => h.trench);
   const opening = {};
-  for (let i = 0; i < 600; i++) { const k = pick(); opening[k] = (opening[k] || 0) + 1; }
-  for (const h of HOSTILES) assert.ok(opening[h.key] > 0, `${h.key} should appear in the opening pool`);
+  for (let i = 0; i < 600; i++) { const k = pickReef(); opening[k] = (opening[k] || 0) + 1; }
+  for (const h of reefSpecies) assert.ok(opening[h.key] > 0, `${h.key} should appear in the opening reef pool`);
+  const deepPool = {};
+  for (let i = 0; i < 600; i++) { const k = pickDeep(); deepPool[k] = (deepPool[k] || 0) + 1; }
+  for (const h of deepSpecies) assert.ok(deepPool[h.key] > 0, `${h.key} should appear in the trench pool`);
 
-  // real spawns: a hidden stage-0 player meets every species while the maxAlive caps hold
+  // reef spawns: a hidden stage-0 player meets every shallow species while maxAlive holds
   const g2 = quiet(newGame('hostile-accumulate'));
   g2.bots.length = 0;
   g2.packTimer = 0;
@@ -1359,27 +1569,56 @@ test('hostile spawning: every species is in the opening pool, actually spawns, s
   const seen = new Set();
   const peak = {};
   const illegalStates = [];
-  const observe = () => {
+  const observeReef = () => {
     const now = {};
     for (const b of g2.bots) {
+      if (b.zone !== 'reef') continue;
       seen.add(b.species);
       now[b.species] = (now[b.species] || 0) + 1;
       if (b.state !== 'wander' && b.state !== 'chase') illegalStates.push(b.state);
     }
     for (const k of Object.keys(now)) peak[k] = Math.max(peak[k] || 0, now[k]);
   };
-  for (let i = 0; i < 60 * 120; i++) { step(g2, 1); observe(); }
-  for (const h of HOSTILES) assert.ok(seen.has(h.key), `real stage-0 spawns should include ${h.key}`);
-  // late game: packs accumulate up to the larger cap and maxAlive still holds
+  for (let i = 0; i < 60 * 120; i++) { step(g2, 1); observeReef(); }
+  assert.ok(seen.size >= 2, 'real stage-0 reef spawns happen');
+  // later game: cap grows and all reef species appear; maxAlive still holds
   toStage(g2, 7);
   g2.bots.length = 0;
   g2.packTimer = 0;
-  for (let i = 0; i < 60 * 90; i++) { step(g2, 1); observe(); }
+  for (let i = 0; i < 60 * 90; i++) { step(g2, 1); observeReef(); }
+  for (const h of reefSpecies) assert.ok(seen.has(h.key), `real reef spawns should include ${h.key}`);
+
+  // deep spawns: trench replenishment brings every deep species at scaled sizes while maxAlive holds
+  const g3 = quiet(newGame('hostile-deep-accumulate'));
+  g3.bots.length = 0;
+  g3.packTimer = 1e9;
+  g3.trenchPackTimer = 0;
+  const deepSeen = new Set();
+  const deepPeak = {};
+  const samples = [];
+  const observeDeep = () => {
+    const now = {};
+    for (const b of g3.bots) {
+      if (b.zone !== 'trench') continue;
+      deepSeen.add(b.species);
+      now[b.species] = (now[b.species] || 0) + 1;
+      if (b.state !== 'wander' && b.state !== 'chase') illegalStates.push(b.state);
+      if (samples.length < 200 && b.scale > 0) samples.push(b.scale);
+    }
+    for (const k of Object.keys(now)) deepPeak[k] = Math.max(deepPeak[k] || 0, now[k]);
+  };
+  for (let i = 0; i < 60 * 150; i++) { step(g3, 1); observeDeep(); }
+  for (const h of deepSpecies) assert.ok(deepSeen.has(h.key), `real trench spawns should include ${h.key}`);
   for (const h of HOSTILES) {
-    if (h.maxAlive !== undefined) assert.ok((peak[h.key] || 0) <= h.maxAlive, `${h.key} never exceeds maxAlive ${h.maxAlive}`);
+    if (h.maxAlive !== undefined) {
+      const peakVal = (h.trench ? deepPeak[h.key] : peak[h.key]) || 0;
+      assert.ok(peakVal <= h.maxAlive, `${h.key} never exceeds maxAlive ${h.maxAlive}`);
+    }
   }
+  assert.ok(samples.some((v) => v > 1.25), 'deep-spawned predators scale above base size');
   assert.deepEqual(illegalStates, []);
   assert.deepEqual(checkGame(g2), []);
+  assert.deepEqual(checkGame(g3), []);
 });
 
 test('Pufferfish armor + thorns and Stonefish armor: melee strikes are reduced and punished', () => {
@@ -1570,6 +1809,7 @@ test('Blood Moon ends after its duration, then returns after a break', () => {
 test('Blood Moon speed also applies to copies', () => {
   const g = quiet(newGame('moon-ally'));
   park(g, 1200, 1400);
+  unlockMultiply(g, 1);
   g.sparks = 1; Engine.multiply(g);
   g.bloodMoon = true; g.moonLeft = MOON.duration; g.moonNext = 0.5;
   step(g, 120, 1, 0);

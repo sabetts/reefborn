@@ -335,6 +335,26 @@ button:focus-visible { outline: 3px solid #fff3a8; outline-offset: 3px; }
   font-variant-numeric: tabular-nums;
 }
 .school-chip svg { width: 19px; height: 19px; color: #ffd166; filter: drop-shadow(0 1.5px 0 rgba(3, 26, 46, 0.8)); }
+.orb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #123b5c, #081f38);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink-deep), inset 0 2px 0 rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #d8f6ff;
+  text-shadow: 0 1.5px 0 rgba(3, 26, 46, 0.8);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.orb-chip svg { width: 17px; height: 17px; color: #7fe8ff; filter: drop-shadow(0 0 5px rgba(90, 230, 255, 0.8)); }
+.orb-chip.has { background: linear-gradient(180deg, #1c6d8f, #0d3f68); color: #fff6b8; box-shadow: 0 4px 0 var(--ink-deep), 0 0 14px rgba(110, 235, 255, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.2); }
+.orb-chip.has svg { color: #fff3a0; }
 
 .stealth-chip {
   display: none;
@@ -1010,7 +1030,7 @@ kbd {
   .action-btn.boost .action-sub { max-width: 60px; font-size: 7.5px; }
   .action-btn.boost .action-icon { width: 24px; height: 24px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 15px; height: 15px; }
-  .school-chip, .stealth-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
+  .school-chip, .stealth-chip, .orb-chip { font-size: 11px; padding: 4px 11px 4px 7px; }
   .moon-chip { padding: 4px 10px 4px 7px; gap: 6px; }
   .moon-title { font-size: 11px; }
   .moon-sub { font-size: 9.5px; }
@@ -1082,7 +1102,7 @@ kbd {
   .action-btn.boost .action-icon { width: 22px; height: 22px; border-radius: 50%; }
   .action-btn.boost .action-icon svg { width: 14px; height: 14px; }
   .action-btn > .boost-ring { inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); }
-  .school-chip, .stealth-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
+  .school-chip, .stealth-chip, .orb-chip { font-size: 10px; padding: 4px 9px 4px 6px; }
   /* dock the toast under the status card so it covers neither the card nor the fish */
   .toast {
     position: absolute;
@@ -1194,7 +1214,11 @@ kbd {
           </div>
           <div class="school-chip" id="schoolChip" title="You and your copies">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12c4-5.2 10.2-5.8 15.2-2.6L22.5 6v12l-4.8-3.4C12.7 17.8 6.5 17.2 2.5 12z" fill="currentColor"/><circle cx="16.2" cy="10.8" r="1.1" fill="#06273c"/></svg>
-            <span id="schoolText">School 1/9</span>
+            <span id="schoolText">School 1/1</span>
+          </div>
+          <div class="orb-chip" id="orbChip" title="Glowing Orbs in the Mariana Trench each unlock one more Multiply">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".65"/></svg>
+            <span id="orbText">Orbs 0/8</span>
           </div>
           <div class="stealth-chip" id="stealthChip" title="Hidden in a hiding place">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6-9.5-6-9.5-6z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -1261,9 +1285,12 @@ kbd {
   // across the top (the surface / air). Winged stages can fly in the sky band and
   // must hold their breath when they dive; whale stages (Narwhal, Beluga) stay in
   // the water and must surface in the top water band to breathe.
+  // The map loops horizontally (x wraps with no left/right edge). Below the sunlit
+  // reef lies the deep, dark Mariana Trench (`R.TRENCH.top` to the bottom).
   R.WORLD = Object.freeze({
-    width: 4800, // twice as wide as tall: a long reef to explore
-    height: 2400,
+    width: 4800, // wraps left-to-right: a long looping reef to explore
+    height: 5600, // 2400 sunlit reef + 3200 deep Mariana Trench
+    reefBottom: 2400, // below this is trench darkness
     pad: 34,
     skyH: 300, // y < skyH is air (sky band)
     waterPad: 16, // water surface line sits just below the sky band
@@ -1274,7 +1301,7 @@ kbd {
     top: R.WORLD.skyH + R.WORLD.waterPad, // top boundary for swimming creatures
     bottom: R.WORLD.height - R.WORLD.pad,
     cx: R.WORLD.width / 2,
-    cy: R.WORLD.skyH + (R.WORLD.height - R.WORLD.pad - R.WORLD.skyH) / 2,
+    cy: R.WORLD.skyH + (R.WORLD.reefBottom - R.WORLD.skyH) / 2,
   });
 
   R.FIXED_DT = 1 / 60;
@@ -1456,6 +1483,12 @@ kbd {
     packDelay: 2.4,
     packFirstDelay: 6,
     spawnMinDist: 760,
+    // Hostiles graze on loose food pellets when wandering, creating scarcity.
+    foodSense: 250,
+    foodEatPad: 10,
+    foodScanInterval: 0.45,
+    foodHaste: 1.3,
+    foodHealFrac: 0.03,
   });
 
   /*
@@ -1511,6 +1544,31 @@ kbd {
       chaseMul: 1.12, wanderMul: 0.6, xpBase: 30, xpPerStage: 7,
       armor: 0.9, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.35 }),
     }),
+    // --- Mariana Trench predators: bigger and nastier the deeper they spawn (R.TRENCH.scale) ---
+    Object.freeze({
+      key: 'viperfish', name: 'Viperfish', trench: true, unlockStage: 0, weight: 10, min: 1, max: 2, maxAlive: 8,
+      r: 26, speed: 238, hp: 66, dmg: 12, biteCd: 0.62, vision: 520,
+      chaseMul: 1.15, wanderMul: 0.55, xpBase: 26, xpPerStage: 6,
+      lunge: Object.freeze({ every: 2.2, time: 0.4, speedMul: 1.65, range: 340 }),
+    }),
+    Object.freeze({
+      key: 'anglerfish', name: 'Anglerfish', trench: true, unlockStage: 0, weight: 9, min: 1, max: 1, maxAlive: 6,
+      r: 32, speed: 104, hp: 124, dmg: 18, biteCd: 0.95, vision: 300,
+      chaseMul: 1.35, wanderMul: 0, xpBase: 34, xpPerStage: 8,
+      armor: 0.78, ambush: true,
+    }),
+    Object.freeze({
+      key: 'gulper', name: 'Gulper Eel', trench: true, unlockStage: 0, weight: 7, min: 1, max: 1, maxAlive: 5,
+      r: 38, speed: 150, hp: 190, dmg: 24, biteCd: 0.85, vision: 420,
+      chaseMul: 1.2, wanderMul: 0.45, xpBase: 46, xpPerStage: 10,
+      armor: 0.88, frenzy: Object.freeze({ hpFrac: 0.45, speedMul: 1.45 }),
+    }),
+    Object.freeze({
+      key: 'goblinshark', name: 'Goblin Shark', trench: true, unlockStage: 0, weight: 5, min: 1, max: 1, maxAlive: 4,
+      r: 44, speed: 208, hp: 300, dmg: 30, biteCd: 0.78, vision: 620,
+      chaseMul: 1.14, wanderMul: 0.55, xpBase: 64, xpPerStage: 14,
+      armor: 0.82, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.4 }),
+    }),
   ]);
 
   // Status effects applied to hostiles.
@@ -1561,6 +1619,43 @@ kbd {
     startClear: 380,
     speedMul: 0.9,
     exitPad: 10, // hysteresis: once hidden, stay hidden until the centre is this far past the rim
+  });
+
+  // The Mariana Trench: dark, dangerous deep water below the sunlit reef. Predators
+  // spawn bigger and stronger the deeper they are (scale grows from scaleMin at the
+  // rim to scaleMax at the trench floor). Safe zones are giant tube worms, glass
+  // sponges and vent gardens; staying hidden drains their cover until their plumes
+  // retract, forcing you to keep swimming. Glowing Orbs each unlock one more copy
+  // that Multiply can create.
+  R.TRENCH = Object.freeze({
+    top: R.WORLD.reefBottom,
+    bottom: R.WORLD.height - R.WORLD.pad,
+    initialBots: 20,
+    baseCap: 18,
+    capPerStage: 2,
+    hardCap: 30,
+    packDelay: 3.8,
+    packFirstDelay: 6,
+    spawnMinDist: 720,
+    scaleMin: 1.0,
+    scaleMax: 2.8,
+    scaleCurve: 1.2,
+    foodShare: 0.28,
+    darkFull: 4300,
+    orbs: Object.freeze({
+      count: R.MAX_SCHOOL,
+      r: 23,
+      depthPadTop: 340,
+      depthPadBottom: 280,
+      guardCount: 2,
+    }),
+    safeZones: Object.freeze([
+      Object.freeze({ kind: 'tubeworm', r: 112, maxR: 46, count: 3, maxStay: 6, retractTime: 10, regenPerSec: 0.06 }),
+      Object.freeze({ kind: 'vent', r: 92, maxR: 36, count: 3, maxStay: 5, retractTime: 9, regenPerSec: 0.05 }),
+      Object.freeze({ kind: 'sponge', r: 74, maxR: 28, count: 2, maxStay: 4, retractTime: 8, regenPerSec: 0.08 }),
+    ]),
+    safeMargin: 160,
+    safeMinSpacing: 520,
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true
@@ -1648,6 +1743,18 @@ kbd {
   /** Effective Boost cooldown for a stage (Barracuda's Swift shortens it). */
   R.boostCooldown = function (st) {
     return R.BOOST.cooldown * (st && st.boostCdMul ? st.boostCdMul : 1);
+  };
+  /** 0 at the reef/trench boundary, 1 at the trench floor. */
+  R.trenchDepthFrac = function (y) {
+    const T = R.TRENCH;
+    const f = (y - T.top) / Math.max(1, T.bottom - T.top);
+    return f < 0 ? 0 : f > 1 ? 1 : f;
+  };
+  /** Predator size/stat scale at depth y (1 in the reef, up to scaleMax at the floor). */
+  R.trenchScaleAt = function (y) {
+    const T = R.TRENCH;
+    if (y < T.top) return 1;
+    return T.scaleMin + (T.scaleMax - T.scaleMin) * Math.pow(R.trenchDepthFrac(y), T.scaleCurve);
   };
   R.foodXpAt = function (baseXp, stage, isAlly) {
     let xp = Math.max(1, Math.round(baseXp * (1 + R.XP_STAGE_SCALE * stage)));
@@ -1747,7 +1854,6 @@ kbd {
   // ---------------------------------------------------------------------------
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   function turnToward(cur, target, maxStep) {
     let d = (target - cur) % TAU;
@@ -1769,15 +1875,31 @@ kbd {
     return a + Math.floor(rand(g) * (b - a + 1));
   }
 
-  /** Clamp an entity to the world, respecting the water top / sky band rules. */
+  /** Horizontal wrap: the map has no left/right edge, so x loops around the world. */
+  function wrapX(g, x) {
+    const W = g.width;
+    return ((x % W) + W) % W;
+  }
+  /** Shortest signed horizontal offset from b to a on the looping map. */
+  function wrapDX(g, dx) {
+    const W = g.width;
+    dx = ((dx % W) + W) % W;
+    if (dx > W / 2) dx -= W;
+    return dx;
+  }
+  function wrapDistXY(g, x1, y1, x2, y2) {
+    return Math.hypot(wrapDX(g, x1 - x2), y1 - y2);
+  }
+  function distW(g, a, b) {
+    return wrapDistXY(g, a.x, a.y, b.x, b.y);
+  }
+
+  /** Clamp an entity to the world vertically and wrap it horizontally. */
   function clampEntity(g, e) {
     const pad = R.WORLD.pad;
-    const lo = pad + e.r;
-    const hiX = g.width - pad - e.r;
     const top = R.topFor(e);
     const hiY = g.height - pad - e.r;
-    if (e.x < lo) { e.x = lo; if (e.vx < 0) e.vx = 0; }
-    else if (e.x > hiX) { e.x = hiX; if (e.vx > 0) e.vx = 0; }
+    e.x = wrapX(g, e.x);
     if (e.y < top) { e.y = top; if (e.vy < 0) e.vy = 0; }
     else if (e.y > hiY) { e.y = hiY; if (e.vy > 0) e.vy = 0; }
   }
@@ -1821,6 +1943,10 @@ kbd {
       damageTaken: 0,
       boosts: 0,
       ambushes: 0,
+      foodStolen: 0,
+      // Mariana Trench glowing orbs: each one unlocks one more Multiply slot
+      orbsFound: 0,
+      orbs: [],
       // hiding
       hides: [],
       hideSpotId: 0, // spot the player is hidden in (0 = not hidden)
@@ -1850,6 +1976,7 @@ kbd {
       food: [],
       events: [],
       packTimer: R.BOT.packFirstDelay,
+      trenchPackTimer: R.TRENCH.packFirstDelay,
       foodBudget: 0,
       packsSpawned: 0,
       nextPackId: 1,
@@ -1858,8 +1985,10 @@ kbd {
     g.player = makePlayer(g);
     seedIslands(g);
     seedHides(g);
+    seedOrbs(g);
     seedFood(g);
     seedBots(g);
+    seedTrenchBots(g);
     g.moonNext = randRange(g, R.MOON.firstMin, R.MOON.firstMax);
     return g;
   }
@@ -1922,7 +2051,7 @@ kbd {
     g.islands = [];
     g.plants = [];
     g.fruits = [];
-    const top = R.WATER.top + 260, bottom = g.height - 270;
+    const top = R.WATER.top + 260, bottom = Math.min(g.height - 270, R.TRENCH.top - 270);
     const cx = g.width / 2, cy = R.WATER.cy;
     for (let i = 0; i < I.count; i++) {
       let placed = false;
@@ -1930,11 +2059,11 @@ kbd {
         const loose = attempt > 320;
         const x = randRange(g, I.edgeMargin, g.width - I.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < I.startClear) continue;
+        if (wrapDistXY(g, x, y, cx, cy) < I.startClear) continue;
         let ok = true;
         for (const isl of g.islands) {
           const min = loose ? I.minSpacing * 0.72 : I.minSpacing;
-          if (Math.hypot(x - isl.x, y - isl.y) < min) { ok = false; break; }
+          if (wrapDistXY(g, x, y, isl.x, isl.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
         g.islands.push({ id: i + 1, x, y, r: I.radius });
@@ -1973,18 +2102,34 @@ kbd {
     }
   }
 
-  /** Hiding places: 5 big seaweed patches, 4 large anemones (maxR 36), 4 small anemones (maxR 26). */
+  /**
+   * Hiding places: 13 shallow reef spots (5 big seaweed patches, 4 large anemones,
+   * 4 small anemones) plus limited-use deep-ocean safe zones in the trench (giant
+   * tube worms, vent gardens and glass sponges whose cover retracts as you use it).
+   */
   function seedHides(g) {
     const H = R.HIDE;
     g.hides = [];
-    const top = R.WATER.top + 250, bottom = g.height - 280;
+    const top = R.WATER.top + 250, bottom = Math.min(g.height - 280, R.TRENCH.top - 280);
     const cx = g.width / 2, cy = R.WATER.cy;
     const groups = [];
     for (const grp of H.groups) for (let k = 0; k < grp.count; k++) groups.push(grp);
     let id = 1;
     const clearOfIslands = (x, y, r) => {
-      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
+      for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
       return true;
+    };
+    const pushHide = (x, y, grp, limited) => {
+      const h = { id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU };
+      if (limited) {
+        h.limited = true;
+        h.maxStay = grp.maxStay;
+        h.retractTime = grp.retractTime;
+        h.regenPerSec = grp.regenPerSec;
+        h.energy = 1; // 1 = fully open cover, 0 = exhausted/retracted
+        h.retractT = 0; // seconds left before the zone regrows
+      }
+      g.hides.push(h);
     };
     for (const grp of groups) {
       let placed = false;
@@ -1992,32 +2137,88 @@ kbd {
         const loose = attempt > 380;
         const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (wrapDistXY(g, x, y, cx, cy) < H.startClear) continue;
         if (!clearOfIslands(x, y, grp.r)) continue;
         let ok = true;
         for (const h of g.hides) {
           const min = (loose ? H.minSpacing * 0.62 : H.minSpacing) + (grp.r + h.r) * 0.2;
-          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+          if (wrapDistXY(g, x, y, h.x, h.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
-        g.hides.push({ id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        pushHide(x, y, grp, false);
         placed = true;
       }
       if (!placed) {
         // deterministic grid scan fallback with relaxed spacing
         for (let gy = top + 130; gy < bottom && !placed; gy += 190) {
           for (let gx = H.edgeMargin; gx < g.width - H.edgeMargin && !placed; gx += 220) {
-            if (Math.hypot(gx - cx, gy - cy) < H.startClear) continue;
+            if (wrapDistXY(g, gx, gy, cx, cy) < H.startClear) continue;
             if (!clearOfIslands(gx, gy, grp.r)) continue;
             let ok = true;
-            for (const h of g.hides) if (Math.hypot(gx - h.x, gy - h.y) < 250) { ok = false; break; }
+            for (const h of g.hides) if (wrapDistXY(g, gx, gy, h.x, h.y) < 250) { ok = false; break; }
             if (!ok) continue;
-            g.hides.push({ id: id++, x: gx, y: gy, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+            pushHide(gx, gy, grp, false);
             placed = true;
           }
         }
-        if (!placed) g.hides.push({ id: id++, x: cx, y: top + (id * 173) % (bottom - top), r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        if (!placed) pushHide(cx, top + (id * 173) % (bottom - top), grp, false);
       }
+    }
+
+    // --- Mariana Trench safe zones (themed and time-limited) ---
+    const T = R.TRENCH;
+    const zTop = Math.min(g.height - T.safeMargin, T.top + T.safeMargin);
+    const zBottom = Math.max(zTop + 100, g.height - T.safeMargin);
+    const zoneGroups = [];
+    for (const grp of T.safeZones) for (let k = 0; k < grp.count; k++) zoneGroups.push(grp);
+    for (const grp of zoneGroups) {
+      let placed = false;
+      for (let attempt = 0; attempt < 600 && !placed; attempt++) {
+        const loose = attempt > 380;
+        const x = randRange(g, 80, g.width - 80);
+        const y = randRange(g, zTop, zBottom);
+        let ok = true;
+        for (const h of g.hides) {
+          const min = (loose ? T.safeMinSpacing * 0.6 : T.safeMinSpacing) + (grp.r + h.r) * 0.18;
+          if (wrapDistXY(g, x, y, h.x, h.y) < min) { ok = false; break; }
+        }
+        if (!ok) continue;
+        pushHide(x, y, grp, true);
+        placed = true;
+      }
+      if (!placed) pushHide(randRange(g, 100, g.width - 100), zTop + (id * 233) % (zBottom - zTop), grp, true);
+    }
+  }
+
+  /** Glowing Orbs scattered around the trench, each at a different depth and x slice. */
+  function seedOrbs(g) {
+    const O = R.TRENCH.orbs;
+    const T = R.TRENCH;
+    g.orbs = [];
+    g.orbsFound = 0;
+    const depthTop = Math.min(g.height - 200, T.top + O.depthPadTop);
+    const depthBottom = Math.max(depthTop + 100, g.height - O.depthPadBottom);
+    const n = O.count;
+    // Spread the orbs across the loop so collecting them all takes a real tour of the trench.
+    const order = [];
+    for (let i = 0; i < n; i++) order.push(i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand(g) * (i + 1));
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    for (let i = 0; i < n; i++) {
+      const slice = (order[i] + 0.2 + rand(g) * 0.6) / n;
+      const x = wrapX(g, slice * g.width);
+      const f = n === 1 ? 0.5 : i / (n - 1);
+      const y = depthTop + f * (depthBottom - depthTop) + randRange(g, -45, 45);
+      g.orbs.push({
+        id: i + 1,
+        x,
+        y: clamp(y, T.top + 120, g.height - 120),
+        r: O.r,
+        phase: rand(g) * TAU,
+        collected: false,
+      });
     }
   }
 
@@ -2033,13 +2234,18 @@ kbd {
       if (type.air) {
         y = randRange(g, R.WORLD.airFoodPad, R.WORLD.skyH - R.WORLD.airFoodPad);
       } else {
-        y = randRange(g, R.WATER.top + 26, g.height - 30);
+        const T = R.TRENCH;
+        if (g.height > T.top + 200 && rand(g) < T.foodShare) {
+          y = randRange(g, T.top + 80, g.height - 30);
+        } else {
+          const reefBottom = Math.min(g.height - 30, T.top - 30);
+          y = randRange(g, R.WATER.top + 26, Math.max(R.WATER.top + 120, reefBottom));
+        }
         let blocked = false;
-        for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 34) { blocked = true; break; }
+        for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + 34) { blocked = true; break; }
         if (blocked) continue;
       }
-      const dx = x - g.player.x, dy = y - g.player.y;
-      if (dx * dx + dy * dy >= minPlayerDist * minPlayerDist) break;
+      if (wrapDistXY(g, x, y, g.player.x, g.player.y) >= minPlayerDist) break;
     }
     return { x, y };
   }
@@ -2062,28 +2268,41 @@ kbd {
 
   function makeBot(g, x, y, packId, wanderAngle, species) {
     const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
-    const padX = R.WORLD.pad + spec.r;
-    const topY = R.WATER.top + spec.r + 10;
-    x = clamp(x, padX, g.width - padX);
-    y = clamp(y, topY, g.height - padX);
+    const zone = spec.trench ? 'trench' : 'reef';
+    if (zone === 'trench') y = Math.max(y, R.TRENCH.top + 40);
+    else y = Math.min(y, R.TRENCH.top - 60);
+    const scale = zone === 'trench' ? R.trenchScaleAt(y) : 1;
+    const r = spec.r * scale;
+    x = wrapX(g, x);
+    const topY = (zone === 'trench' ? R.TRENCH.top + 20 : R.WATER.top + 10) + r;
+    const bottomY = g.height - R.WORLD.pad - r;
+    y = clamp(y, topY, Math.max(topY, bottomY));
     if (!Number.isFinite(wanderAngle)) wanderAngle = rand(g) * TAU;
+    const hp = Math.max(1, Math.round(spec.hp * Math.pow(scale, 1.25)));
+    const dmg = Math.max(1, Math.round(spec.dmg * (1 + (scale - 1) * 0.55)));
+    const speed = spec.speed * (1 + (scale - 1) * 0.15);
+    const vision = spec.vision * (1 + (scale - 1) * 0.12);
     const b = {
       id: g.nextId++,
       kind: 'bot',
       species: spec.key,
+      zone,
+      scale,
       stage: 0,
       x, y, px: x, py: y,
-      vx: Math.cos(wanderAngle) * spec.speed * spec.wanderMul,
-      vy: Math.sin(wanderAngle) * spec.speed * spec.wanderMul,
+      vx: Math.cos(wanderAngle) * speed * spec.wanderMul,
+      vy: Math.sin(wanderAngle) * speed * spec.wanderMul,
       facing: wanderAngle,
-      r: spec.r,
-      hp: spec.hp,
-      maxHp: spec.hp,
-      speed: spec.speed,
-      dmg: spec.dmg,
-      vision: spec.vision,
+      r,
+      hp,
+      maxHp: hp,
+      speed,
+      dmg,
+      vision,
       state: 'wander',
       targetId: 0,
+      foodId: 0,
+      foodScanCd: randRange(g, 0, R.BOT.foodScanInterval),
       biteCd: rand(g) * spec.biteCd,
       hitFlash: 0,
       alertT: 0,
@@ -2114,17 +2333,18 @@ kbd {
    */
   function spawnPackAway(g, size, minDist, species) {
     const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
+    if (spec.trench) return spawnTrenchPack(g, size, minDist, spec);
     const m = 230;
     const top = R.WATER.top + 250;
-    const bottom = g.height - 230;
-    let cx = 0, cy = 0, fitFound = false, fitScore = Infinity, farD = -1, bx = 0, by = 0;
+    const bottom = Math.min(g.height - 230, R.TRENCH.top - 230);
+    let cx = 0, cy = 0, fitFound = false, fitScore = Infinity, farD = -1, bx = 0, by = top;
     for (let i = 0; i < 30; i++) {
       const x = randRange(g, m, g.width - m);
-      const y = randRange(g, top, bottom);
+      const y = randRange(g, top, Math.max(top + 80, bottom));
       let inIsland = false;
-      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 130) { inIsland = true; break; }
+      for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + 130) { inIsland = true; break; }
       if (inIsland) continue;
-      const d = Math.hypot(x - g.player.x, y - g.player.y);
+      const d = wrapDistXY(g, x, y, g.player.x, g.player.y);
       if (d > farD) { farD = d; bx = x; by = y; }
       if (d >= minDist) {
         const score = Math.abs(d - (minDist + 240));
@@ -2138,26 +2358,93 @@ kbd {
     for (let i = 0; i < size; i++) {
       const ang = rand(g) * TAU;
       const rad = randRange(g, 18, 74);
-      makeBot(g, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5), spec);
+      makeBot(g, wrapX(g, cx + Math.cos(ang) * rad), cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5), spec);
+    }
+  }
+
+  /** Spawn a deep-sea pack somewhere in the trench (preferring around the player when diving). */
+  function spawnTrenchPack(g, size, minDist, species) {
+    const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
+    const T = R.TRENCH;
+    const top = T.top + 170, bottom = g.height - 190;
+    const playerInTrench = g.player.y >= T.top;
+    let cx = randRange(g, 80, g.width - 80), cy = randRange(g, top, bottom);
+    let scoreBest = Infinity;
+    for (let i = 0; i < 30; i++) {
+      const x = randRange(g, 80, g.width - 80);
+      const y = playerInTrench
+        ? clamp(g.player.y + randRange(g, -620, 620), top, bottom)
+        : randRange(g, top, bottom);
+      const d = wrapDistXY(g, x, y, g.player.x, g.player.y);
+      const want = Math.max(minDist, 620);
+      if (playerInTrench) {
+        if (d >= want) { cx = x; cy = y; break; }
+        const score = Math.abs(d - want);
+        if (score < scoreBest) { scoreBest = score; cx = x; cy = y; }
+      } else {
+        const score = Math.abs(d - (minDist + 200));
+        if (score < scoreBest) { scoreBest = score; cx = x; cy = y; }
+      }
+    }
+    const packId = g.nextPackId++;
+    const baseAngle = rand(g) * TAU;
+    g.packsSpawned++;
+    for (let i = 0; i < size; i++) {
+      const ang = rand(g) * TAU;
+      const rad = randRange(g, 18, 74);
+      makeBot(g, wrapX(g, cx + Math.cos(ang) * rad), clamp(cy + Math.sin(ang) * rad, top, bottom), packId, baseAngle + randRange(g, -0.5, 0.5), spec);
     }
   }
 
   function seedBots(g) {
-    // The opening reef is a cross-section of the whole hostile roster: guarantee one of
-    // every species, then spend the rest of the opening budget with the normal weighted roll.
+    // The opening reef is a cross-section of every shallow hostile: guarantee one of
+    // each species, then spend the rest of the opening budget with the weighted roll.
     let remaining = R.BOT.initial;
     for (const spec of R.HOSTILES) {
+      if (spec.trench) continue;
       if (remaining <= 0) break;
       spawnPackAway(g, 1, 620, spec);
       remaining--;
     }
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
-      const spec = pickHostileSpecies(g);
+      const spec = pickHostileSpecies(g, false);
       let room = remaining;
       if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnPackAway(g, size, 620, spec);
+      remaining -= size;
+    }
+  }
+
+  /** Seed the trench with deep predators, including guards around the glowing orbs. */
+  function seedTrenchBots(g) {
+    const T = R.TRENCH;
+    const deepSpecs = R.HOSTILES.filter((h) => h.trench);
+    let remaining = T.initialBots;
+    for (const spec of deepSpecs) {
+      if (remaining <= 0) break;
+      spawnTrenchPack(g, 1, T.spawnMinDist, spec);
+      remaining--;
+    }
+    // Guards are spawned near each orb at that orb's depth (so deeper orbs are guarded by monsters).
+    for (const orb of g.orbs) {
+      const guards = T.orbs.guardCount;
+      for (let i = 0; i < guards && remaining > 0; i++) {
+        const spec = pickHostileSpecies(g, true);
+        const ang = rand(g) * TAU;
+        const dist = randRange(g, 110, 190);
+        makeBot(g, wrapX(g, orb.x + Math.cos(ang) * dist), clamp(orb.y + Math.sin(ang) * dist, T.top + 100, g.height - 120), -1, rand(g) * TAU, spec);
+        remaining--;
+      }
+    }
+    let guard = 0;
+    while (remaining > 0 && guard++ < 30) {
+      const spec = pickHostileSpecies(g, true);
+      let room = remaining;
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+      spawnTrenchPack(g, size, T.spawnMinDist, spec);
       remaining -= size;
     }
   }
@@ -2170,7 +2457,7 @@ kbd {
     let best = null, bestD = Infinity;
     for (const b of g.bots) {
       if (b.dead) continue;
-      const dx = b.x - e.x, dy = b.y - e.y;
+      const dx = wrapDX(g, b.x - e.x), dy = b.y - e.y;
       const d = Math.hypot(dx, dy);
       if (d <= e.r * reachMul + b.r && d < bestD) { best = b; bestD = d; }
     }
@@ -2190,7 +2477,7 @@ kbd {
     const out = [];
     for (const b of g.bots) {
       if (b.dead) continue;
-      const dx = b.x - e.x, dy = b.y - e.y;
+      const dx = wrapDX(g, b.x - e.x), dy = b.y - e.y;
       const d = Math.hypot(dx, dy);
       if (d > reach + b.r) continue;
       if (d > e.r * 0.2) {
@@ -2233,7 +2520,7 @@ kbd {
     const check = (t) => {
       if (t.dead) return;
       if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: hostiles cannot reach this one
-      const d = Math.hypot(t.x - x, t.y - y);
+      const d = wrapDistXY(g, t.x, t.y, x, y);
       const range = visionLimit ? Math.min(maxRange, baseVision + t.r * B.visionPerRadius) : maxRange;
       if (d <= range && d < bestD) { best = t; bestD = d; }
     };
@@ -2325,10 +2612,16 @@ kbd {
     return { ok: true, stage: g.stage };
   }
 
+  /** How many copies the player may currently command (each glowing orb unlocks one). */
+  function maxCopies(g) {
+    return Math.max(0, Math.min(R.MAX_SCHOOL, g.orbsFound));
+  }
+
   function multiply(g) {
     if (g.status !== 'playing') return { ok: false, reason: 'over' };
     if (g.sparks < 1) return { ok: false, reason: 'no-spark' };
     if (g.allies.length >= R.MAX_SCHOOL) return { ok: false, reason: 'school-full' };
+    if (g.allies.length >= maxCopies(g)) return { ok: false, reason: 'orb-locked' };
 
     g.sparks--;
     g.clonesMade++;
@@ -2341,8 +2634,8 @@ kbd {
     if (!st.walks) {
       // keep a new copy out of any island when spawning
       for (const isl of g.islands) {
-        const dx = ax - isl.x, dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
-        if (d < minD) { ax = isl.x + (dx / d) * minD; ay = isl.y + (dy / d) * minD; }
+        const dx = wrapDX(g, ax - isl.x), dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
+        if (d < minD) { ax = wrapX(g, isl.x + (dx / d) * minD); ay = isl.y + (dy / d) * minD; }
       }
     }
     const a = {
@@ -2368,8 +2661,22 @@ kbd {
     a.onLand = computeOnLand(g, a);
     g.allies.push(a);
     p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * R.ALLY.healOnClone));
-    g.events.push({ type: 'clone', x: a.x, y: a.y, count: g.allies.length, id: a.id });
+    g.events.push({ type: 'clone', x: a.x, y: a.y, count: g.allies.length, slots: maxCopies(g), id: a.id });
     return { ok: true, count: g.allies.length };
+  }
+
+  /** Collect a glowing trench orb: unlocks one more Multiply slot. */
+  function collectOrb(g, orb) {
+    if (orb.collected) return false;
+    orb.collected = true;
+    g.orbsFound = Math.min(R.MAX_SCHOOL, g.orbsFound + 1);
+    g.events.push({
+      type: 'orb',
+      x: orb.x, y: orb.y, id: orb.id,
+      count: g.orbsFound, max: R.TRENCH.orbs.count,
+      slots: maxCopies(g),
+    });
+    return true;
   }
 
   /**
@@ -2493,7 +2800,7 @@ kbd {
       const r2 = alert * alert;
       for (const o of g.bots) {
         if (o === bot || o.dead || o.state === 'chase' || o.species !== bot.species) continue;
-        const dx = o.x - bot.x, dy = o.y - bot.y;
+        const dx = wrapDX(g, o.x - bot.x), dy = o.y - bot.y;
         if (dx * dx + dy * dy <= r2) {
           o.state = 'chase';
           o.targetId = target.id;
@@ -2515,21 +2822,21 @@ kbd {
       if (!oldest || f.id < oldest.id) oldest = f;
     }
     if (meatCount >= R.MEAT.max && oldest) oldest.eaten = true; // quietly retire the oldest drumstick
-    let mx = clamp(x, 30, g.width - 30);
+    let mx = wrapX(g, x);
     let my = clamp(y, R.WATER.top + 20, g.height - 30);
     for (const isl of g.islands) {
-      let dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy);
+      let dx = wrapDX(g, mx - isl.x), dy = my - isl.y, d = Math.hypot(dx, dy);
       const minD = isl.r + 28;
       if (d < 0.001) {
         // dead centre: push toward the player (or east as a last resort) regardless of distance
-        dx = g.player.x - isl.x; dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
+        dx = wrapDX(g, g.player.x - isl.x); dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
         if (d < 0.001) { dx = 1; dy = 0; d = 1; }
-        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+        mx = wrapX(g, isl.x + (dx / d) * minD); my = isl.y + (dy / d) * minD;
       } else if (d < minD) {
-        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+        mx = wrapX(g, isl.x + (dx / d) * minD); my = isl.y + (dy / d) * minD;
       }
     }
-    mx = clamp(mx, 30, g.width - 30);
+    mx = wrapX(g, mx);
     my = clamp(my, R.WATER.top + 20, g.height - 30);
     const f = makeFood(g, type, mx, my);
     f.vx *= 0.5;
@@ -2547,7 +2854,8 @@ kbd {
     g.botKills++;
     dropMeat(g, bot.x, bot.y);
     const spec = hostileSpec(bot.species);
-    const xp = spec.xpBase + g.player.stage * spec.xpPerStage;
+    const baseXp = spec.xpBase + g.player.stage * spec.xpPerStage;
+    const xp = Math.max(1, Math.round(baseXp * (bot.zone === 'trench' ? Math.pow(bot.scale, 1.2) : 1)));
     let healed = 0;
     const kst = R.STAGES[killer.stage];
     if (kst && kst.feast && !killer.dead) {
@@ -2555,7 +2863,7 @@ kbd {
       killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * kst.feast)));
       healed = killer.hp - before;
     }
-    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed, species: bot.species, name: spec.name });
+    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed, species: bot.species, name: spec.name, zone: bot.zone, scale: bot.scale });
     addXp(g, xp);
   }
 
@@ -2570,7 +2878,7 @@ kbd {
     if (spec.armor) dmg = Math.max(1, Math.round(dmg * spec.armor));
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
-    const dx = bot.x - attacker.x, dy = bot.y - attacker.y;
+    const dx = wrapDX(g, bot.x - attacker.x), dy = bot.y - attacker.y;
     const d = Math.hypot(dx, dy) || 1;
     const kb = kbOverride || (cause === 'pulse' ? 110 : 250);
     bot.vx += (dx / d) * kb;
@@ -2658,13 +2966,13 @@ kbd {
     const st = R.STAGES[e.stage];
     if (st && st.walks) return;
     for (const isl of g.islands) {
-      let dx = e.x - isl.x, dy = e.y - isl.y;
+      let dx = wrapDX(g, e.x - isl.x), dy = e.y - isl.y;
       let d = Math.hypot(dx, dy);
       if (d < 0.001) { dx = 1; dy = 0; d = 1; } // dead-centre fallback: push east
       const minD = isl.r + e.r * 0.5;
       if (d < minD) {
         const nx = dx / d, ny = dy / d;
-        e.x = isl.x + nx * minD;
+        e.x = wrapX(g, isl.x + nx * minD);
         e.y = isl.y + ny * minD;
         const vn = e.vx * nx + e.vy * ny;
         if (vn < 0) { e.vx -= nx * vn; e.vy -= ny * vn; }
@@ -2676,7 +2984,7 @@ kbd {
   function computeOnLand(g, e) {
     const st = R.STAGES[e.stage];
     if (!st || !st.walks) return false;
-    for (const isl of g.islands) if (Math.hypot(e.x - isl.x, e.y - isl.y) <= isl.r - 6) return true;
+    for (const isl of g.islands) if (wrapDistXY(g, e.x, e.y, isl.x, isl.y) <= isl.r - 6) return true;
     return false;
   }
 
@@ -2743,7 +3051,7 @@ kbd {
 
     const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
     const aim = canFight ? nearestBotInAim(g, p, st.reach * 1.28) : null;
-    if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, aim.x - p.x), 15 * dt);
+    if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, wrapDX(g, aim.x - p.x)), 15 * dt);
     const moving = Math.hypot(mx, my) > 0.05;
     if (!aim && moving) p.facing = turnToward(p.facing, Math.atan2(my, mx), 13 * dt);
     const k = moving ? 12 : 9;
@@ -2781,8 +3089,8 @@ kbd {
       a.hitFlash = Math.max(0, a.hitFlash - dt);
 
       const off = formationOffset(p.facing, p.r, i, n);
-      const tx = p.x + off.x, ty = p.y + off.y;
-      const dx = tx - a.x, dy = ty - a.y;
+      const tx = wrapX(g, p.x + off.x), ty = p.y + off.y;
+      const dx = wrapDX(g, tx - a.x), dy = ty - a.y;
       const d = Math.hypot(dx, dy);
       let dvx, dvy, k = 8;
       if (d > a.r * 0.3) {
@@ -2807,7 +3115,7 @@ kbd {
       clampEntity(g, a);
 
       const aim = canFight && !a.onLand && !R.isAirborne(a) ? nearestBotInAim(g, a, st.reach * 1.28) : null;
-      if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, aim.x - a.x), 13 * dt);
+      if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, wrapDX(g, aim.x - a.x)), 13 * dt);
       else if (d < a.r * 1.3) a.facing = turnToward(a.facing, p.facing, 9 * dt);
       else if (Math.hypot(a.vx, a.vy) > 24) a.facing = turnToward(a.facing, Math.atan2(a.vy, a.vx), 9 * dt);
     }
@@ -2853,7 +3161,7 @@ kbd {
         const dmg = Math.max(1, Math.round(baseDmg * pl.mul));
         const hits = [];
         for (const b of g.bots) {
-          if (!b.dead && dist(b, e) <= range + b.r * 0.5) hits.push(b);
+          if (!b.dead && distW(g, b, e) <= range + b.r * 0.5) hits.push(b);
         }
         e.pulseCd = pl.every;
         if (hits.length) {
@@ -2867,17 +3175,25 @@ kbd {
 
   function updateBots(g, dt) {
     const B = R.BOT;
-    const topSoft = R.WATER.top + 190;
+    // one food lookup table per step so hostile grazing does not scan the whole reef per bot
+    const foodById = new Map();
+    for (const f of g.food) if (!f.eaten) foodById.set(f.id, f);
     for (const b of g.bots) {
       if (b.dead) continue;
       const spec = hostileSpec(b.species);
-      const topY = R.WATER.top + b.r + 10;
-      const bottomY = g.height - R.WORLD.pad - b.r;
+      const isTrench = b.zone === 'trench';
+      const topY = (isTrench ? R.TRENCH.top + 20 : R.WATER.top + 10) + b.r;
+      const bottomY = isTrench
+        ? g.height - R.WORLD.pad - b.r
+        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 70 - b.r);
+      const topSoft = isTrench ? topY + 120 : R.WATER.top + 190;
+      const bottomSoft = bottomY - 110;
       b.biteCd = Math.max(0, b.biteCd - dt);
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       b.alertT = Math.max(0, b.alertT - dt);
       b.lungeCd = Math.max(0, b.lungeCd - dt);
       b.lungeT = Math.max(0, b.lungeT - dt);
+      b.foodScanCd = Math.max(0, b.foodScanCd - dt);
       if (spec.sting) b.pulseCd = Math.max(0, b.pulseCd - dt);
 
       // --- poison damage over time ---
@@ -2912,9 +3228,9 @@ kbd {
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
         if (t && (g.player.hidden || t.onLand || R.isAirborne(t))) t = null;
-        if (t && dist(b, t) > B.loseRange) t = null;
+        if (t && distW(g, b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
-        if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
+        if (near && (!t || distW(g, b, near) < distW(g, b, t) - 30)) {
           t = near;
           b.targetId = near.id;
         }
@@ -2923,10 +3239,10 @@ kbd {
           b.targetId = 0;
           b.wanderT = 1 + rand(g) * 2;
         } else {
-          const dx = t.x - b.x, dy = t.y - b.y;
+          const dx = wrapDX(g, t.x - b.x), dy = t.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
           // Barracuda lunge: a telegraphed burst of speed while chasing.
-          if (spec.lunge && b.lungeCd <= 0 && d <= spec.lunge.range) {
+          if (spec.lunge && b.lungeCd <= 0 && d <= spec.lunge.range * b.scale) {
             b.lungeT = spec.lunge.time;
             b.lungeCd = spec.lunge.every * (0.85 + rand(g) * 0.3);
             g.events.push({ type: 'lunge', x: b.x, y: b.y, species: b.species, id: b.id });
@@ -2950,48 +3266,100 @@ kbd {
         if (seen) {
           aggro(g, b, seen, true, false);
           // Fall through so the hostile starts chasing this very step.
-          const dx = seen.x - b.x, dy = seen.y - b.y;
+          const dx = wrapDX(g, seen.x - b.x), dy = seen.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
           const sp = b.speed * spec.chaseMul;
           b._dvx = (dx / d) * sp;
           b._dvy = (dy / d) * sp;
           b._faceTarget = Math.atan2(dy, dx);
           b.wanderAngle = b._faceTarget;
-        } else if (spec.ambush) {
-          // Stonefish lie still on the reef until something swims into reach.
-          b._dvx = 0;
-          b._dvy = 0;
-          b._faceTarget = b.wanderAngle;
         } else {
-          b.wanderT -= dt;
-          if (b.wanderT <= 0) {
-            b.wanderT = 1.6 + rand(g) * 2.4;
-            b.wanderAngle += (rand(g) - 0.5) * 1.8;
-          }
-          let wx = Math.cos(b.wanderAngle), wy = Math.sin(b.wanderAngle);
-          const m = 190;
-          if (b.x < m) wx += ((m - b.x) / m) * 1.6;
-          else if (b.x > g.width - m) wx -= ((b.x - (g.width - m)) / m) * 1.6;
-          if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
-          else if (b.y > g.height - m) wy -= ((b.y - (g.height - m)) / m) * 1.6;
-          // steer around islands while wandering
-          for (const isl of g.islands) {
-            const ox = b.x - isl.x, oy = b.y - isl.y;
-            const od = Math.hypot(ox, oy) || 1;
-            const range = isl.r + 120;
-            if (od < range) {
-              const push = ((range - od) / range) * 1.9;
-              wx += (ox / od) * push;
-              wy += (oy / od) * push;
+          // --- graze on loose food pellets (scarcity pressure) ---
+          const sense = B.foodSense * (isTrench ? 1 + (b.scale - 1) * 0.25 : 1);
+          let food = null;
+          if (b.foodId) {
+            food = foodById.get(b.foodId) || null;
+            if (food && food.eaten) food = null;
+            if (food) {
+              const fd = wrapDistXY(g, food.x, food.y, b.x, b.y);
+              const sameZone = isTrench ? food.y >= R.TRENCH.top : food.y < R.TRENCH.top;
+              if (food.air || !sameZone || fd > sense * 1.35) { food = null; b.foodId = 0; }
+            } else {
+              b.foodId = 0;
             }
           }
-          const wl = Math.hypot(wx, wy) || 1;
-          wx /= wl;
-          wy /= wl;
-          const sp = b.speed * spec.wanderMul;
-          b._dvx = wx * sp;
-          b._dvy = wy * sp;
-          b._faceTarget = Math.atan2(wy, wx);
+          if (!food && b.foodScanCd <= 0) {
+            b.foodScanCd = B.foodScanInterval * (0.8 + rand(g) * 0.5);
+            let bestF = null, bestD = sense;
+            for (const f of g.food) {
+              if (f.eaten || f.air) continue;
+              if (isTrench ? f.y < R.TRENCH.top : f.y >= R.TRENCH.top) continue;
+              const fd = wrapDistXY(g, f.x, f.y, b.x, b.y);
+              if (fd < bestD) { bestD = fd; bestF = f; }
+            }
+            if (bestF) { food = bestF; b.foodId = bestF.id; }
+          }
+          if (food) {
+            const fdx = wrapDX(g, food.x - b.x), fdy = food.y - b.y;
+            const fd = Math.hypot(fdx, fdy) || 1;
+            if (fd <= b.r + food.r + B.foodEatPad) {
+              food.eaten = true;
+              g.foodStolen++;
+              b.hp = Math.min(b.maxHp, b.hp + Math.max(1, Math.round(b.maxHp * B.foodHealFrac)));
+              b.foodId = 0;
+              b.foodScanCd = 0.2 + rand(g) * 0.35;
+              b._dvx = 0;
+              b._dvy = 0;
+              b._faceTarget = Math.atan2(fdy, fdx);
+              g.events.push({ type: 'botEat', x: food.x, y: food.y, key: food.key, species: b.species, id: b.id });
+            } else if (spec.ambush) {
+              // Lurkers stay put; food has to drift into reach.
+              b._dvx = 0;
+              b._dvy = 0;
+              b._faceTarget = b.wanderAngle;
+            } else {
+              const sp = b.speed * Math.max(spec.wanderMul, 0.45) * B.foodHaste;
+              b._dvx = (fdx / fd) * sp;
+              b._dvy = (fdy / fd) * sp;
+              b._faceTarget = Math.atan2(fdy, fdx);
+              b.wanderAngle = b._faceTarget;
+            }
+          } else if (spec.ambush) {
+            // Stonefish and Anglerfish lie still until something swims into reach.
+            b._dvx = 0;
+            b._dvy = 0;
+            b._faceTarget = b.wanderAngle;
+          } else {
+            b.wanderT -= dt;
+            if (b.wanderT <= 0) {
+              b.wanderT = 1.6 + rand(g) * 2.4;
+              b.wanderAngle += (rand(g) - 0.5) * 1.8;
+            }
+            let wx = Math.cos(b.wanderAngle), wy = Math.sin(b.wanderAngle);
+            const m = 190;
+            if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
+            else if (b.y > bottomSoft) wy += ((bottomSoft - b.y) / m) * 1.6;
+            // steer around islands while wandering (shallow reef only)
+            if (!isTrench) {
+              for (const isl of g.islands) {
+                const ox = wrapDX(g, b.x - isl.x), oy = b.y - isl.y;
+                const od = Math.hypot(ox, oy) || 1;
+                const range = isl.r + 120;
+                if (od < range) {
+                  const push = ((range - od) / range) * 1.9;
+                  wx += (ox / od) * push;
+                  wy += (oy / od) * push;
+                }
+              }
+            }
+            const wl = Math.hypot(wx, wy) || 1;
+            wx /= wl;
+            wy /= wl;
+            const sp = b.speed * spec.wanderMul;
+            b._dvx = wx * sp;
+            b._dvy = wy * sp;
+            b._faceTarget = Math.atan2(wy, wx);
+          }
         }
       }
 
@@ -3004,7 +3372,7 @@ kbd {
         if (!g.player.hidden) {
           const check = (t) => {
             if (t.dead || t.onLand || R.isAirborne(t)) return;
-            if (dist(b, t) <= range + t.r * 0.5) hits.push(t);
+            if (distW(g, b, t) <= range + t.r * 0.5) hits.push(t);
           };
           check(g.player);
           for (const a of g.allies) check(a);
@@ -3029,7 +3397,7 @@ kbd {
       let sx = 0, sy = 0;
       for (const o of g.bots) {
         if (o === b || o.dead) continue;
-        const ox = b.x - o.x, oy = b.y - o.y;
+        const ox = wrapDX(g, b.x - o.x), oy = b.y - o.y;
         const od2 = ox * ox + oy * oy;
         const minD = b.r + o.r + 2;
         if (od2 < minD * minD && od2 > 0.01) {
@@ -3048,12 +3416,9 @@ kbd {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      // islands block swimmers (slide along the shore), then keep hostiles in the water
+      // islands block swimmers (slide along the shore), then keep hostiles in their zone
       resolveIslandCollision(g, b);
-
-      const loX = R.WORLD.pad + b.r, hiX = g.width - R.WORLD.pad - b.r;
-      if (b.x < loX) { b.x = loX; if (b.vx < 0) b.vx = -b.vx * 0.4; }
-      else if (b.x > hiX) { b.x = hiX; if (b.vx > 0) b.vx = -b.vx * 0.4; }
+      b.x = wrapX(g, b.x);
       if (b.y < topY) { b.y = topY; if (b.vy < 0) b.vy = -b.vy * 0.4; }
       else if (b.y > bottomY) { b.y = bottomY; if (b.vy > 0) b.vy = -b.vy * 0.4; }
 
@@ -3070,12 +3435,22 @@ kbd {
    * big enough (player.r <= spot.maxR) and cover has not been broken by an ambush boost.
    * Too-big creatures get a one-shot "hideTooBig" event when they swim into a spot.
    */
-  function updateHide(g) {
+  function updateHide(g, dt) {
     const p = g.player;
+    // Tick deep-zone retraction cooldowns and slow regrowth of unused cover.
+    for (const h of g.hides) {
+      if (!h.limited) continue;
+      if (h.retractT > 0) {
+        h.retractT = Math.max(0, h.retractT - dt);
+        if (h.retractT === 0) h.energy = 1;
+      } else if (h.energy < 1 && !(p.hidden && g.hideSpotId === h.id)) {
+        h.energy = Math.min(1, h.energy + h.regenPerSec * dt);
+      }
+    }
     let inside = null;
     if (!p.onLand) {
       for (const h of g.hides) {
-        if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { inside = h; break; }
+        if (wrapDistXY(g, p.x, p.y, h.x, h.y) <= h.r) { inside = h; break; }
       }
     }
     // Hysteresis: once hidden, cover holds until the centre passes the padded rim, so
@@ -3083,7 +3458,7 @@ kbd {
     let staySpot = null;
     if (p.hidden && !p.onLand) {
       const cur = g.hides.find((h) => h.id === g.hideSpotId);
-      if (cur && p.r <= cur.maxR && Math.hypot(p.x - cur.x, p.y - cur.y) <= cur.r + R.HIDE.exitPad) staySpot = cur;
+      if (cur && p.r <= cur.maxR && wrapDistXY(g, p.x, p.y, cur.x, cur.y) <= cur.r + R.HIDE.exitPad) staySpot = cur;
     }
     g.insideHideId = inside ? inside.id : staySpot ? staySpot.id : 0;
     if (!inside && !staySpot) {
@@ -3096,12 +3471,32 @@ kbd {
         g.events.push({ type: 'hideTooBig', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind, playerR: p.r, maxR: inside.maxR });
       }
     }
+
+    // Limited deep-sea safe zones: cover is consumed while you hide, then retracts.
+    if (p.hidden) {
+      const cur = g.hides.find((h) => h.id === g.hideSpotId);
+      if (cur && cur.limited) {
+        cur.energy = Math.max(0, cur.energy - dt / Math.max(0.1, cur.maxStay));
+        if (cur.energy <= 0) {
+          cur.energy = 0;
+          cur.retractT = cur.retractTime;
+          p.hidden = false;
+          g.hideSpotId = 0;
+          g.hideSuppressed = true; // must leave and let the zone regrow before hiding again
+          staySpot = null;
+          g.events.push({ type: 'zoneRetract', x: cur.x, y: cur.y, spotId: cur.id, kind: cur.kind });
+          g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'retract' });
+        }
+      }
+    }
+
     const spot = staySpot || inside;
-    const now = !!spot && p.r <= spot.maxR && !g.hideSuppressed;
+    const usable = !spot || !spot.limited || (spot.retractT <= 0 && spot.energy > 0);
+    const now = !!spot && usable && p.r <= spot.maxR && !g.hideSuppressed;
     if (now && !p.hidden) {
       p.hidden = true;
       g.hideSpotId = spot.id;
-      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: spot.id, kind: spot.kind });
+      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: spot.id, kind: spot.kind, limited: !!spot.limited });
     } else if (!now && p.hidden) {
       const reason = inside && p.r > inside.maxR ? 'too-big' : 'left';
       p.hidden = false;
@@ -3199,7 +3594,7 @@ kbd {
     // land-walkers standing on an island only munch fruit.
     if (!!f.air !== R.isAirborne(c)) return false;
     if (c.onLand) return false;
-    const dx = c.x - f.x, dy = c.y - f.y;
+    const dx = wrapDX(g, c.x - f.x), dy = c.y - f.y;
     const d2 = dx * dx + dy * dy;
     const eatR = c.r + f.r + 5;
     if (d2 <= eatR * eatR) {
@@ -3210,13 +3605,23 @@ kbd {
     if (d2 <= magR * magR && d2 > 0.01) {
       const d = Math.sqrt(d2);
       const pull = R.FOOD.magnetPull * (1 - d / magR + 0.25) * dt;
-      f.x += (dx / d) * pull;
+      f.x = wrapX(g, f.x + (dx / d) * pull);
       f.y += (dy / d) * pull;
       const damp = 1 - Math.min(1, 3 * dt);
       f.vx *= damp;
       f.vy *= damp;
     }
     return false;
+  }
+
+  /** Glowing Orbs: touch one in the trench to unlock one more Multiply copy slot. */
+  function updateOrbs(g) {
+    const p = g.player;
+    if (p.dead) return;
+    for (const o of g.orbs) {
+      if (o.collected) continue;
+      if (wrapDistXY(g, p.x, p.y, o.x, o.y) <= p.r + o.r + 6) collectOrb(g, o);
+    }
   }
 
   function updateFood(g, dt) {
@@ -3226,23 +3631,21 @@ kbd {
         f.ttl -= dt;
         if (f.ttl <= 0) { f.eaten = true; continue; }
       }
-      const x0 = R.WORLD.pad + 4, x1 = g.width - R.WORLD.pad - 4;
       const y0 = f.air ? 18 : R.WATER.top + 14;
       const y1 = f.air ? R.WORLD.skyH - 18 : g.height - R.WORLD.pad - 4;
-      f.x += f.vx * dt;
+      f.x = wrapX(g, f.x + f.vx * dt);
       f.y += f.vy * dt;
-      if (f.x < x0) { f.x = x0; f.vx = Math.abs(f.vx); } else if (f.x > x1) { f.x = x1; f.vx = -Math.abs(f.vx); }
       if (f.y < y0) { f.y = y0; f.vy = Math.abs(f.vy); } else if (f.y > y1) { f.y = y1; f.vy = -Math.abs(f.vy); }
 
       // water food drifts around islands instead of through them
       if (!f.air) {
         for (const isl of g.islands) {
-          const dx = f.x - isl.x, dy = f.y - isl.y;
+          const dx = wrapDX(g, f.x - isl.x), dy = f.y - isl.y;
           const d = Math.hypot(dx, dy) || 1;
           const minD = isl.r + 16;
           if (d < minD) {
             const nx = dx / d, ny = dy / d;
-            f.x = isl.x + nx * minD;
+            f.x = wrapX(g, isl.x + nx * minD);
             f.y = isl.y + ny * minD;
             const vn = f.vx * nx + f.vy * ny;
             if (vn < 0) { f.vx -= nx * vn * 1.6; f.vy -= ny * vn * 1.6; }
@@ -3382,18 +3785,37 @@ kbd {
     );
   }
 
+  function trenchBotCap(g) {
+    const T = R.TRENCH;
+    return Math.min(T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
+  }
+
+  function aliveTrenchCount(g) {
+    let n = 0;
+    for (const b of g.bots) if (!b.dead && b.zone === 'trench') n++;
+    return n;
+  }
+
+  function aliveReefCount(g) {
+    let n = 0;
+    for (const b of g.bots) if (!b.dead && b.zone !== 'trench') n++;
+    return n;
+  }
+
   function aliveSpeciesCount(g, key) {
     let n = 0;
     for (const b of g.bots) if (!b.dead && b.species === key) n++;
     return n;
   }
 
-  /** Roll the species for the next arriving pack: only unlocked species with room under maxAlive. */
-  function pickHostileSpecies(g) {
+  /** Roll the species for the next arriving pack: only unlocked species in that zone with room. */
+  function pickHostileSpecies(g, trench) {
     const stage = g.player.stage;
+    const wantTrench = !!trench;
     let total = 0;
     const pool = [];
     for (const h of R.HOSTILES) {
+      if (!!h.trench !== wantTrench) continue;
       if (stage < h.unlockStage) continue;
       if (h.maxAlive !== undefined && aliveSpeciesCount(g, h.key) >= h.maxAlive) continue;
       let w = h.weight;
@@ -3402,7 +3824,10 @@ kbd {
       pool.push({ h, w });
       total += w;
     }
-    if (!pool.length) return R.HOSTILES[0];
+    if (!pool.length) {
+      for (const h of R.HOSTILES) if (!!h.trench === wantTrench) return h;
+      return R.HOSTILES[0];
+    }
     let roll = rand(g) * total;
     for (const e of pool) {
       roll -= e.w;
@@ -3433,7 +3858,7 @@ kbd {
     g.packTimer -= dt;
     if (g.packTimer <= 0) {
       const cap = botCap(g);
-      const alive = g.bots.length;
+      const alive = aliveReefCount(g);
       if (alive < cap) {
         const spec = pickHostileSpecies(g);
         let room = cap - alive;
@@ -3443,6 +3868,24 @@ kbd {
         g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
       } else {
         g.packTimer = 1.2;
+      }
+    }
+
+    // --- deep trench predators keep prowling the dark below ---
+    const T = R.TRENCH;
+    g.trenchPackTimer -= dt;
+    if (g.trenchPackTimer <= 0) {
+      const tCap = trenchBotCap(g);
+      const tAlive = aliveTrenchCount(g);
+      if (tAlive < tCap) {
+        const spec = pickHostileSpecies(g, true);
+        let room = tCap - tAlive;
+        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+        spawnTrenchPack(g, size, T.spawnMinDist, spec);
+        g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+      } else {
+        g.trenchPackTimer = 1.4;
       }
     }
   }
@@ -3513,7 +3956,7 @@ kbd {
     updatePlayerMovement(g, dt, mx, my);
     updateAlliesMovement(g, dt);
     updateLand(g);
-    updateHide(g);
+    updateHide(g, dt);
     updateBreath(g, dt);
 
     if (g.status === 'playing') {
@@ -3521,6 +3964,7 @@ kbd {
       updateBots(g, dt);
       if (g.status === 'playing') {
         updateFood(g, dt);
+        updateOrbs(g);
         collectFruits(g, dt);
         updateFruits(g, dt);
         updateSpawns(g, dt);
@@ -3564,16 +4008,22 @@ kbd {
   function debugTeleport(g, x, y) {
     const p = g.player;
     p.boostT = 0;
-    p.x = clamp(x, R.WORLD.pad + p.r, g.width - R.WORLD.pad - p.r);
+    p.x = wrapX(g, x);
     p.y = clamp(y, R.topFor(p), g.height - R.WORLD.pad - p.r);
     p.px = p.x; p.py = p.y; p.vx = 0; p.vy = 0;
   }
   function debugSpawnFoodAt(g, key, x, y) {
     let type = R.FOOD.types[0];
     for (const t of R.FOOD.types) if (t.key === key) type = t;
-    const f = makeFood(g, type, clamp(x, 20, g.width - 20), clamp(y, type.air ? 20 : R.WATER.top + 20, type.air ? R.WORLD.skyH - 20 : g.height - 20));
+    const f = makeFood(g, type, wrapX(g, x), clamp(y, type.air ? 20 : R.WATER.top + 20, type.air ? R.WORLD.skyH - 20 : g.height - 20));
     g.food.push(f);
     return f.id;
+  }
+  function debugCollectOrb(g, index) {
+    const orb = g.orbs[index | 0];
+    if (!orb) return 0;
+    collectOrb(g, orb);
+    return g.orbsFound;
   }
   function debugClearBots(g) {
     g.bots.length = 0;
@@ -3612,8 +4062,13 @@ kbd {
       boosts: g.boosts,
       ambushes: g.ambushes,
       allies: g.allies.length,
+      maxCopies: maxCopies(g),
+      orbsFound: g.orbsFound,
+      orbsRemaining: g.orbs.filter((o) => !o.collected).length,
+      foodStolen: g.foodStolen,
       alliesLost: g.alliesLost,
       bots: g.bots.length,
+      trenchBots: aliveTrenchCount(g),
       hostilesBySpecies,
       food: g.food.length,
       fruits: g.fruits.length,
@@ -3650,6 +4105,7 @@ kbd {
       clearBots: debugClearBots,
       dropMeat: debugDropMeat,
       growFruit: debugGrowFruit,
+      collectOrb: debugCollectOrb,
     },
   };
 })();
@@ -3941,7 +4397,10 @@ kbd {
   const STAGE_ZOOM = [1, 0.965, 0.93, 0.9, 0.875, 0.85, 0.825, 0.8, 0.78, 0.76, 0.74, 0.72, 0.7];
   const STAGE_COLORS = ['#ffb347', '#ffd76a', '#6fe0a8', '#ff9ad5', '#8fd8ff', '#e0b87a', '#c3d8ef', '#ffe66d', '#f4f8ff', '#9fd8ff', '#e3f4ff', '#6fc4ff', '#ffd27a'];
   const FOOD_COLORS = { plankton: '#7ef7c8', roe: '#ffb454', golden: '#ffe36e', mote: '#bfe9ff', meat: '#ff9a86', fruit: '#ff9a8a' };
-  const HOSTILE_COLORS = { clownfish: '#ff9a4d', pufferfish: '#ffd84d', jellyfish: '#ff9ad5', barracuda: '#82d0f5', stonefish: '#c9985b', shark: '#82b6e6' };
+  const HOSTILE_COLORS = {
+    clownfish: '#ff9a4d', pufferfish: '#ffd84d', jellyfish: '#ff9ad5', barracuda: '#82d0f5', stonefish: '#c9985b', shark: '#82b6e6',
+    viperfish: '#73e3d0', anglerfish: '#c58cff', gulper: '#ff8f9e', goblinshark: '#ff9dbd',
+  };
   const CORAL_COLORS = ['#ff6f9c', '#ff9a3d', '#b07cff', '#ffd23f', '#2fe0c0'];
   const STAR_COLORS = ['#ff7b7b', '#ffb02e', '#c07cff'];
   const SHELL_COLORS = ['#ffe9d6', '#ffd0e0', '#cfe9ff'];
@@ -5038,6 +5497,117 @@ kbd {
     drawEye(ctx, u * 0.72, -u * 0.2, u * 0.14, u * 0.07, line, false);
   }
 
+  function drawViperfish(ctx, u, o) {
+    const t = o.time;
+    const wag = Math.sin(t * (10 + o.speed * 0.02) + o.phase) * 0.32;
+    const line = '#031622';
+    const body = '#1d6e86';
+    const dark = '#0b3c54';
+    const belly = '#73e3d0';
+    const lw = Math.max(1.5, u * 0.115);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.save(); ctx.translate(-u * 1.05, 0); ctx.rotate(wag);
+    ctx.beginPath(); ctx.moveTo(u * 0.1, 0); ctx.lineTo(-u * 0.72, -u * 0.7); ctx.lineTo(-u * 0.35, 0); ctx.lineTo(-u * 0.72, u * 0.7); ctx.closePath();
+    ctx.fillStyle = dark; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.moveTo(u * 1.45, 0); ctx.quadraticCurveTo(u * 0.8, -u * 0.58, -u * 0.35, -u * 0.44); ctx.quadraticCurveTo(-u * 1.0, -u * 0.34, -u * 1.15, 0); ctx.quadraticCurveTo(-u * 1.0, u * 0.34, -u * 0.35, u * 0.44); ctx.quadraticCurveTo(u * 0.8, u * 0.58, u * 1.45, 0); ctx.closePath();
+    ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(0, -u * 0.55, 0, u * 0.55);
+    g.addColorStop(0, dark); g.addColorStop(0.55, 'rgba(20,80,100,0)'); g.addColorStop(0.78, belly); g.addColorStop(1, '#c8fff4');
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.3, -u * 0.7, u * 3, u * 1.4);
+    ctx.fillStyle = 'rgba(180,255,240,.75)';
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-u * 0.7 + i * u * 0.28, u * 0.16, u * 0.055, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(u * 1.45, 0); ctx.quadraticCurveTo(u * 0.8, -u * 0.58, -u * 0.35, -u * 0.44); ctx.quadraticCurveTo(-u * 1.0, -u * 0.34, -u * 1.15, 0); ctx.quadraticCurveTo(-u * 1.0, u * 0.34, -u * 0.35, u * 0.44); ctx.quadraticCurveTo(u * 0.8, u * 0.58, u * 1.45, 0); ctx.stroke();
+    ctx.fillStyle = '#fffbe8';
+    for (let i = 0; i < 5; i++) {
+      const tx = u * (1.2 - i * 0.13);
+      ctx.beginPath(); ctx.moveTo(tx, u * 0.12); ctx.lineTo(tx - u * 0.055, u * 0.42 - i * u * 0.025); ctx.lineTo(tx + u * 0.055, u * 0.16); ctx.closePath(); ctx.fill();
+    }
+    drawEye(ctx, u * 0.95, -u * 0.16, u * 0.17, u * 0.08, line, true);
+  }
+
+  function drawAnglerfish(ctx, u, o) {
+    const t = o.time;
+    const line = '#062031';
+    const body = '#5c3c82';
+    const dark = '#2d1d4d';
+    const fin = '#8d63b8';
+    const lw = Math.max(1.5, u * 0.12);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(u * 1.25, u * 0.04); ctx.quadraticCurveTo(u * 0.95, -u * 0.72, u * 0.1, -u * 0.7); ctx.quadraticCurveTo(-u * 0.78, -u * 0.64, -u * 0.98, -u * 0.1); ctx.lineTo(-u * 0.98, u * 0.4); ctx.quadraticCurveTo(-u * 0.4, u * 0.7, u * 0.45, u * 0.55); ctx.quadraticCurveTo(u * 1.05, u * 0.44, u * 1.25, u * 0.04); ctx.closePath();
+    ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(0, -u * 0.7, 0, u * 0.7);
+    g.addColorStop(0, dark); g.addColorStop(0.55, 'rgba(70,45,100,0)'); g.addColorStop(1, '#cda6eb');
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.1, -u * 0.8, u * 2.5, u * 1.6);
+    ctx.fillStyle = 'rgba(20,8,40,.45)';
+    for (const s of [[-0.4, 0.2, 0.12], [-0.05, 0.35, 0.09], [0.25, 0.18, 0.08], [-0.6, -0.2, 0.1]]) { ctx.beginPath(); ctx.arc(u * s[0], u * s[1], u * s[2], 0, TAU); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(u * 1.25, u * 0.04); ctx.quadraticCurveTo(u * 0.95, -u * 0.72, u * 0.1, -u * 0.7); ctx.quadraticCurveTo(-u * 0.78, -u * 0.64, -u * 0.98, -u * 0.1); ctx.lineTo(-u * 0.98, u * 0.4); ctx.quadraticCurveTo(-u * 0.4, u * 0.7, u * 0.45, u * 0.55); ctx.quadraticCurveTo(u * 1.05, u * 0.44, u * 1.25, u * 0.04); ctx.stroke();
+    // tail + fins
+    ctx.save(); ctx.translate(-u * 0.96, u * 0.12); ctx.rotate(Math.sin(t * 6 + o.phase) * 0.24);
+    ctx.beginPath(); ctx.moveTo(0, -u * 0.12); ctx.lineTo(-u * 0.62, -u * 0.48); ctx.lineTo(-u * 0.28, 0); ctx.lineTo(-u * 0.62, u * 0.48); ctx.closePath(); ctx.fillStyle = fin; ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    // huge toothy mouth
+    ctx.fillStyle = '#160a28'; ctx.strokeStyle = line; ctx.lineWidth = lw * 0.85;
+    ctx.beginPath(); ctx.moveTo(u * 1.22, u * 0.04); ctx.quadraticCurveTo(u * 0.72, u * 0.46, u * 0.2, u * 0.3); ctx.quadraticCurveTo(u * 0.72, u * 0.14, u * 1.22, u * 0.04); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff7dd';
+    for (let i = 0; i < 4; i++) {
+      const tx = u * (1.12 - i * 0.14);
+      ctx.beginPath(); ctx.moveTo(tx, u * 0.12); ctx.lineTo(tx - u * 0.045, u * 0.38 - i * u * 0.03); ctx.lineTo(tx + u * 0.045, u * 0.16); ctx.closePath(); ctx.fill();
+    }
+    // glowing lure
+    const lx = u * 1.28 + Math.sin(t * 1.9 + o.phase) * u * 0.42;
+    const ly = -u * 0.55 + Math.cos(t * 2.3 + o.phase) * u * 0.1;
+    ctx.strokeStyle = '#2b1a3d'; ctx.lineWidth = lw * 1.2; ctx.beginPath(); ctx.moveTo(u * 0.5, -u * 0.66); ctx.quadraticCurveTo(u * 0.95, -u * 1.15, lx, ly); ctx.stroke();
+    const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, u * 0.8);
+    lg.addColorStop(0, 'rgba(255,245,170,.95)'); lg.addColorStop(0.35, 'rgba(255,220,90,.45)'); lg.addColorStop(1, 'rgba(255,220,90,0)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, u * 0.8, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff7c0'; ctx.strokeStyle = line; ctx.lineWidth = lw * 0.6; ctx.beginPath(); ctx.arc(lx, ly, u * 0.13, 0, TAU); ctx.fill(); ctx.stroke();
+    drawEye(ctx, u * 0.62, -u * 0.32, u * 0.13, u * 0.065, line, true);
+  }
+
+  function drawGulper(ctx, u, o) {
+    const t = o.time;
+    const wag = Math.sin(t * (7 + o.speed * 0.015) + o.phase) * 0.34;
+    const line = '#120812';
+    const body = '#351a30';
+    const belly = '#d85a6c';
+    const lw = Math.max(1.5, u * 0.12);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const path = () => {
+      ctx.beginPath(); ctx.moveTo(u * 1.5, u * 0.08);
+      ctx.bezierCurveTo(u * 1.2, -u * 0.38, u * 0.5, -u * 0.42, -u * 0.2, -u * 0.3);
+      ctx.quadraticCurveTo(-u * 1.0, -u * 0.2, -u * 1.42, -u * 0.05);
+      ctx.lineTo(-u * 1.42, u * 0.08);
+      ctx.quadraticCurveTo(-u * 0.9, u * 0.22, -u * 0.2, u * 0.34);
+      ctx.bezierCurveTo(u * 0.5, u * 0.5, u * 1.28, u * 0.42, u * 1.5, u * 0.08);
+      ctx.closePath();
+    };
+    ctx.save(); ctx.translate(-u * 1.08, 0); ctx.rotate(wag);
+    ctx.fillStyle = belly;
+    ctx.beginPath(); ctx.moveTo(u * 0.1, 0); ctx.lineTo(-u * 0.78, -u * 0.5); ctx.quadraticCurveTo(-u * 0.4, -u * 0.08, -u * 0.4, 0); ctx.quadraticCurveTo(-u * 0.4, u * 0.08, -u * 0.78, u * 0.5); ctx.closePath(); ctx.fill(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    ctx.restore();
+    path(); ctx.fillStyle = body; ctx.fill();
+    ctx.save(); ctx.clip();
+    const g = ctx.createLinearGradient(0, -u * 0.35, 0, u * 0.5);
+    g.addColorStop(0, 'rgba(30,10,30,.9)'); g.addColorStop(0.55, 'rgba(80,30,60,0)'); g.addColorStop(1, belly);
+    ctx.fillStyle = g; ctx.fillRect(-u * 1.4, -u * 0.5, u * 3.2, u * 1.2);
+    ctx.restore();
+    path(); ctx.strokeStyle = line; ctx.lineWidth = lw; ctx.stroke();
+    // giant gaping mouth
+    ctx.fillStyle = '#1a0612'; ctx.strokeStyle = line; ctx.lineWidth = lw * 0.85;
+    ctx.beginPath(); ctx.moveTo(u * 1.48, u * 0.08); ctx.quadraticCurveTo(u * 1.1, u * 0.62 + Math.sin(t * 4 + o.phase) * u * 0.06, u * 0.42, u * 0.52); ctx.quadraticCurveTo(u * 0.95, u * 0.32, u * 1.48, u * 0.08); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff3dd';
+    for (let i = 0; i < 5; i++) {
+      const tx = u * (1.32 - i * u * 0.14);
+      ctx.beginPath(); ctx.moveTo(tx, u * 0.14); ctx.lineTo(tx - u * 0.04, u * 0.46 - i * u * 0.04); ctx.lineTo(tx + u * 0.04, u * 0.2); ctx.closePath(); ctx.fill();
+    }
+    drawEye(ctx, u * 1.18, -u * 0.12, u * 0.11, u * 0.055, line, true);
+  }
+
   function drawFish(ctx, key, u, o) {
     switch (key) {
       case 'pufferfish': drawPufferfish(ctx, u, o); break;
@@ -5048,6 +5618,10 @@ kbd {
       case 'turtle': drawTurtle(ctx, u, o); break;
       case 'barracuda': drawBarracuda(ctx, u, o); break;
       case 'shark': drawShark(ctx, u, o); break;
+      case 'viperfish': drawViperfish(ctx, u, o); break;
+      case 'anglerfish': drawAnglerfish(ctx, u, o); break;
+      case 'gulper': drawGulper(ctx, u, o); break;
+      case 'goblinshark': drawShark(ctx, u, o); break;
       case 'orca': drawOrca(ctx, u, o); break;
       case 'beluga': drawBeluga(ctx, u, o); break;
       case 'flyingfish': drawFlyingFish(ctx, u, o); break;
@@ -5117,6 +5691,7 @@ kbd {
       const r = mulberry32(hash);
       const W = R.WORLD.width, H = R.WORLD.height;
       const waterTop = R.WATER.top;
+      const reefH = Math.min(H, R.TRENCH.top);
       const items = [], vents = [], border = [], clouds = [], birds = [];
       const rr2 = (a, b) => a + (b - a) * r();
       const away = (x, y, m) => Math.hypot(x - W / 2, y - R.WATER.cy) > m;
@@ -5150,74 +5725,88 @@ kbd {
 
       let guard = 0;
       for (let i = 0; i < scaled(26) && guard++ < guardMax(800); i++) {
-        const x = rr2(60, W - 60), y = wy(waterTop + 30, H - 40);
+        const x = rr2(60, W - 60), y = wy(waterTop + 30, reefH - 40);
         if (blocked(x, y, 20, 6)) { i--; continue; }
         items.push({ type: 'patch', x, y, rx: rr2(110, 260), ry: rr2(60, 140), rot: rr2(0, Math.PI), tone: r() < 0.5 ? 0 : 1, alpha: rr2(0.05, 0.11) });
       }
       guard = 0;
       for (let i = 0; i < scaled(90) && guard++ < guardMax(800); i++) {
-        const x = rr2(50, W - 50), y = wy(waterTop + 20, H - 30);
+        const x = rr2(50, W - 50), y = wy(waterTop + 20, reefH - 30);
         if (blocked(x, y, 16, 8)) { i--; continue; }
         items.push({ type: 'grass', x, y, h: rr2(16, 34), n: 3 + Math.floor(r() * 4), hue: Math.floor(r() * 3), phase: rr2(0, TAU), alpha: rr2(0.3, 0.55) });
       }
       guard = 0;
       for (let i = 0; i < scaled(30) && guard++ < guardMax(800); i++) {
-        const x = rr2(60, W - 60), y = wy(waterTop + 40, H - 50);
+        const x = rr2(60, W - 60), y = wy(waterTop + 40, reefH - 50);
         if (!away(x, y, 170) || blocked(x, y, 36, 20)) { i--; continue; }
         items.push({ type: 'rock', x, y, r: rr2(14, 38), seed: r(), tone: Math.floor(r() * 3) });
       }
       guard = 0;
       for (let i = 0; i < scaled(44) && guard++ < guardMax(800); i++) {
-        const x = rr2(60, W - 60), y = wy(waterTop + 90, H - 40);
+        const x = rr2(60, W - 60), y = wy(waterTop + 90, reefH - 40);
         if (!away(x, y, 210) || blocked(x, y, 40, 26)) { i--; continue; }
         items.push({ type: 'kelp', x, y, h: rr2(55, 120), n: 2 + Math.floor(r() * 2), hue: Math.floor(r() * 2), phase: rr2(0, TAU), sway: rr2(0.7, 1.3) });
       }
       guard = 0;
       for (let i = 0; i < scaled(48) && guard++ < guardMax(800); i++) {
-        const x = rr2(60, W - 60), y = wy(waterTop + 40, H - 50);
+        const x = rr2(60, W - 60), y = wy(waterTop + 40, reefH - 50);
         if (!away(x, y, 190) || blocked(x, y, 40, 26)) { i--; continue; }
         items.push({ type: 'coral', x, y, s: rr2(0.75, 1.35), hue: Math.floor(r() * CORAL_COLORS.length), seed: r(), flip: r() < 0.5 ? -1 : 1, phase: rr2(0, TAU) });
       }
       guard = 0;
       for (let i = 0; i < scaled(14) && guard++ < guardMax(800); i++) {
-        const x = rr2(70, W - 70), y = wy(waterTop + 40, H - 60);
+        const x = rr2(70, W - 70), y = wy(waterTop + 40, reefH - 60);
         if (!away(x, y, 160) || blocked(x, y, 26, 26)) { i--; continue; }
         items.push({ type: 'star', x, y, s: rr2(6, 11), rot: rr2(0, TAU), hue: Math.floor(r() * STAR_COLORS.length) });
       }
       guard = 0;
       for (let i = 0; i < scaled(14) && guard++ < guardMax(800); i++) {
-        const x = rr2(70, W - 70), y = wy(waterTop + 40, H - 60);
+        const x = rr2(70, W - 70), y = wy(waterTop + 40, reefH - 60);
         if (!away(x, y, 160) || blocked(x, y, 26, 26)) { i--; continue; }
         items.push({ type: 'shell', x, y, s: rr2(7, 12), rot: rr2(0, TAU), hue: Math.floor(r() * SHELL_COLORS.length) });
       }
       guard = 0;
       for (let i = 0; i < scaled(6) && guard++ < guardMax(400); i++) {
-        const x = rr2(180, W - 180), y = wy(waterTop + 170, H - 180);
+        const x = rr2(180, W - 180), y = wy(waterTop + 170, reefH - 180);
         if (!away(x, y, 240) || blocked(x, y, 50, 30)) { i--; continue; }
         const v = { type: 'vent', x, y, r: rr2(12, 18), rate: rr2(0.55, 1.05), t: rr2(0, 2) };
         items.push(v); vents.push(v);
       }
 
-      // Reef wall clusters around the left, right and bottom edges (the top edge is open sky).
-      const step = 78;
+      // Bottom floor edge only: the map wraps left-to-right, so there are no side walls.
+      const step = 84;
       const edge = [];
       for (let x = 0; x <= W; x += step) edge.push([x, H, 0, 1]);
-      for (let y = R.WORLD.skyH + 120; y <= H; y += step) {
-        edge.push([0, y, -1, 0]); edge.push([W, y, 1, 0]);
-      }
       for (const e of edge) {
-        const off = rr2(2, 62);
-        const jx = e[2] === 0 ? rr2(-18, 18) : 0;
+        const off = rr2(2, 54);
+        const jx = e[2] === 0 ? rr2(-22, 22) : 0;
         const jy = e[3] === 0 ? rr2(-18, 18) : 0;
         const x = e[0] + e[2] * off + jx;
         const y = e[1] + e[3] * off + jy;
-        const k = r();
         border.push({
-          x, y,
-          kind: k < 0.44 ? 'coral' : k < 0.8 ? 'rock' : 'kelp',
-          s: rr2(1.0, 1.75), hue: Math.floor(r() * CORAL_COLORS.length), seed: r(),
+          x, y, kind: 'rock', deep: true,
+          s: rr2(1.25, 2.1), hue: 0, seed: r(),
           phase: rr2(0, TAU), flip: r() < 0.5 ? -1 : 1,
         });
+      }
+      // --- Mariana Trench decor: dark rocks, glowing vents and bioluminescent life ---
+      guard = 0;
+      for (let i = 0; i < scaled(44) && guard++ < guardMax(900); i++) {
+        const x = rr2(40, W - 40), y = wy(R.TRENCH.top + 90, H - 60);
+        if (blocked(x, y, 26, 22)) { i--; continue; }
+        items.push({ type: 'trenchRock', x, y, r: rr2(18, 54), seed: r(), tone: Math.floor(r() * 3) });
+      }
+      guard = 0;
+      for (let i = 0; i < scaled(34) && guard++ < guardMax(900); i++) {
+        const x = rr2(40, W - 40), y = wy(R.TRENCH.top + 110, H - 70);
+        if (blocked(x, y, 22, 18)) { i--; continue; }
+        items.push({ type: 'deepglow', x, y, s: rr2(0.7, 1.5), hue: Math.floor(r() * 3), seed: r(), phase: rr2(0, TAU) });
+      }
+      guard = 0;
+      for (let i = 0; i < scaled(10) && guard++ < guardMax(300); i++) {
+        const x = rr2(120, W - 120), y = wy(R.TRENCH.top + 200, H - 180);
+        if (blocked(x, y, 40, 30)) { i--; continue; }
+        items.push({ type: 'trenchVent', x, y, r: rr2(13, 22), phase: rr2(0, TAU) });
       }
       // --- harmless ambient reef life (decoration only) -------------------------
       // Schooling sardines, blue tangs, yellow tangs, angelfish, butterflyfish,
@@ -5231,7 +5820,7 @@ kbd {
           const rx = rr2(o.rx[0], o.rx[1]);
           const ry = rr2(o.ry[0], o.ry[1]);
           const loX = 160 + rx, hiX = Math.max(loX + 20, W - 160 - rx);
-          const loY = waterTop + 90 + ry, hiY = Math.max(loY + 20, H - 80 - ry);
+          const loY = waterTop + 90 + ry, hiY = Math.max(loY + 20, reefH - 80 - ry);
           let ax = (loX + hiX) / 2, ay = (loY + hiY) / 2, placed = false;
           for (let attempt = 0; attempt < 60 && !placed; attempt++) {
             ax = rr2(loX, hiX); ay = rr2(loY, hiY);
@@ -5414,6 +6003,73 @@ kbd {
       ctx.restore();
     }
 
+    function drawTrenchRock(it) {
+      const r = it.r || 24;
+      ctx.save(); ctx.translate(it.x, it.y);
+      ctx.beginPath();
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        const rad = r * (0.74 + h01((it.seed || 0.3) * 1e6 + i * 37) * 0.38);
+        const px = Math.cos(a) * rad, py = Math.sin(a) * rad * 0.8;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = ['#132c42', '#0e2438', '#1a3448'][(it.tone || 0) % 3];
+      ctx.fill();
+      ctx.strokeStyle = '#040f1c'; ctx.lineWidth = 2.9; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-r * 0.25, -r * 0.3, r * 0.4, r * 0.2, -0.4, 0, TAU);
+      ctx.fillStyle = 'rgba(95,205,230,.16)'; ctx.fill();
+      ctx.restore();
+    }
+
+    function drawDeepGlow(it) {
+      const t = st.clock;
+      const pulse = 0.55 + 0.45 * Math.sin(t * 1.6 + it.phase);
+      const s = it.s || 1;
+      const cols = ['#5ff2e0', '#8da2ff', '#b6ff7b'];
+      const col = cols[(it.hue || 0) % cols.length];
+      ctx.save(); ctx.translate(it.x, it.y);
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 30 * s);
+      g.addColorStop(0, rgba(col, 0.35 + pulse * 0.25));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 30 * s, 0, TAU); ctx.fill();
+      ctx.strokeStyle = rgba(col, 0.8); ctx.lineWidth = 2.1 * s; ctx.lineCap = 'round';
+      const sway = Math.sin(t * 1.4 + it.phase) * 4 * s;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 5 * s, 4);
+        ctx.quadraticCurveTo(i * 6 * s + sway * 0.5, -12 * s, i * 8 * s + sway, -24 * s - Math.abs(i) * 4 * s);
+        ctx.stroke();
+        ctx.fillStyle = rgba(col, 0.75 + pulse * 0.25);
+        ctx.beginPath(); ctx.arc(i * 8 * s + sway, -24 * s - Math.abs(i) * 4 * s, 2.4 * s, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawTrenchVent(it) {
+      const t = st.clock;
+      ctx.save(); ctx.translate(it.x, it.y);
+      const r = it.r || 16;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 2.1 + it.phase);
+      const g = ctx.createRadialGradient(0, -r * 0.4, 2, 0, -r * 0.4, r * 3.4);
+      g.addColorStop(0, `rgba(255,150,70,${0.34 + pulse * 0.2})`);
+      g.addColorStop(0.45, `rgba(220,80,60,${0.12 + pulse * 0.08})`);
+      g.addColorStop(1, 'rgba(220,80,60,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -r * 0.4, r * 3.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#0b1c2b'; ctx.strokeStyle = '#040d18'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-r, r * 0.55); ctx.quadraticCurveTo(-r * 0.55, -r * 0.25, -r * 0.32, -r * 0.9);
+      ctx.lineTo(r * 0.22, -r * 0.9); ctx.quadraticCurveTo(r * 0.55, -r * 0.2, r, r * 0.55); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = `rgba(255,170,80,${0.7 + pulse * 0.3})`;
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.86, r * 0.25, r * 0.11, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,220,160,.22)';
+      for (let k = 0; k < 3; k++) {
+        const yy = -r * 1.4 - k * r * 0.75 - ((t * 18 + k * 13) % (r * 0.8));
+        ctx.beginPath(); ctx.arc(Math.sin(t * 1.5 + k * 2 + it.phase) * r * 0.35, yy, r * (0.25 + k * 0.1), 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawDecor(view) {
       const d = st.decor;
       if (!d) return;
@@ -5436,12 +6092,18 @@ kbd {
           case 'star': drawStar(it); break;
           case 'shell': drawShell(it); break;
           case 'vent': drawVent(it); break;
+          case 'trenchRock': drawTrenchRock(it); break;
+          case 'deepglow': drawDeepGlow(it); break;
+          case 'trenchVent': drawTrenchVent(it); break;
         }
       }
       for (const it of d.border) {
         if (it.x < view.x0 - 120 || it.x > view.x1 + 120 || it.y < view.y0 - 110 || it.y > view.y1 + 190) continue;
         if (it.kind === 'coral') drawCoral(it, 0.88, 1.25);
-        else if (it.kind === 'rock') drawRock({ x: it.x, y: it.y, r: 22 * it.s, seed: it.seed, tone: it.hue % 3 }, 1, 1);
+        else if (it.kind === 'rock') {
+          if (it.deep) drawTrenchRock({ x: it.x, y: it.y, r: 24 * it.s, seed: it.seed, tone: 0 });
+          else drawRock({ x: it.x, y: it.y, r: 22 * it.s, seed: it.seed, tone: it.hue % 3 }, 1, 1);
+        }
         else drawKelp({ x: it.x, y: it.y, h: 80, n: 3, hue: it.hue % 2, phase: it.phase, sway: 1 }, 0.8, it.s);
       }
     }
@@ -5981,6 +6643,23 @@ kbd {
           addBubbles(ev.x, ev.y, 5, 14);
           addText(ev.x, ev.y - p.r - 20, '+1', '#bff4ff', { size: 15, life: 0.8, vy: -34 });
           break;
+        case 'orb': {
+          addRing(ev.x, ev.y, 8, 90, 'rgba(150,245,255,.95)', 0.8, 4.5);
+          addRing(ev.x, ev.y, 4, 55, 'rgba(255,240,160,.9)', 0.6, 3.5);
+          addParticles(ev.x, ev.y, 26, '#bff8ff', { speed: 190, life: 0.9, size: 3.2 });
+          addParticles(ev.x, ev.y, 14, '#fff0a0', { speed: 140, life: 0.8, size: 2.6 });
+          addText(ev.x, ev.y - 34, 'GLOWING ORB!', '#bff8ff', { size: 20, life: 1.4, vy: -24 });
+          addText(ev.x, ev.y - 12, 'Multiply slot ' + ev.slots, '#fff0a0', { size: 14, life: 1.2, vy: -28 });
+          shake(6);
+          break;
+        }
+        case 'zoneRetract':
+          addRing(ev.x, ev.y, 8, 80, 'rgba(255,180,120,.8)', 0.55, 3.5);
+          addParticles(ev.x, ev.y, 12, '#c9a48b', { speed: 70, life: 0.6, size: 2.6, grav: -8 });
+          break;
+        case 'botEat':
+          addParticles(ev.x, ev.y, 4, FOOD_COLORS[ev.key] || '#9fefff', { speed: 34, life: 0.35, size: 1.8 });
+          break;
         case 'pulse': {
           if (ev.kind === 'zap') {
             const len = ev.by === 'player' ? 1 : 0.55;
@@ -6213,11 +6892,15 @@ kbd {
         st.vignetteGrad = g;
       }
       if (!st.floorGrad) {
-        const W = R.WORLD.width, H = R.WORLD.height;
-        const g = ctx.createLinearGradient(0, R.WORLD.skyH, W * 0.35, H);
+        const H = R.WORLD.height, sk = R.WORLD.skyH;
+        const rf = Math.min(1, Math.max(0.05, (R.TRENCH.top - sk) / Math.max(1, H - sk)));
+        const g = ctx.createLinearGradient(0, sk, 0, H);
         g.addColorStop(0, '#2aa6d4');
-        g.addColorStop(0.5, '#1d88b8');
-        g.addColorStop(1, '#156d9b');
+        g.addColorStop(rf * 0.55, '#1d88b8');
+        g.addColorStop(rf * 0.92, '#156d9b');
+        g.addColorStop(rf, '#0a3352');
+        g.addColorStop(Math.min(1, rf + 0.14), '#041627');
+        g.addColorStop(1, '#01060f');
         st.floorGrad = g;
       }
     }
@@ -6266,14 +6949,16 @@ kbd {
       ctx.strokeStyle = red ? 'rgba(255,222,208,.92)' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 5;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {
-        const y = sk + Math.sin(x * 0.018 + t * 1.3) * 4 + Math.sin(x * 0.007 - t * 0.8) * 3;
+        const u = x / W * TAU;
+        const y = sk + Math.sin(u * 11 + t * 1.3) * 4 + Math.sin(u * 5 - t * 0.8) * 3;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
       ctx.strokeStyle = red ? 'rgba(255,180,170,.55)' : 'rgba(180,242,255,.5)'; ctx.lineWidth = 3;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {
-        const y = sk + 11 + Math.sin(x * 0.022 - t * 1.1 + 1.4) * 4;
+        const u = x / W * TAU;
+        const y = sk + 11 + Math.sin(u * 13 - t * 1.1 + 1.4) * 4;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke();
@@ -6346,28 +7031,16 @@ kbd {
         ctx.fillRect(-900, sk - 150, W + 1800, 150);
       }
 
-      // soft deep-water halo under the reef edges (kept below the waterline so it never tints the sky)
-      rr(ctx, -170, sk - 4, W + 340, H - sk + 330, 150);
-      ctx.fillStyle = 'rgba(6,48,80,.42)'; ctx.fill();
-
-      // reef wall band around the water (sides + bottom)
-      ctx.beginPath();
-      ctx.moveTo(-36, sk - 26);
-      ctx.lineTo(W + 36, sk - 26);
-      ctx.lineTo(W + 36, H + 6);
-      ctx.quadraticCurveTo(W + 36, H + 36, W + 6, H + 36);
-      ctx.lineTo(-6, H + 36);
-      ctx.quadraticCurveTo(-36, H + 36, -36, H + 6);
-      ctx.closePath();
-      ctx.fillStyle = '#0a4468'; ctx.fill();
-      ctx.strokeStyle = '#05263f'; ctx.lineWidth = 7; ctx.stroke();
-
-      // bright, cartoon-turquoise water floor
-      rr(ctx, 0, sk - 16, W, H - sk + 16, 58);
-      ctx.fillStyle = st.floorGrad; ctx.fill();
-      ctx.strokeStyle = '#05263f'; ctx.lineWidth = 8; ctx.stroke();
-      rr(ctx, 0, sk - 16, W, H - sk + 16, 58);
-      ctx.strokeStyle = 'rgba(200,245,255,.4)'; ctx.lineWidth = 3.5; ctx.stroke();
+      // Seamless floor: the map loops horizontally, so the water draws edge-to-edge with no side walls.
+      ctx.fillStyle = st.floorGrad;
+      ctx.fillRect(-900, sk - 16, W + 1800, H - sk + 30);
+      // soft depth glow along the waterline and the abyssal floor
+      const tl = ctx.createLinearGradient(0, sk - 16, 0, sk + 90);
+      tl.addColorStop(0, 'rgba(190,245,255,.36)');
+      tl.addColorStop(1, 'rgba(190,245,255,0)');
+      ctx.fillStyle = tl; ctx.fillRect(-900, sk - 16, W + 1800, 110);
+      ctx.strokeStyle = 'rgba(3,22,38,.85)'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(-900, H + 4); ctx.lineTo(W + 900, H + 4); ctx.stroke();
 
       // sun + clouds above the waterline
       ctx.save();
@@ -6416,28 +7089,37 @@ kbd {
       const pr = game.player.r;
       for (const h of game.hides) {
         if (h.x < view.x0 - h.r - 60 || h.x > view.x1 + h.r + 60 || h.y < view.y0 - h.r - 60 || h.y > view.y1 + h.r + 60) continue;
-        const fits = pr <= h.maxR;
+        const seaweed = h.kind === 'seaweed';
+        const anemone = h.kind === 'anemone';
+        const limited = !!h.limited;
+        const cover = limited ? (h.retractT > 0 ? 0 : clamp(h.energy === undefined ? 1 : h.energy, 0, 1)) : 1;
+        const available = !limited || (h.retractT <= 0 && h.energy > 0);
+        const fits = pr <= h.maxR && available;
         const inside = game.insideHideId === h.id;
         const hiddenHere = game.player.hidden && game.hideSpotId === h.id;
         const r = h.r;
-        const seaweed = h.kind === 'seaweed';
         if (layer === 'back') {
           const pulse = 1 + Math.sin(t * 2 + h.phase) * 0.04;
           const g = ctx.createRadialGradient(h.x, h.y, r * 0.15, h.x, h.y, r * 1.35 * pulse);
           if (hiddenHere) g.addColorStop(0, 'rgba(110,255,205,.34)');
           else if (seaweed) g.addColorStop(0, fits ? 'rgba(60,220,150,.3)' : 'rgba(130,150,165,.22)');
-          else g.addColorStop(0, fits ? 'rgba(150,110,255,.28)' : 'rgba(130,150,165,.22)');
+          else if (anemone) g.addColorStop(0, fits ? 'rgba(150,110,255,.28)' : 'rgba(130,150,165,.22)');
+          else if (h.kind === 'vent') g.addColorStop(0, fits ? `rgba(255,150,80,${(0.18 + cover * 0.14).toFixed(3)})` : 'rgba(130,150,165,.18)');
+          else if (h.kind === 'tubeworm') g.addColorStop(0, fits ? `rgba(70,235,190,${(0.18 + cover * 0.14).toFixed(3)})` : 'rgba(130,150,165,.18)');
+          else g.addColorStop(0, fits ? `rgba(120,180,255,${(0.18 + cover * 0.14).toFixed(3)})` : 'rgba(130,150,165,.18)');
           g.addColorStop(0.62, 'rgba(20,120,150,.14)');
           g.addColorStop(1, 'rgba(10,80,120,0)');
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(h.x, h.y, r * 1.35 * pulse, 0, TAU); ctx.fill();
           const g2 = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, r * 0.8);
-          g2.addColorStop(0, seaweed ? 'rgba(5,56,42,.84)' : 'rgba(30,14,58,.8)');
-          g2.addColorStop(0.68, seaweed ? 'rgba(8,70,52,.62)' : 'rgba(48,22,84,.6)');
+          const darkA = seaweed ? 'rgba(5,56,42,.84)' : anemone ? 'rgba(30,14,58,.8)' : h.kind === 'vent' ? 'rgba(40,18,14,.78)' : h.kind === 'tubeworm' ? 'rgba(4,34,34,.8)' : 'rgba(10,26,50,.78)';
+          const darkB = seaweed ? 'rgba(8,70,52,.62)' : anemone ? 'rgba(48,22,84,.6)' : h.kind === 'vent' ? 'rgba(66,30,20,.56)' : h.kind === 'tubeworm' ? 'rgba(8,58,52,.58)' : 'rgba(20,46,84,.56)';
+          g2.addColorStop(0, darkA);
+          g2.addColorStop(0.68, darkB);
           g2.addColorStop(1, 'rgba(18,70,95,0)');
           ctx.fillStyle = g2;
           ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.8, 0, TAU); ctx.fill();
-          // safe-place ring: bright when you fit, dull and dotted when you are too big
+          // safe-place ring: bright when you fit and usable, dull and dotted when too big or retracted
           ctx.save();
           ctx.lineWidth = hiddenHere ? 3.5 : 2.6;
           if (!fits) {
@@ -6449,6 +7131,12 @@ kbd {
             ctx.lineDashOffset = -t * 14;
           }
           ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.96, 0, TAU); ctx.stroke();
+          // limited-cover meter: the inner arc shrinks as the safe zone wears out
+          if (limited && available) {
+            ctx.strokeStyle = hiddenHere ? 'rgba(255,246,180,.95)' : 'rgba(255,224,150,.66)';
+            ctx.lineWidth = 3.2; ctx.setLineDash([]);
+            ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.76, -Math.PI / 2, -Math.PI / 2 + TAU * cover); ctx.stroke();
+          }
           ctx.restore();
         }
         if (seaweed) {
@@ -6490,7 +7178,7 @@ kbd {
             }
             ctx.restore();
           }
-        } else {
+        } else if (anemone) {
           const N = 20;
           for (let i = 0; i < N; i++) {
             const base = (i / N) * TAU + h.phase * 0.3;
@@ -6518,6 +7206,95 @@ kbd {
             ctx.beginPath(); ctx.arc(tx, ty, 3.7, 0, TAU); ctx.fill();
             ctx.restore();
           }
+        } else if (h.kind === 'tubeworm') {
+          // Giant tube worms: pale tubes with red plumes that pull back as cover is used up.
+          const N = 14;
+          for (let i = 0; i < N; i++) {
+            const base = (i / N) * TAU + h.phase * 0.4;
+            const front = Math.sin(base) > 0.1;
+            if ((layer === 'front') !== front) continue;
+            const rr2 = r * (0.34 + 0.34 * ((i * 13) % 9) / 9);
+            const bx = h.x + Math.cos(base) * rr2, by = h.y + Math.sin(base) * rr2 * 0.78 + r * 0.12;
+            const len = r * (0.42 + 0.2 * ((i * 7) % 5) / 5) * (0.35 + 0.65 * cover);
+            const sway = Math.sin(t * 1.7 + i * 1.4 + h.phase) * r * 0.05;
+            const tx = bx + Math.cos(base) * len + sway, ty = by - len;
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.globalAlpha = layer === 'front' ? 0.98 : 0.9;
+            ctx.strokeStyle = '#052a2a'; ctx.lineWidth = 11 * (r / 112);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(base) * len * 0.25, by - len * 0.25); ctx.stroke();
+            ctx.strokeStyle = cover > 0.05 ? '#d8f2df' : '#5d837f'; ctx.lineWidth = 7 * (r / 112);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(base) * len * 0.25, by - len * 0.25); ctx.stroke();
+            if (cover > 0.06) {
+              ctx.strokeStyle = i % 3 === 0 ? '#ff5d7a' : i % 3 === 1 ? '#ff8a5c' : '#ffd166';
+              ctx.lineWidth = 4.2 * (r / 112);
+              ctx.beginPath(); ctx.moveTo(bx + Math.cos(base) * len * 0.25, by - len * 0.25);
+              ctx.quadraticCurveTo(bx + Math.cos(base) * len * 0.5 + sway, by - len * 0.6, tx, ty); ctx.stroke();
+              ctx.fillStyle = 'rgba(255,200,190,.85)';
+              ctx.beginPath(); ctx.arc(tx, ty, 3.2 * (r / 112) * (0.4 + cover * 0.6), 0, TAU); ctx.fill();
+            }
+            ctx.restore();
+          }
+        } else if (h.kind === 'vent') {
+          // Hydrothermal vent garden: glowing chimney with heat-loving stalks that fold in when spent.
+          const N = 10;
+          const pulse = 0.55 + 0.45 * Math.sin(t * 2.2 + h.phase);
+          if (layer === 'back') {
+            const vg = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, r * 0.9);
+            vg.addColorStop(0, `rgba(255,150,70,${(0.22 + cover * 0.34 + pulse * 0.08).toFixed(3)})`);
+            vg.addColorStop(1, 'rgba(255,120,60,0)');
+            ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(h.x, h.y, r * 0.9, 0, TAU); ctx.fill();
+            ctx.fillStyle = '#0b1826'; ctx.strokeStyle = '#04101c'; ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.ellipse(h.x, h.y + r * 0.18, r * 0.5, r * 0.36, 0, 0, TAU); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = `rgba(255,160,80,${(0.55 + cover * 0.35 + pulse * 0.1).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(h.x, h.y + r * 0.18, r * 0.24, r * 0.13, 0, 0, TAU); ctx.fill();
+            for (let k = 0; k < 3; k++) {
+              const yy = h.y - r * 0.15 - k * r * 0.24 - ((t * 22 + k * 17 + h.phase * 10) % (r * 0.3));
+              ctx.fillStyle = `rgba(255,190,130,${(0.12 + cover * 0.14).toFixed(3)})`;
+              ctx.beginPath(); ctx.arc(h.x + Math.sin(t * 1.3 + k * 2 + h.phase) * r * 0.16, yy, r * (0.1 + k * 0.04), 0, TAU); ctx.fill();
+            }
+          }
+          for (let i = 0; i < N; i++) {
+            const base = (i / N) * TAU + h.phase * 0.3;
+            const front = Math.sin(base) > 0.05;
+            if ((layer === 'front') !== front) continue;
+            const rr2 = r * (0.46 + 0.22 * ((i * 11) % 5) / 5);
+            const bx = h.x + Math.cos(base) * rr2, by = h.y + Math.sin(base) * rr2 * 0.8 + r * 0.16;
+            const len = r * (0.45 + 0.2 * ((i * 5) % 4) / 4) * (0.3 + 0.7 * cover);
+            const sway = Math.sin(t * 1.8 + i * 1.2 + h.phase) * r * 0.07;
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = '#1c0d0a'; ctx.lineWidth = 8.5 * (r / 92);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sway * 0.5, by - len * 0.5, bx + sway, by - len); ctx.stroke();
+            ctx.strokeStyle = cover > 0.05 ? '#ff9d66' : '#66413a'; ctx.lineWidth = 5 * (r / 92);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + sway * 0.5, by - len * 0.5, bx + sway, by - len); ctx.stroke();
+            ctx.restore();
+          }
+        } else if (h.kind === 'sponge') {
+          // Glass sponge: delicate branching stalks that fold down when retracted.
+          const N = 9;
+          for (let i = 0; i < N; i++) {
+            const base = (i / N) * TAU + h.phase * 0.25;
+            const front = Math.sin(base) > 0.05;
+            if ((layer === 'front') !== front) continue;
+            const bx = h.x + Math.cos(base) * r * 0.28, by = h.y + Math.sin(base) * r * 0.22 + r * 0.12;
+            const len = r * (0.52 + 0.22 * ((i * 7) % 4) / 4) * (0.25 + 0.75 * cover);
+            const ang = -Math.PI / 2 + (i / N - 0.5) * 1.2;
+            const tx = bx + Math.cos(ang) * len + Math.sin(t * 1.3 + i + h.phase) * r * 0.06;
+            const ty = by + Math.sin(ang) * len;
+            ctx.save(); ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0a2744'; ctx.lineWidth = 8 * (r / 74);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + (tx - bx) * 0.2, by + (ty - by) * 0.6, tx, ty); ctx.stroke();
+            ctx.strokeStyle = cover > 0.05 ? 'rgba(155,230,255,.92)' : 'rgba(80,105,130,.8)';
+            ctx.lineWidth = 4.4 * (r / 74);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + (tx - bx) * 0.2, by + (ty - by) * 0.6, tx, ty); ctx.stroke();
+            if (cover > 0.08) {
+              ctx.strokeStyle = 'rgba(200,250,255,.72)'; ctx.lineWidth = 2 * (r / 74);
+              for (const dir of [-1, 1]) {
+                ctx.beginPath(); ctx.moveTo(bx + (tx - bx) * 0.55, by + (ty - by) * 0.55);
+                ctx.lineTo(tx + dir * r * 0.16, ty + r * 0.06); ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
         }
         if (layer === 'back' && seaweed) {
           // twinkling leaves of light inside the kelp thicket
@@ -6531,7 +7308,7 @@ kbd {
             ctx.beginPath(); ctx.moveTo(sx - q, sy); ctx.lineTo(sx + q, sy); ctx.moveTo(sx, sy - q); ctx.lineTo(sx, sy + q); ctx.stroke();
           }
         }
-        if (layer === 'back' && !seaweed) {
+        if (layer === 'back' && anemone) {
           // friendly eyes peeking out of the middle of the anemone
           const ex = h.x, ey = h.y - r * 0.16;
           const lookX = clamp((game.player.x - ex) / 200, -1, 1) * 2.4;
@@ -6775,6 +7552,53 @@ kbd {
       ctx.restore();
     }
 
+    function drawOrbs(game, view) {
+      const t = st.clock;
+      for (const o of game.orbs) {
+        if (o.collected) continue;
+        if (o.x < view.x0 - 120 || o.x > view.x1 + 120 || o.y < view.y0 - 140 || o.y > view.y1 + 140) continue;
+        const pulse = 0.86 + 0.14 * Math.sin(t * 2.6 + o.phase);
+        const bob = Math.sin(t * 1.5 + o.phase) * 6;
+        const ox = o.x, oy = o.y + bob;
+        ctx.save();
+        // tall glow visible in the dark trench
+        const halo = ctx.createRadialGradient(ox, oy, o.r * 0.2, ox, oy, o.r * 6.2 * pulse);
+        halo.addColorStop(0, 'rgba(210,255,255,.75)');
+        halo.addColorStop(0.18, 'rgba(90,230,255,.42)');
+        halo.addColorStop(0.5, 'rgba(90,150,255,.16)');
+        halo.addColorStop(1, 'rgba(60,120,255,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(ox, oy, o.r * 6.2 * pulse, 0, TAU); ctx.fill();
+        // pulsing beams
+        const beam = ctx.createLinearGradient(ox, oy - o.r * 5, ox, oy + o.r * 5);
+        beam.addColorStop(0, 'rgba(150,245,255,0)');
+        beam.addColorStop(0.5, `rgba(170,250,255,${(0.16 + 0.12 * pulse).toFixed(3)})`);
+        beam.addColorStop(1, 'rgba(150,245,255,0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath(); ctx.moveTo(ox - o.r * 0.7, oy - o.r * 5); ctx.lineTo(ox + o.r * 0.7, oy - o.r * 5);
+        ctx.lineTo(ox + o.r * 1.5, oy + o.r * 5); ctx.lineTo(ox - o.r * 1.5, oy + o.r * 5); ctx.closePath(); ctx.fill();
+        // orbit rings
+        for (let k = 0; k < 2; k++) {
+          const a = t * (k ? -1.4 : 1.1) + o.phase + k * 2.1;
+          ctx.strokeStyle = k ? 'rgba(255,238,150,.9)' : 'rgba(150,245,255,.9)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.ellipse(ox, oy, o.r * (1.5 + k * 0.5), o.r * (0.52 + k * 0.16), a, 0, TAU); ctx.stroke();
+        }
+        // the orb itself
+        const core = ctx.createRadialGradient(ox - o.r * 0.35, oy - o.r * 0.4, o.r * 0.1, ox, oy, o.r);
+        core.addColorStop(0, '#ffffff');
+        core.addColorStop(0.32, '#bff8ff');
+        core.addColorStop(0.72, '#4bd4ff');
+        core.addColorStop(1, '#2564df');
+        ctx.fillStyle = core;
+        ctx.beginPath(); ctx.arc(ox, oy, o.r * (0.94 + 0.06 * pulse), 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#05203c'; ctx.lineWidth = 3.2; ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.9)';
+        ctx.beginPath(); ctx.ellipse(ox - o.r * 0.32, oy - o.r * 0.36, o.r * 0.26, o.r * 0.16, -0.55, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+
     function drawFood(game, view) {
       const t = st.clock;
       for (const f of game.food) {
@@ -6821,7 +7645,7 @@ kbd {
     }
 
     function drawEntity(e, kind, alpha, time, game) {
-      const x = lerp(e.px, e.x, alpha);
+      const x = lerpX(e.px, e.x, alpha, game.width);
       let y = lerp(e.py, e.y, alpha);
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
@@ -6985,7 +7809,7 @@ kbd {
     function drawPlayerMarker(game, alpha) {
       const t = st.clock;
       const p = game.player;
-      const px = lerp(p.px, p.x, alpha), py = lerp(p.py, p.y, alpha);
+      const px = lerpX(p.px, p.x, alpha, game.width), py = lerp(p.py, p.y, alpha);
       const airborne = R.isAirborne(p);
       const hpRatio = clamp(p.hp / p.maxHp, 0, 1);
       const bob = Math.sin(t * 3.2) * 2.2;
@@ -7047,8 +7871,13 @@ kbd {
 
     function drawScreenFx(game, alpha) {
       const w = st.width, h = st.height, t = st.clock;
-      // light shafts from the surface
+      const pl = game.player;
+      const W = game.width;
+      const depth = clamp((pl.y - R.TRENCH.top) / Math.max(1, R.TRENCH.bottom - R.TRENCH.top), 0, 1);
+      const darkT = clamp((pl.y - (R.TRENCH.top - 260)) / 520, 0, 1);
+      // light shafts from the surface (fade out in the deep)
       ctx.save();
+      ctx.globalAlpha = (1 - depth * 0.9) * (1 - darkT * 0.35);
       ctx.globalCompositeOperation = 'lighter';
       if (!st.shaftGrad) {
         const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -7091,7 +7920,7 @@ kbd {
         ctx.fillRect(0, 0, w, h * 0.75);
       }
 
-      // off-screen indicators for clownfish that are actively hunting you
+      // off-screen indicators for hostiles that are actively hunting you
       const zoom = st.cam.zoom;
       const margin = 26;
       let shown = 0;
@@ -7099,7 +7928,7 @@ kbd {
       for (const b of game.bots) {
         if (shown >= 10) break;
         if (b.state !== 'chase') continue;
-        const sx = (b.x - st.cam.x) * zoom + w / 2;
+        const sx = wrapDXW(b.x - st.cam.x, W) * zoom + w / 2;
         const sy = (b.y - st.cam.y) * zoom + h / 2;
         if (sx > -10 && sx < w + 10 && sy > -10 && sy < h + 10) continue;
         const cx = clamp(sx, margin, w - margin), cy = clamp(sy, margin, h - margin);
@@ -7118,6 +7947,25 @@ kbd {
         shown++;
       }
       ctx.restore();
+
+      // Mariana Trench darkness: deep water closes in around the player's light.
+      if (darkT > 0.01) {
+        const a = darkT * (0.34 + depth * 0.52);
+        const lg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * (0.16 - depth * 0.04), w / 2, h / 2, Math.max(w, h) * (0.82 - depth * 0.14));
+        lg.addColorStop(0, 'rgba(2,8,20,0)');
+        lg.addColorStop(0.42 + depth * 0.08, `rgba(2,8,20,${(a * 0.55).toFixed(3)})`);
+        lg.addColorStop(1, `rgba(1,4,12,${a.toFixed(3)})`);
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, w, h);
+        if (depth > 0.25) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
+          ctx.fillStyle = `rgba(8,16,42,${((depth - 0.25) * 0.18).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = `rgba(80,190,230,${(0.04 + pulse * 0.03).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+        }
+      }
 
       // low health / drowning warning vignette
       const p = game.player;
@@ -7174,6 +8022,10 @@ kbd {
       return clamp(Math.min(w / 760, h / 560), 0.95, 1.36);
     }
 
+    function wrapXW(x, W) { return ((x % W) + W) % W; }
+    function wrapDXW(dx, W) { dx = ((dx % W) + W) % W; return dx > W / 2 ? dx - W : dx; }
+    function lerpX(a, b, k, W) { return wrapXW(a + wrapDXW(b - a, W) * k, W); }
+
     function render(game, dt, alpha) {
       if (!st.width || !st.height) resize();
       if (!st.sprites) ensureSprites();
@@ -7184,17 +8036,18 @@ kbd {
       ensureGradients();
 
       const p = game.player;
-      const px = lerp(p.px, p.x, alpha), py = lerp(p.py, p.y, alpha);
+      const W = game.width;
+      const px = lerpX(p.px, p.x, alpha, W), py = lerp(p.py, p.y, alpha);
 
-      // camera
+      // camera (wraps around the looping reef)
       const zoomTarget = baseZoom() * STAGE_ZOOM[p.stage];
-      const tx = px + clamp(p.vx * 0.08, -36, 36);
+      const tx = wrapXW(px + clamp(p.vx * 0.08, -36, 36), W);
       const ty = py + clamp(p.vy * 0.08, -36, 36);
       if (st.snap) {
         st.cam.x = tx; st.cam.y = ty; st.cam.zoom = zoomTarget; st.snap = false;
       } else {
         const ck = 1 - Math.exp(-6 * dt), zk = 1 - Math.exp(-2.6 * dt);
-        st.cam.x += (tx - st.cam.x) * ck;
+        st.cam.x = wrapXW(st.cam.x + wrapDXW(tx - st.cam.x, W) * ck, W);
         st.cam.y += (ty - st.cam.y) * ck;
         st.cam.zoom += (zoomTarget - st.cam.zoom) * zk;
       }
@@ -7223,15 +8076,26 @@ kbd {
         y1: st.cam.y + st.height / 2 / zoom + 30,
       };
 
-      drawWorldFloor(view, game);
-      drawHides('back', game, view);
-      drawDecor(view);
-      drawIslands(view, game);
-      drawAmbientLife(game, view);
-      drawRings();
-      drawFood(game, view);
-      drawEntities(game, alpha, view);
-      drawHides('front', game, view);
+      // Draw the looping world copies that overlap the viewport (seamless left/right wrap).
+      const offsets = [0];
+      if (view.x0 < 0) offsets.push(-W);
+      if (view.x1 > W) offsets.push(W);
+      for (const off of offsets) {
+        const v = off === 0 ? view : { x0: view.x0 - off, x1: view.x1 - off, y0: view.y0, y1: view.y1 };
+        c.save();
+        c.translate(off, 0);
+        drawWorldFloor(v, game);
+        drawHides('back', game, v);
+        drawDecor(v);
+        drawIslands(v, game);
+        drawAmbientLife(game, v);
+        drawRings();
+        drawOrbs(game, v);
+        drawFood(game, v);
+        drawEntities(game, alpha, v);
+        drawHides('front', game, v);
+        c.restore();
+      }
       drawPlayerMarker(game, alpha);
       drawEffects();
       c.restore();
@@ -7455,6 +8319,8 @@ kbd {
     btnPause: $('btnPause'),
     schoolChip: $('schoolChip'),
     schoolText: $('schoolText'),
+    orbChip: $('orbChip'),
+    orbText: $('orbText'),
     stealthChip: $('stealthChip'),
     moonChip: $('moonChip'),
     moonTime: $('moonTime'),
@@ -7491,6 +8357,7 @@ kbd {
     bots: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19" r="1.7" fill="currentColor"/></svg>',
     tree: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="8" r="5.4" fill="currentColor"/><circle cx="6.8" cy="11.6" r="3.6" fill="currentColor"/><circle cx="17.2" cy="11.6" r="3.6" fill="currentColor"/></svg>',
     moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.8A8.8 8.8 0 019.2 3.6a8.8 8.8 0 1011.2 11.2z" fill="currentColor"/></svg>',
+    orb: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.2" fill="currentColor"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".65"/></svg>',
   };
 
   // ---------------------------------------------------------------------------
@@ -7634,8 +8501,9 @@ kbd {
       <div class="rules">
         <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by defeated hostiles!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
         <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Evolving scatters your copies, so Multiply again afterwards. Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks and fight beside you — until you evolve into a new form.</span></div>
-        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> starts locked! Dive into the Mariana Trench and touch a <b>glowing orb</b> to unlock one more copy; each orb lets you Multiply one more time. Copies follow you and fight beside you — until you evolve into a new form.</span></div>
+        <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Deep-sea <b>tube worms, vents and glass sponges</b> are safe zones too — but their cover retracts after a short breather, so keep swimming! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
+        <div class="rule"><span class="rule-ico red">${ICON.orb}</span><span><b>The Mariana Trench</b> lies below the reef: dark water, looping left-to-right with no edges, huge fish that grow deadlier the deeper you go — and <b>glowing orbs</b> hidden at every depth.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
         <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
         <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild reef hostiles</b> are everywhere from the start: swarming clownfish, spiky pufferfish, stinging jellyfish, lunging barracuda, ambushing stonefish and elite sharks!</span></div>
@@ -7667,6 +8535,7 @@ kbd {
       ['Sparks earned', String(g.sparksEarned)],
       ['Snacks munched', String(g.foodEaten)],
       ['Hostiles outswum', String(g.botKills)],
+      ['Glowing orbs', g.orbsFound + '/' + R.TRENCH.orbs.count],
       ['School size', (g.allies.length + 1) + ' fish'],
     ];
     return '<div class="stats">' + items.map((it) => `<div class="stat"><div class="stat-value">${esc(it[1])}</div><div class="stat-label">${esc(it[0])}</div></div>`).join('') + '</div>';
@@ -7705,7 +8574,7 @@ kbd {
       ${app.lastRunWasBest ? '<div class="new-best">New best run!</div>' : ''}
       ${statsHtml(g)}
       <div class="btn-row"><button class="btn" type="button" data-primary data-action="play-again">Try again</button></div>
-      <p class="mini-note">Fun tip: evolve early, bring some copies along, and hide in the anemones for a sneaky Boost surprise!</p>
+      <p class="mini-note">Fun tip: dive into the Mariana Trench for glowing orbs — each one unlocks another copy for Multiply — and use deep safe zones for a quick breather!</p>
     `;
   }
 
@@ -7803,6 +8672,7 @@ kbd {
     let msg = 'Not yet!';
     if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
     else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Keep swimming!`;
+    else if (reason === 'orb-locked') msg = 'Multiply is locked — find a glowing orb in the Mariana Trench!';
     else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
     else if (reason === 'cooldown') msg = 'Boost is recharging — no boosts stored yet!';
     toast(msg, 1800, 'warn');
@@ -7879,6 +8749,8 @@ kbd {
       case 'sea': return 'splash';
       case 'hideTooBig': return 'deny';
       case 'hide': return 'hide';
+      case 'orb': return 'spark';
+      case 'zoneRetract': return 'deny';
       case 'moonStart': return 'moonStart';
       case 'moonEnd': return 'moonEnd';
       case 'boost': return ev.ambush ? 'ambush' : 'boost';
@@ -7909,10 +8781,20 @@ kbd {
         break;
       }
       case 'clone':
-        toast(`A copy of you joins the school (${ev.count}/${MAX_SCHOOL})`, 1600);
+        toast(`A copy of you joins the school (${ev.count}/${ev.slots || MAX_SCHOOL})`, 1600);
+        break;
+      case 'orb':
+        toast(ev.slots >= MAX_SCHOOL
+          ? `Glowing Orb! Multiply fully unlocked (${ev.count}/${ev.max})!`
+          : `Glowing Orb! Multiply unlocked: +1 copy slot (${ev.count}/${ev.max})`, 3000, 'gold');
         break;
       case 'hide':
-        toast('Hidden! Hostiles cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        toast(ev.limited
+          ? 'Safe zone! Catch your breath — its cover will retract soon!'
+          : 'Hidden! Hostiles cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        break;
+      case 'zoneRetract':
+        toast('The safe zone retracts — keep swimming!', 2400, 'warn');
         break;
       case 'moonStart':
         toast('Blood Moon! Drumsticks give ×2 XP and you swim 10% faster for 4:00!', 3600, 'moon');
@@ -7926,7 +8808,9 @@ kbd {
           app.lastTooBigToast = now;
           const msg = ev.kind === 'seaweed'
             ? 'Too big even for this seaweed patch! Only smaller animals fit here.'
-            : 'Too big for this anemone! Try a big seaweed patch — if you fit!';
+            : ev.kind === 'anemone'
+              ? 'Too big for this anemone! Try a big seaweed patch — if you fit!'
+              : `Too big for this ${ev.kind === 'tubeworm' ? 'tube worm cluster' : ev.kind === 'vent' ? 'vent garden' : 'glass sponge'}! Find a bigger safe zone.`;
           toast(msg, 2400, 'warn');
         }
         break;
@@ -8059,8 +8943,11 @@ kbd {
     setClass(els.sparkBadge, 'sparkBadge', 'has', sparks > 0);
     setClass(els.statusCard, 'statusCard', 'has-spark', sparks > 0);
 
-    // School + stealth + Blood Moon chips
-    setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (MAX_SCHOOL + 1));
+    // School + orbs + stealth + Blood Moon chips
+    const slots = Math.min(MAX_SCHOOL, g.orbsFound);
+    setText(els.schoolText, 'school', 'School ' + (g.allies.length + 1) + '/' + (slots + 1));
+    setText(els.orbText, 'orbs', 'Orbs ' + g.orbsFound + '/' + R.TRENCH.orbs.count);
+    setClass(els.orbChip, 'orbChip', 'has', g.orbsFound > 0);
     setClass(els.stealthChip, 'stealth', 'is-on', !!p.hidden);
     setClass(els.moonChip, 'moon', 'is-on', !!g.bloodMoon);
     if (g.bloodMoon) setText(els.moonTime, 'moonTime', fmtTime(Math.ceil(g.moonLeft)));
@@ -8072,11 +8959,21 @@ kbd {
     setText(els.evolveSub, 'evolveSub', next ? `${next.power} · ${next.name}` : 'Apex reached!');
     setAttr(els.btnEvolve, 'evolveAria', 'aria-label', next ? `Evolve into ${next.name}: ${next.blurb}` : 'Already at the final form, the Sea Eagle');
 
-    // Multiply button
-    const canMultiply = g.allies.length < MAX_SCHOOL && sparks > 0;
+    // Multiply button (locked until glowing orbs unlock copy slots)
+    const canMultiply = g.allies.length < MAX_SCHOOL && g.allies.length < slots && sparks > 0;
     setDisabled(els.btnMultiply, 'multiplyDisabled', !canMultiply);
     setClass(els.btnMultiply, 'btnMultiply', 'ready', canMultiply);
-    setText(els.multiplySub, 'multiplySub', g.allies.length >= MAX_SCHOOL ? `School full (${MAX_SCHOOL} copies)` : '+1 copy · 1 ✦');
+    let multiplySub = '+1 copy · 1 ✦';
+    if (g.allies.length >= MAX_SCHOOL) multiplySub = `School full (${MAX_SCHOOL} copies)`;
+    else if (g.allies.length >= slots) multiplySub = g.orbsFound > 0 ? 'Find another glowing orb' : 'Find a glowing orb in the trench';
+    setText(els.multiplySub, 'multiplySub', multiplySub);
+    setAttr(els.btnMultiply, 'aria-label', canMultiply
+      ? 'Multiply: add a copy of yourself'
+      : g.allies.length >= MAX_SCHOOL
+        ? 'Multiply: school is full'
+        : g.allies.length >= slots
+          ? 'Multiply locked: find a glowing orb in the Mariana Trench'
+          : 'Multiply: needs an Evolution Spark');
 
     // Boost button: circular with a three-segment charge ring (stored boosts + next recharge)
     const boostMax = R.BOOST.maxCharges;
@@ -8227,9 +9124,11 @@ kbd {
         const st = STAGES[g.stage];
         return {
           screen: app.screen, seed: g.seed, time: g.time, status: g.status, overReason: g.overReason, won: g.won, victoryTime: g.victoryTime,
-          width: g.width, height: g.height, ambient: renderer.ambientSummary(),
+          width: g.width, height: g.height, trenchTop: R.TRENCH.top, ambient: renderer.ambientSummary(),
           stage: g.stage, stageName: st.name, xp: g.xp, xpMax: g.xpMax, sparks: g.sparks, sparksEarned: g.sparksEarned,
-          hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, bots: g.bots.length, food: g.food.length,
+          hp: g.player.hp, maxHp: g.player.maxHp, allies: g.allies.length, maxSchool: MAX_SCHOOL, maxCopies: Math.min(MAX_SCHOOL, g.orbsFound),
+          orbsFound: g.orbsFound, orbs: g.orbs.map((o) => ({ id: o.id, x: o.x, y: o.y, r: o.r, collected: !!o.collected })),
+          bots: g.bots.length, trenchBots: g.bots.filter((b) => b.zone === 'trench').length, food: g.food.length, foodStolen: g.foodStolen,
           oxygen: g.player.oxygen, maxOxygen: st.breathes ? st.oxygen : 0, breathes: !!st.breathes, canFly: !!st.canFly,
           hidden: !!g.player.hidden, hideSpotId: g.hideSpotId, insideHideId: g.insideHideId, hideSuppressed: g.hideSuppressed,
           airborne: !!g.player.airborne, atSurface: !!g.player.atSurface, drowning: !!g.drowning,
@@ -8237,11 +9136,11 @@ kbd {
           boostCharges: g.player.boostCharges, maxBoostCharges: R.BOOST.maxCharges,
           player: { x: g.player.x, y: g.player.y, px: g.player.px, py: g.player.py, vx: g.player.vx, vy: g.player.vy, facing: g.player.facing, r: g.player.r },
           onLand: !!p.onLand, fruitEaten: g.fruitEaten, fruits: g.fruits.length,
-          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR })),
+          hides: g.hides.map((h) => ({ id: h.id, kind: h.kind, x: Math.round(h.x), y: Math.round(h.y), r: h.r, maxR: h.maxR, limited: !!h.limited, energy: h.energy, retractT: h.retractT, maxStay: h.maxStay })),
           islands: g.islands.map((i) => ({ id: i.id, x: Math.round(i.x), y: Math.round(i.y), r: i.r })),
           plants: g.plants.map((pl) => ({ id: pl.id, islandId: pl.islandId, kind: pl.kind, x: Math.round(pl.x), y: Math.round(pl.y) })),
           fruitsDetail: g.fruits.map((f) => ({ id: f.id, plantId: f.plantId, islandId: f.islandId, state: f.state, x: Math.round(f.x), y: Math.round(f.y), t: f.t })),
-          botsDetail: g.bots.map((b) => ({ id: b.id, species: b.species, name: R.hostileByKey(b.species).name, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, maxHp: b.maxHp, r: b.r, targetId: b.targetId, alertT: b.alertT })),
+          botsDetail: g.bots.map((b) => ({ id: b.id, species: b.species, name: R.hostileByKey(b.species).name, zone: b.zone, scale: b.scale, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, maxHp: b.maxHp, r: b.r, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
           foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost, totalXp: g.totalXp,
@@ -8259,6 +9158,7 @@ kbd {
       spawnBotAt(x, y, wanderAngle, species) { return Engine.debug.spawnBot(app.game, x, y, wanderAngle, species); },
       spawnHostile(species, dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy, species); },
       growFruit(plantIndex) { const id = Engine.debug.growFruit(app.game, plantIndex === undefined ? 0 : plantIndex); drainEvents(); return id; },
+      collectOrb(index) { const n = Engine.debug.collectOrb(app.game, index === undefined ? 0 : index); drainEvents(); updateHud(true); return n; },
       startMoon() {
         const g = app.game;
         if (!g.bloodMoon) {

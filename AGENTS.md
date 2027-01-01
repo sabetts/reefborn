@@ -31,7 +31,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 
 | File | Role |
 |---|---|
-| `src/js/config.js` | Every tuning number: `STAGES` (13 animals + abilities), `XP_PER_SPARK`, `BOT` base tuning, `HOSTILES` (species roster), `FOOD`, `MEAT`, `HIDE` groups, `ISLAND`, `FRUIT`, `BOOST`, `OXYGEN`, `MOON`, `STATUS`, `ALLY`, `WORLD`/`WATER`. Pure data + small helpers. |
+| `src/js/config.js` | Every tuning number: `STAGES` (13 animals + abilities), `XP_PER_SPARK`, `BOT` base tuning, `HOSTILES` (reef + trench species roster), `FOOD`, `MEAT`, `HIDE` groups, `TRENCH` (deep scaling, orbs, limited safe zones), `ISLAND`, `FRUIT`, `BOOST`, `OXYGEN`, `MOON`, `STATUS`, `ALLY`, `WORLD`/`WATER`. Pure data + small helpers. |
 | `src/js/rng.js` | `hashSeed()` (xmur3 finalizer) and `next(state)` (mulberry32 step). |
 | `src/js/engine.js` | Deterministic state machine. No DOM, canvas, audio, wall-clock, `Math.random`, or hidden RNG. All state on the game object from `createGame()`. Exposes `Engine.step/addXp/evolve/multiply/boost/summary/debug`. |
 | `src/js/render.js` | Canvas 2D renderer; owns only visual state (camera, decor, particles, texts, rings, bubbles). Reads the game, never mutates it. All art is vector paths. |
@@ -58,55 +58,86 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   player is hidden).
 - **Stages:** `STAGES[0]` is Clownfish. Hostiles keep `b.stage === 0` but carry a `species` key
   from `R.HOSTILES` with their own `r/hp/dmg/speed/vision/xp`; never assume every bot is a
-  Clownfish or uses `BOT.hp/dmg`. Every hostile species has `unlockStage: 0` and is loose from
-  the opening splash; `pickHostileSpecies` still gates by `unlockStage` (for a future late-game
-  horror) and per-species `maxAlive` caps, and `seedBots` guarantees one opening pack of every
-  species before spending the rest of `BOT.initial` on a weighted roll. `STAGES[12]` (Sea Eagle) is the
-  final evolution; reaching it sets `won`, `victoryTime` and emits `victory` once.
+  Clownfish or uses `BOT.hp/dmg`. Reef species (`trench` false/undefined) all have `unlockStage: 0`
+  and are loose from the opening splash; `pickHostileSpecies(g, trenchZone)` gates by
+  `unlockStage` and per-species `maxAlive` caps within that zone. `seedBots` guarantees one
+  opening pack of every shallow species up to `BOT.initial`; `seedTrenchBots` seeds the deep
+  roster (`R.TRENCH.initialBots` = 4 deep species + 2 guards per orb). `STAGES[12]` (Sea Eagle)
+  is the final evolution; reaching it sets `won`, `victoryTime` and emits `victory` once.
   `xpMax === XP_PER_SPARK[stage]` and `0 <= xp < xpMax` (full bars convert to sparks
   immediately). `XP_PER_SPARK.length` must equal `STAGES.length`.
 - **Hostiles:** `R.HOSTILES` defines Clownfish (swarm, alerts packmates), Pufferfish (armor +
   thorns reflecting bites/Boosts), Jellyfish (periodic area `sting` pulse), Barracuda (`lunge`
-  speed burst while chasing), Stonefish (`ambush`: motionless while wandering, armored) and Shark
-  (elite, `frenzy` speed boost under half HP). `damageBot` applies hostile armor and thorns;
-  `hurtTarget` is the single path for hostile damage to the player/copies (armor, invincibility,
-  `alliesLost`, `endGame`). All hostile timers (`pulseCd`, `lungeCd`, `lungeT`) are in
+  speed burst while chasing), Stonefish (`ambush`: motionless while wandering, armored), Shark
+  (elite, `frenzy` speed boost under half HP), plus trench species (`trench: true`): Viperfish
+  (`lunge`), Anglerfish (`ambush` + armor), Gulper Eel (armor + `frenzy`) and Goblin Shark
+  (elite armor + `frenzy`). `b.zone` is `'reef'` or `'trench'`; trench bots have a `b.scale`
+  from `R.trenchScaleAt(y)` at spawn, scaling `r`, `maxHp` (`scale^1.25`), `dmg`, `speed`,
+  `vision` and XP; reef bots stay above the trench and trench bots below `R.TRENCH.top`.
+  `damageBot` applies hostile armor and thorns; `hurtTarget` is the single path for hostile
+  damage to the player/copies (armor, invincibility, `alliesLost`, `endGame`). All hostile timers
+  (`pulseCd`, `lungeCd`, `lungeT`) plus `zone`, `scale`, `foodId`, `foodScanCd` are in
   `hashState` and `checkGame`; a new hostile species also needs a draw key/art path and a
   renderer colour entry.
 - **Evolution vs copies:** `evolve` heals the player to full, resets oxygen to the new stage's
   capacity, and **scatters the whole army of helpers**: `allies` becomes empty, `alliesLost`
   grows by the old count, an `alliesLost` event is emitted, and the `evolve` event carries
-  `lostAllies`. Copies never carry over to a new stage. `multiply` adds a copy at the current
-  stage with `allyMaxHp`/`allyDmg` (70% / 78% of the stage), heals 15% of max HP, caps at
-  `MAX_SCHOOL = 8`.
-- **World & ambient life:** `WORLD` is a wide **4800×2400** reef (2:1); content scales with it
-  (food targets 600/190/50/92, 13 hides, 4 islands). Ambient sea life (schooling sardines, blue
-  tangs, yellow tangs, angelfish, butterflyfish, seahorses, manta rays, little jellyfish, plus
-  sky seabirds) is **renderer-only decoration** built in `render.js` `buildDecor()` from the seed,
-  culled by the view and scattered away from the player's school. It must never enter engine state
-  or affect gameplay; `state().ambient` only exposes counts for the e2e guard. Only `g.bots`
-  (built from `R.HOSTILES`) are hostile creatures. The opening reef is seeded with all six
-  hostile species around the player. Pack spawns aim for a ring roughly one screen from the
-  player so the wider world does not strand hostiles in far corners; if a species ever uses a
-  nonzero `unlockStage`, it gets a temporary weight spotlight for two stages. Anatomical note:
-  the player's *Jellyfish/Stonefish* stages are different from the hostile species with the
-  same art key.
-- **Food:** water food lives below `WATER.top` and never inside an island; Sky Motes live in the
-  sky band and only feed airborne flyers; meat only drops from defeated hostiles (max `MEAT.max`,
-  ttl `MEAT.ttl`, never spawned by the refiller); fruit belongs to island plants and only feeds
-  land-walkers standing on that island. Food XP is `foodXpAt(base, stage, isAlly)`; meat and
-  fruit count as food for XP but fruit uses its own list.
-- **Hiding:** 13 spots from `HIDE.groups` (5 seaweed r112/maxR46, 4 anemones r94/maxR36,
-  4 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
-  spot.maxR`, and cover is not suppressed. Hysteresis: while hidden, cover holds until the
-  centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`.
-  While hidden, hostiles cannot see/target the whole school (`nearestTarget` returns null), the
-  school does not auto-attack, and existing chasers drop to wander. Otherwise reachability is per entity:
-  any copy (or the player) that is on land or airborne is skipped as a target by `nearestTarget`
-  and the chase revalidation, and skips bites/pulses/Boost strikes and aim assist until it is back
-  in the water. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
-  until the player leaves the spot, and strikes with ambush multiplier 2.0. Entering a spot that
-  is too small emits `hideTooBig` once per entry.
+  `lostAllies`. Copies never carry over to a new stage. **Multiply starts locked**: `g.orbsFound`
+  counts collected glowing orbs (0..`MAX_SCHOOL`); `maxCopies(g) = min(MAX_SCHOOL, g.orbsFound)`.
+  `multiply` returns `{ ok: false, reason: 'orb-locked' }` when `allies.length >= maxCopies(g)`
+  (or no orbs), and `'school-full'` only once `MAX_SCHOOL = 8` copies exist. A successful
+  Multiply spends a Spark, adds a copy at the current stage with `allyMaxHp`/`allyDmg` (70% / 78%
+  of the stage) and heals 15% of max HP. Sanity enforces `g.allies.length <= g.orbsFound`.
+- **World, looping & ambient life:** `WORLD` is **4800×5600** and **loops horizontally**: `x`
+  wraps in `wrapX(g, x)` (no side walls; `clampEntity` wraps x and only clamps y). Use
+  `wrapDX`, `wrapDistXY`/`distW` for every spatial calculation (targeting, islands, hides, food
+  magnet, bot steering/separation, dropped meat, spawns) so the seam behaves like a cylinder; no
+  `Math.hypot(e.x - other.x, ...)` direct x deltas across the map. The top 2400 px is the sunlit
+  reef, below that `R.TRENCH.top` is the dark trench (`R.TRENCH.bottom = WORLD.height - pad`).
+  Content: food targets 600/190/50/92, 13 reef hides, 8 trench safe zones, 4 islands, 8 orbs.
+  Ambient sea life (schooling sardines, blue tangs, yellow tangs, angelfish, butterflyfish,
+  seahorses, manta rays, little jellyfish, plus sky seabirds) is **renderer-only decoration**
+  built in `render.js` `buildDecor()` from the seed (shallow reef only), culled by the view and
+  scattered away from the player's school. It must never enter engine state or affect gameplay;
+  `state().ambient` only exposes counts for the e2e guard. Only `g.bots` (built from
+  `R.HOSTILES`) are hostile creatures. Reef pack spawns stay in the reef and aim for a ring
+  roughly one screen from the player; trench packs spawn by depth (and near the player when
+  diving). If a species uses a nonzero `unlockStage`, it gets a temporary weight spotlight for
+  two stages. Anatomical note: the player's *Jellyfish/Stonefish* stages are different from the
+  hostile species with the same art key.
+- **Mariana Trench & orbs:** `R.TRENCH` owns `top`/`bottom`, deep predator scaling
+  (`scaleMin` 1 → `scaleMax` 2.8, `scaleCurve` 1.2 via `R.trenchScaleAt(y)`), spawning caps, and
+  `orbs` (`count = MAX_SCHOOL`, spread across shuffled x slices and depths from
+  `depthPadTop` to `depthPadBottom`). `g.orbs` entries `{id,x,y,r,phase,collected}`; only the
+  player collects by touch in `updateOrbs` (`collectOrb`), which increments `g.orbsFound` and
+  emits `{type:'orb', count, max, slots}`. The darkness/lighting is renderer-only
+  (`drawScreenFx` radial darkness by player y, `drawOrbs` glow) and never changes gameplay.
+- **Food & scarcity:** water food lives below `WATER.top` (split reef/trench by
+  `R.TRENCH.foodShare`) and never inside an island; Sky Motes live in the sky band and only feed
+  airborne flyers; meat only drops from defeated hostiles (max `MEAT.max`, ttl `MEAT.ttl`, never
+  spawned by the refiller); fruit belongs to island plants and only feeds land-walkers standing
+  on that island. Food XP is `foodXpAt(base, stage, isAlly)`; meat and fruit count as food for XP
+  but fruit uses its own list. Wandering hostiles graze on water pellets (`BOT.foodSense`,
+  `foodScanInterval`, `foodHaste`, `foodHealFrac`): `b.foodId`/`b.foodScanCd` drive seeking in
+  the `wander` branch of `updateBots`, eating marks `f.eaten`, increments `g.foodStolen`, heals
+  the bot a little and emits `{type:'botEat'}`. Ambush species only eat what drifts into reach.
+- **Hiding & limited deep safe zones:** 13 unlimited reef spots from `HIDE.groups` (5 seaweed
+  r112/maxR46, 4 anemones r94/maxR36, 4 anemones r74/maxR26) plus 8 limited zones from
+  `R.TRENCH.safeZones` (3 tubeworms r112/maxR46/6 s, 3 vents r92/maxR36/5 s, 2 sponges
+  r74/maxR28/4 s). Hidden iff the player's centre is within a spot's `r`, `player.r <=
+  spot.maxR`, cover is not suppressed, and the zone is not retracted. Hysteresis: while hidden,
+  cover holds until the centre passes `r + HIDE.exitPad` (10 px); entering still requires the
+  centre inside `r`. While hidden, hostiles cannot see/target the whole school (`nearestTarget`
+  returns null), the school does not auto-attack, and existing chasers drop to wander. Otherwise
+  reachability is per entity: any copy (or the player) that is on land or airborne is skipped as
+  a target by `nearestTarget` and the chase revalidation, and skips bites/pulses/Boost strikes
+  and aim assist until it is back in the water. **Boost** from hiding emits `unhide`, sets
+  `hideSuppressed` until the player leaves the spot, and strikes with ambush multiplier 2.0.
+  Entering a spot that is too small emits `hideTooBig` once per entry. Limited zones have
+  `limited`, `maxStay`, `retractTime`, `regenPerSec`, `energy` (1→0 while hidden), and
+  `retractT`; at `energy <= 0` the zone emits `zoneRetract`, forces `unhide` with reason
+  `'retract'`, suppresses re-entry until the player leaves, and waits out `retractT` before
+  resetting `energy = 1`. `hides` energy/retractT are in `hashState` and `checkGame`.
 - **Boost:** charges `BOOST.maxCharges` (3), starting with `BOOST.initialCharges` (1). Each
   Boost spends one charge; while below the cap a recharge timer `boostCd` counts down
   `boostCooldown(stage)` (3.2 s; Barracuda 1.92 s) and grants one charge, resetting for the
@@ -180,14 +211,15 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 52 tests: layout/hides/islands/plants, determinism hash,
-  XP/sparks/evolve/multiply, formation, evolving scatters helpers, food & drumsticks & motes,
-  hiding & size limits, ambush, Boost charges/cooldowns/pierce/dive, oxygen & drowning, sky & glide, land
-  & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding /
-  off an island, exact drowning death, per-entity land/sky reachability, no posthumous thorns,
-  Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, hostile
-  roster/opening-pool/caps/behaviours (Puffer thorns, Jellyfish sting, Barracuda lunge, Stonefish
-  ambush, Shark frenzy), autopilot smoke run.
+- `tests/unit/engine.test.js` — 57 tests: layout/hides/safe zones/islands/plants/orbs, determinism
+  hash, XP/sparks/evolve/multiply gating, formation, evolving scatters helpers, food & drumsticks
+  & motes, hiding & size limits, ambush, Boost charges/cooldowns/pierce/dive, oxygen & drowning,
+  sky & glide, land & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis,
+  evolving out of hiding / off an island, exact drowning death, per-entity land/sky reachability,
+  no posthumous thorns, Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze,
+  Blood Moon, hostile roster/opening-pool/caps/behaviours (Puffer thorns, Jellyfish sting,
+  Barracuda lunge, Stonefish ambush, Shark frenzy), glowing orbs, retracting deep safe zones,
+  horizontal wrap movement/targeting, depth scaling, hostile food grazing, autopilot smoke run.
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
   refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
@@ -195,16 +227,17 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 15 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+- `tests/e2e/game.spec.js` — 17 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
-  including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef
-  (4800×2400, 4 islands, 13 hides, 8 ambient species), HUD layout & target sizes, keyboard /
-  touch joystick movement, sparks → Evolve/Multiply/Boost, circular Boost charge ring + banking
-  three boosts, varied hostiles + evolving scatters
-  helpers, Orca in sequence + Evolve double-tap debounce, hostile fight + drumsticks + Blood
-  Moon, hiding + size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry,
-  pause/mute, keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://`
-  single-file boot.
+  including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef +
+  trench (4800×5600, 4 islands, 13 reef hides + 8 limited deep zones, 8 orbs, ambient species),
+  HUD layout & target sizes, keyboard / touch joystick movement, sparks → Evolve/Multiply (locked
+  until orbs)/Boost, circular Boost charge ring + banking three boosts, Mariana Trench orbs +
+  retracting safe zones + depth scaling + wrap loop, hostile food grazing, varied hostiles +
+  evolving scatters helpers, Orca in sequence + Evolve double-tap debounce, hostile fight +
+  drumsticks + Blood Moon, hiding + size limits + ambush, islands + fruit, oxygen + sky +
+  victory + defeat + retry, pause/mute, keyboard repeat/Space-on-focused-button/Enter-resume
+  behaviour, and `file://` single-file boot.
 
 ## Gotchas
 
@@ -220,10 +253,13 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   `spawnBotAt(x, y, wanderAngle, species)` and `spawnHostile(species, dx, dy)`; omitting it
   spawns a Clownfish. `botsDetail` exposes each hostile's `species`, `name`, `r`, `hp` and `maxHp`.
 - In the renderer, `st.bgGrad`, `vignetteGrad`, `floorGrad`, `skyGrad`, `skyGradRed` are cached per
-  size; changing colours means clearing/regenerating those caches. Ambient wildlife lives in
-  `st.decor.ambient` (built by `buildDecor`) and is drawn in `drawAmbientLife()` between islands
-  and gameplay entities; its counts scale with `world.width / 2400`. A new ambient species needs
-  a draw function + dispatch in `drawAmbientLife` and an entry in the e2e ambient assertion.
+  size; changing colours means clearing/regenerating those caches. The floor gradient is vertical
+  (seamless around the horizontal loop), `render()` draws shifted world copies (`offsets` ±width)
+  when the camera view crosses the seam, and camera/entity interpolation uses wrapped x
+  (`lerpX`). Ambient wildlife lives in `st.decor.ambient` (built by `buildDecor`, shallow reef
+  only) and is drawn in `drawAmbientLife()` between islands and gameplay entities; its counts
+  scale with `world.width / 2400`. A new ambient species needs a draw function + dispatch in
+  `drawAmbientLife` and an entry in the e2e ambient assertion.
 - The engine's `spawnFruit` is called from `seedIslands` before the function declaration in the
   file (hoisted) — fine, but don't convert to `const` arrows without reordering.
 - Copy XP share is `R.ALLY.foodXpMul = 0.3`; meat/fruit use the same rule.

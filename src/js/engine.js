@@ -38,7 +38,6 @@
   // ---------------------------------------------------------------------------
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   function turnToward(cur, target, maxStep) {
     let d = (target - cur) % TAU;
@@ -60,15 +59,31 @@
     return a + Math.floor(rand(g) * (b - a + 1));
   }
 
-  /** Clamp an entity to the world, respecting the water top / sky band rules. */
+  /** Horizontal wrap: the map has no left/right edge, so x loops around the world. */
+  function wrapX(g, x) {
+    const W = g.width;
+    return ((x % W) + W) % W;
+  }
+  /** Shortest signed horizontal offset from b to a on the looping map. */
+  function wrapDX(g, dx) {
+    const W = g.width;
+    dx = ((dx % W) + W) % W;
+    if (dx > W / 2) dx -= W;
+    return dx;
+  }
+  function wrapDistXY(g, x1, y1, x2, y2) {
+    return Math.hypot(wrapDX(g, x1 - x2), y1 - y2);
+  }
+  function distW(g, a, b) {
+    return wrapDistXY(g, a.x, a.y, b.x, b.y);
+  }
+
+  /** Clamp an entity to the world vertically and wrap it horizontally. */
   function clampEntity(g, e) {
     const pad = R.WORLD.pad;
-    const lo = pad + e.r;
-    const hiX = g.width - pad - e.r;
     const top = R.topFor(e);
     const hiY = g.height - pad - e.r;
-    if (e.x < lo) { e.x = lo; if (e.vx < 0) e.vx = 0; }
-    else if (e.x > hiX) { e.x = hiX; if (e.vx > 0) e.vx = 0; }
+    e.x = wrapX(g, e.x);
     if (e.y < top) { e.y = top; if (e.vy < 0) e.vy = 0; }
     else if (e.y > hiY) { e.y = hiY; if (e.vy > 0) e.vy = 0; }
   }
@@ -112,6 +127,10 @@
       damageTaken: 0,
       boosts: 0,
       ambushes: 0,
+      foodStolen: 0,
+      // Mariana Trench glowing orbs: each one unlocks one more Multiply slot
+      orbsFound: 0,
+      orbs: [],
       // hiding
       hides: [],
       hideSpotId: 0, // spot the player is hidden in (0 = not hidden)
@@ -141,6 +160,7 @@
       food: [],
       events: [],
       packTimer: R.BOT.packFirstDelay,
+      trenchPackTimer: R.TRENCH.packFirstDelay,
       foodBudget: 0,
       packsSpawned: 0,
       nextPackId: 1,
@@ -149,8 +169,10 @@
     g.player = makePlayer(g);
     seedIslands(g);
     seedHides(g);
+    seedOrbs(g);
     seedFood(g);
     seedBots(g);
+    seedTrenchBots(g);
     g.moonNext = randRange(g, R.MOON.firstMin, R.MOON.firstMax);
     return g;
   }
@@ -213,7 +235,7 @@
     g.islands = [];
     g.plants = [];
     g.fruits = [];
-    const top = R.WATER.top + 260, bottom = g.height - 270;
+    const top = R.WATER.top + 260, bottom = Math.min(g.height - 270, R.TRENCH.top - 270);
     const cx = g.width / 2, cy = R.WATER.cy;
     for (let i = 0; i < I.count; i++) {
       let placed = false;
@@ -221,11 +243,11 @@
         const loose = attempt > 320;
         const x = randRange(g, I.edgeMargin, g.width - I.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < I.startClear) continue;
+        if (wrapDistXY(g, x, y, cx, cy) < I.startClear) continue;
         let ok = true;
         for (const isl of g.islands) {
           const min = loose ? I.minSpacing * 0.72 : I.minSpacing;
-          if (Math.hypot(x - isl.x, y - isl.y) < min) { ok = false; break; }
+          if (wrapDistXY(g, x, y, isl.x, isl.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
         g.islands.push({ id: i + 1, x, y, r: I.radius });
@@ -264,18 +286,34 @@
     }
   }
 
-  /** Hiding places: 5 big seaweed patches, 4 large anemones (maxR 36), 4 small anemones (maxR 26). */
+  /**
+   * Hiding places: 13 shallow reef spots (5 big seaweed patches, 4 large anemones,
+   * 4 small anemones) plus limited-use deep-ocean safe zones in the trench (giant
+   * tube worms, vent gardens and glass sponges whose cover retracts as you use it).
+   */
   function seedHides(g) {
     const H = R.HIDE;
     g.hides = [];
-    const top = R.WATER.top + 250, bottom = g.height - 280;
+    const top = R.WATER.top + 250, bottom = Math.min(g.height - 280, R.TRENCH.top - 280);
     const cx = g.width / 2, cy = R.WATER.cy;
     const groups = [];
     for (const grp of H.groups) for (let k = 0; k < grp.count; k++) groups.push(grp);
     let id = 1;
     const clearOfIslands = (x, y, r) => {
-      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
+      for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + r + R.ISLAND.spotClear) return false;
       return true;
+    };
+    const pushHide = (x, y, grp, limited) => {
+      const h = { id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU };
+      if (limited) {
+        h.limited = true;
+        h.maxStay = grp.maxStay;
+        h.retractTime = grp.retractTime;
+        h.regenPerSec = grp.regenPerSec;
+        h.energy = 1; // 1 = fully open cover, 0 = exhausted/retracted
+        h.retractT = 0; // seconds left before the zone regrows
+      }
+      g.hides.push(h);
     };
     for (const grp of groups) {
       let placed = false;
@@ -283,32 +321,88 @@
         const loose = attempt > 380;
         const x = randRange(g, H.edgeMargin, g.width - H.edgeMargin);
         const y = randRange(g, top, bottom);
-        if (Math.hypot(x - cx, y - cy) < H.startClear) continue;
+        if (wrapDistXY(g, x, y, cx, cy) < H.startClear) continue;
         if (!clearOfIslands(x, y, grp.r)) continue;
         let ok = true;
         for (const h of g.hides) {
           const min = (loose ? H.minSpacing * 0.62 : H.minSpacing) + (grp.r + h.r) * 0.2;
-          if (Math.hypot(x - h.x, y - h.y) < min) { ok = false; break; }
+          if (wrapDistXY(g, x, y, h.x, h.y) < min) { ok = false; break; }
         }
         if (!ok) continue;
-        g.hides.push({ id: id++, x, y, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        pushHide(x, y, grp, false);
         placed = true;
       }
       if (!placed) {
         // deterministic grid scan fallback with relaxed spacing
         for (let gy = top + 130; gy < bottom && !placed; gy += 190) {
           for (let gx = H.edgeMargin; gx < g.width - H.edgeMargin && !placed; gx += 220) {
-            if (Math.hypot(gx - cx, gy - cy) < H.startClear) continue;
+            if (wrapDistXY(g, gx, gy, cx, cy) < H.startClear) continue;
             if (!clearOfIslands(gx, gy, grp.r)) continue;
             let ok = true;
-            for (const h of g.hides) if (Math.hypot(gx - h.x, gy - h.y) < 250) { ok = false; break; }
+            for (const h of g.hides) if (wrapDistXY(g, gx, gy, h.x, h.y) < 250) { ok = false; break; }
             if (!ok) continue;
-            g.hides.push({ id: id++, x: gx, y: gy, r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+            pushHide(gx, gy, grp, false);
             placed = true;
           }
         }
-        if (!placed) g.hides.push({ id: id++, x: cx, y: top + (id * 173) % (bottom - top), r: grp.r, maxR: grp.maxR, kind: grp.kind, phase: rand(g) * TAU });
+        if (!placed) pushHide(cx, top + (id * 173) % (bottom - top), grp, false);
       }
+    }
+
+    // --- Mariana Trench safe zones (themed and time-limited) ---
+    const T = R.TRENCH;
+    const zTop = Math.min(g.height - T.safeMargin, T.top + T.safeMargin);
+    const zBottom = Math.max(zTop + 100, g.height - T.safeMargin);
+    const zoneGroups = [];
+    for (const grp of T.safeZones) for (let k = 0; k < grp.count; k++) zoneGroups.push(grp);
+    for (const grp of zoneGroups) {
+      let placed = false;
+      for (let attempt = 0; attempt < 600 && !placed; attempt++) {
+        const loose = attempt > 380;
+        const x = randRange(g, 80, g.width - 80);
+        const y = randRange(g, zTop, zBottom);
+        let ok = true;
+        for (const h of g.hides) {
+          const min = (loose ? T.safeMinSpacing * 0.6 : T.safeMinSpacing) + (grp.r + h.r) * 0.18;
+          if (wrapDistXY(g, x, y, h.x, h.y) < min) { ok = false; break; }
+        }
+        if (!ok) continue;
+        pushHide(x, y, grp, true);
+        placed = true;
+      }
+      if (!placed) pushHide(randRange(g, 100, g.width - 100), zTop + (id * 233) % (zBottom - zTop), grp, true);
+    }
+  }
+
+  /** Glowing Orbs scattered around the trench, each at a different depth and x slice. */
+  function seedOrbs(g) {
+    const O = R.TRENCH.orbs;
+    const T = R.TRENCH;
+    g.orbs = [];
+    g.orbsFound = 0;
+    const depthTop = Math.min(g.height - 200, T.top + O.depthPadTop);
+    const depthBottom = Math.max(depthTop + 100, g.height - O.depthPadBottom);
+    const n = O.count;
+    // Spread the orbs across the loop so collecting them all takes a real tour of the trench.
+    const order = [];
+    for (let i = 0; i < n; i++) order.push(i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rand(g) * (i + 1));
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    for (let i = 0; i < n; i++) {
+      const slice = (order[i] + 0.2 + rand(g) * 0.6) / n;
+      const x = wrapX(g, slice * g.width);
+      const f = n === 1 ? 0.5 : i / (n - 1);
+      const y = depthTop + f * (depthBottom - depthTop) + randRange(g, -45, 45);
+      g.orbs.push({
+        id: i + 1,
+        x,
+        y: clamp(y, T.top + 120, g.height - 120),
+        r: O.r,
+        phase: rand(g) * TAU,
+        collected: false,
+      });
     }
   }
 
@@ -324,13 +418,18 @@
       if (type.air) {
         y = randRange(g, R.WORLD.airFoodPad, R.WORLD.skyH - R.WORLD.airFoodPad);
       } else {
-        y = randRange(g, R.WATER.top + 26, g.height - 30);
+        const T = R.TRENCH;
+        if (g.height > T.top + 200 && rand(g) < T.foodShare) {
+          y = randRange(g, T.top + 80, g.height - 30);
+        } else {
+          const reefBottom = Math.min(g.height - 30, T.top - 30);
+          y = randRange(g, R.WATER.top + 26, Math.max(R.WATER.top + 120, reefBottom));
+        }
         let blocked = false;
-        for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 34) { blocked = true; break; }
+        for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + 34) { blocked = true; break; }
         if (blocked) continue;
       }
-      const dx = x - g.player.x, dy = y - g.player.y;
-      if (dx * dx + dy * dy >= minPlayerDist * minPlayerDist) break;
+      if (wrapDistXY(g, x, y, g.player.x, g.player.y) >= minPlayerDist) break;
     }
     return { x, y };
   }
@@ -353,28 +452,41 @@
 
   function makeBot(g, x, y, packId, wanderAngle, species) {
     const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
-    const padX = R.WORLD.pad + spec.r;
-    const topY = R.WATER.top + spec.r + 10;
-    x = clamp(x, padX, g.width - padX);
-    y = clamp(y, topY, g.height - padX);
+    const zone = spec.trench ? 'trench' : 'reef';
+    if (zone === 'trench') y = Math.max(y, R.TRENCH.top + 40);
+    else y = Math.min(y, R.TRENCH.top - 60);
+    const scale = zone === 'trench' ? R.trenchScaleAt(y) : 1;
+    const r = spec.r * scale;
+    x = wrapX(g, x);
+    const topY = (zone === 'trench' ? R.TRENCH.top + 20 : R.WATER.top + 10) + r;
+    const bottomY = g.height - R.WORLD.pad - r;
+    y = clamp(y, topY, Math.max(topY, bottomY));
     if (!Number.isFinite(wanderAngle)) wanderAngle = rand(g) * TAU;
+    const hp = Math.max(1, Math.round(spec.hp * Math.pow(scale, 1.25)));
+    const dmg = Math.max(1, Math.round(spec.dmg * (1 + (scale - 1) * 0.55)));
+    const speed = spec.speed * (1 + (scale - 1) * 0.15);
+    const vision = spec.vision * (1 + (scale - 1) * 0.12);
     const b = {
       id: g.nextId++,
       kind: 'bot',
       species: spec.key,
+      zone,
+      scale,
       stage: 0,
       x, y, px: x, py: y,
-      vx: Math.cos(wanderAngle) * spec.speed * spec.wanderMul,
-      vy: Math.sin(wanderAngle) * spec.speed * spec.wanderMul,
+      vx: Math.cos(wanderAngle) * speed * spec.wanderMul,
+      vy: Math.sin(wanderAngle) * speed * spec.wanderMul,
       facing: wanderAngle,
-      r: spec.r,
-      hp: spec.hp,
-      maxHp: spec.hp,
-      speed: spec.speed,
-      dmg: spec.dmg,
-      vision: spec.vision,
+      r,
+      hp,
+      maxHp: hp,
+      speed,
+      dmg,
+      vision,
       state: 'wander',
       targetId: 0,
+      foodId: 0,
+      foodScanCd: randRange(g, 0, R.BOT.foodScanInterval),
       biteCd: rand(g) * spec.biteCd,
       hitFlash: 0,
       alertT: 0,
@@ -405,17 +517,18 @@
    */
   function spawnPackAway(g, size, minDist, species) {
     const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
+    if (spec.trench) return spawnTrenchPack(g, size, minDist, spec);
     const m = 230;
     const top = R.WATER.top + 250;
-    const bottom = g.height - 230;
-    let cx = 0, cy = 0, fitFound = false, fitScore = Infinity, farD = -1, bx = 0, by = 0;
+    const bottom = Math.min(g.height - 230, R.TRENCH.top - 230);
+    let cx = 0, cy = 0, fitFound = false, fitScore = Infinity, farD = -1, bx = 0, by = top;
     for (let i = 0; i < 30; i++) {
       const x = randRange(g, m, g.width - m);
-      const y = randRange(g, top, bottom);
+      const y = randRange(g, top, Math.max(top + 80, bottom));
       let inIsland = false;
-      for (const isl of g.islands) if (Math.hypot(x - isl.x, y - isl.y) < isl.r + 130) { inIsland = true; break; }
+      for (const isl of g.islands) if (wrapDistXY(g, x, y, isl.x, isl.y) < isl.r + 130) { inIsland = true; break; }
       if (inIsland) continue;
-      const d = Math.hypot(x - g.player.x, y - g.player.y);
+      const d = wrapDistXY(g, x, y, g.player.x, g.player.y);
       if (d > farD) { farD = d; bx = x; by = y; }
       if (d >= minDist) {
         const score = Math.abs(d - (minDist + 240));
@@ -429,26 +542,93 @@
     for (let i = 0; i < size; i++) {
       const ang = rand(g) * TAU;
       const rad = randRange(g, 18, 74);
-      makeBot(g, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5), spec);
+      makeBot(g, wrapX(g, cx + Math.cos(ang) * rad), cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5), spec);
+    }
+  }
+
+  /** Spawn a deep-sea pack somewhere in the trench (preferring around the player when diving). */
+  function spawnTrenchPack(g, size, minDist, species) {
+    const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
+    const T = R.TRENCH;
+    const top = T.top + 170, bottom = g.height - 190;
+    const playerInTrench = g.player.y >= T.top;
+    let cx = randRange(g, 80, g.width - 80), cy = randRange(g, top, bottom);
+    let scoreBest = Infinity;
+    for (let i = 0; i < 30; i++) {
+      const x = randRange(g, 80, g.width - 80);
+      const y = playerInTrench
+        ? clamp(g.player.y + randRange(g, -620, 620), top, bottom)
+        : randRange(g, top, bottom);
+      const d = wrapDistXY(g, x, y, g.player.x, g.player.y);
+      const want = Math.max(minDist, 620);
+      if (playerInTrench) {
+        if (d >= want) { cx = x; cy = y; break; }
+        const score = Math.abs(d - want);
+        if (score < scoreBest) { scoreBest = score; cx = x; cy = y; }
+      } else {
+        const score = Math.abs(d - (minDist + 200));
+        if (score < scoreBest) { scoreBest = score; cx = x; cy = y; }
+      }
+    }
+    const packId = g.nextPackId++;
+    const baseAngle = rand(g) * TAU;
+    g.packsSpawned++;
+    for (let i = 0; i < size; i++) {
+      const ang = rand(g) * TAU;
+      const rad = randRange(g, 18, 74);
+      makeBot(g, wrapX(g, cx + Math.cos(ang) * rad), clamp(cy + Math.sin(ang) * rad, top, bottom), packId, baseAngle + randRange(g, -0.5, 0.5), spec);
     }
   }
 
   function seedBots(g) {
-    // The opening reef is a cross-section of the whole hostile roster: guarantee one of
-    // every species, then spend the rest of the opening budget with the normal weighted roll.
+    // The opening reef is a cross-section of every shallow hostile: guarantee one of
+    // each species, then spend the rest of the opening budget with the weighted roll.
     let remaining = R.BOT.initial;
     for (const spec of R.HOSTILES) {
+      if (spec.trench) continue;
       if (remaining <= 0) break;
       spawnPackAway(g, 1, 620, spec);
       remaining--;
     }
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
-      const spec = pickHostileSpecies(g);
+      const spec = pickHostileSpecies(g, false);
       let room = remaining;
       if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
       const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnPackAway(g, size, 620, spec);
+      remaining -= size;
+    }
+  }
+
+  /** Seed the trench with deep predators, including guards around the glowing orbs. */
+  function seedTrenchBots(g) {
+    const T = R.TRENCH;
+    const deepSpecs = R.HOSTILES.filter((h) => h.trench);
+    let remaining = T.initialBots;
+    for (const spec of deepSpecs) {
+      if (remaining <= 0) break;
+      spawnTrenchPack(g, 1, T.spawnMinDist, spec);
+      remaining--;
+    }
+    // Guards are spawned near each orb at that orb's depth (so deeper orbs are guarded by monsters).
+    for (const orb of g.orbs) {
+      const guards = T.orbs.guardCount;
+      for (let i = 0; i < guards && remaining > 0; i++) {
+        const spec = pickHostileSpecies(g, true);
+        const ang = rand(g) * TAU;
+        const dist = randRange(g, 110, 190);
+        makeBot(g, wrapX(g, orb.x + Math.cos(ang) * dist), clamp(orb.y + Math.sin(ang) * dist, T.top + 100, g.height - 120), -1, rand(g) * TAU, spec);
+        remaining--;
+      }
+    }
+    let guard = 0;
+    while (remaining > 0 && guard++ < 30) {
+      const spec = pickHostileSpecies(g, true);
+      let room = remaining;
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+      spawnTrenchPack(g, size, T.spawnMinDist, spec);
       remaining -= size;
     }
   }
@@ -461,7 +641,7 @@
     let best = null, bestD = Infinity;
     for (const b of g.bots) {
       if (b.dead) continue;
-      const dx = b.x - e.x, dy = b.y - e.y;
+      const dx = wrapDX(g, b.x - e.x), dy = b.y - e.y;
       const d = Math.hypot(dx, dy);
       if (d <= e.r * reachMul + b.r && d < bestD) { best = b; bestD = d; }
     }
@@ -481,7 +661,7 @@
     const out = [];
     for (const b of g.bots) {
       if (b.dead) continue;
-      const dx = b.x - e.x, dy = b.y - e.y;
+      const dx = wrapDX(g, b.x - e.x), dy = b.y - e.y;
       const d = Math.hypot(dx, dy);
       if (d > reach + b.r) continue;
       if (d > e.r * 0.2) {
@@ -524,7 +704,7 @@
     const check = (t) => {
       if (t.dead) return;
       if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: hostiles cannot reach this one
-      const d = Math.hypot(t.x - x, t.y - y);
+      const d = wrapDistXY(g, t.x, t.y, x, y);
       const range = visionLimit ? Math.min(maxRange, baseVision + t.r * B.visionPerRadius) : maxRange;
       if (d <= range && d < bestD) { best = t; bestD = d; }
     };
@@ -616,10 +796,16 @@
     return { ok: true, stage: g.stage };
   }
 
+  /** How many copies the player may currently command (each glowing orb unlocks one). */
+  function maxCopies(g) {
+    return Math.max(0, Math.min(R.MAX_SCHOOL, g.orbsFound));
+  }
+
   function multiply(g) {
     if (g.status !== 'playing') return { ok: false, reason: 'over' };
     if (g.sparks < 1) return { ok: false, reason: 'no-spark' };
     if (g.allies.length >= R.MAX_SCHOOL) return { ok: false, reason: 'school-full' };
+    if (g.allies.length >= maxCopies(g)) return { ok: false, reason: 'orb-locked' };
 
     g.sparks--;
     g.clonesMade++;
@@ -632,8 +818,8 @@
     if (!st.walks) {
       // keep a new copy out of any island when spawning
       for (const isl of g.islands) {
-        const dx = ax - isl.x, dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
-        if (d < minD) { ax = isl.x + (dx / d) * minD; ay = isl.y + (dy / d) * minD; }
+        const dx = wrapDX(g, ax - isl.x), dy = ay - isl.y, d = Math.hypot(dx, dy) || 1, minD = isl.r + st.r * 0.7;
+        if (d < minD) { ax = wrapX(g, isl.x + (dx / d) * minD); ay = isl.y + (dy / d) * minD; }
       }
     }
     const a = {
@@ -659,8 +845,22 @@
     a.onLand = computeOnLand(g, a);
     g.allies.push(a);
     p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * R.ALLY.healOnClone));
-    g.events.push({ type: 'clone', x: a.x, y: a.y, count: g.allies.length, id: a.id });
+    g.events.push({ type: 'clone', x: a.x, y: a.y, count: g.allies.length, slots: maxCopies(g), id: a.id });
     return { ok: true, count: g.allies.length };
+  }
+
+  /** Collect a glowing trench orb: unlocks one more Multiply slot. */
+  function collectOrb(g, orb) {
+    if (orb.collected) return false;
+    orb.collected = true;
+    g.orbsFound = Math.min(R.MAX_SCHOOL, g.orbsFound + 1);
+    g.events.push({
+      type: 'orb',
+      x: orb.x, y: orb.y, id: orb.id,
+      count: g.orbsFound, max: R.TRENCH.orbs.count,
+      slots: maxCopies(g),
+    });
+    return true;
   }
 
   /**
@@ -784,7 +984,7 @@
       const r2 = alert * alert;
       for (const o of g.bots) {
         if (o === bot || o.dead || o.state === 'chase' || o.species !== bot.species) continue;
-        const dx = o.x - bot.x, dy = o.y - bot.y;
+        const dx = wrapDX(g, o.x - bot.x), dy = o.y - bot.y;
         if (dx * dx + dy * dy <= r2) {
           o.state = 'chase';
           o.targetId = target.id;
@@ -806,21 +1006,21 @@
       if (!oldest || f.id < oldest.id) oldest = f;
     }
     if (meatCount >= R.MEAT.max && oldest) oldest.eaten = true; // quietly retire the oldest drumstick
-    let mx = clamp(x, 30, g.width - 30);
+    let mx = wrapX(g, x);
     let my = clamp(y, R.WATER.top + 20, g.height - 30);
     for (const isl of g.islands) {
-      let dx = mx - isl.x, dy = my - isl.y, d = Math.hypot(dx, dy);
+      let dx = wrapDX(g, mx - isl.x), dy = my - isl.y, d = Math.hypot(dx, dy);
       const minD = isl.r + 28;
       if (d < 0.001) {
         // dead centre: push toward the player (or east as a last resort) regardless of distance
-        dx = g.player.x - isl.x; dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
+        dx = wrapDX(g, g.player.x - isl.x); dy = g.player.y - isl.y; d = Math.hypot(dx, dy);
         if (d < 0.001) { dx = 1; dy = 0; d = 1; }
-        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+        mx = wrapX(g, isl.x + (dx / d) * minD); my = isl.y + (dy / d) * minD;
       } else if (d < minD) {
-        mx = isl.x + (dx / d) * minD; my = isl.y + (dy / d) * minD;
+        mx = wrapX(g, isl.x + (dx / d) * minD); my = isl.y + (dy / d) * minD;
       }
     }
-    mx = clamp(mx, 30, g.width - 30);
+    mx = wrapX(g, mx);
     my = clamp(my, R.WATER.top + 20, g.height - 30);
     const f = makeFood(g, type, mx, my);
     f.vx *= 0.5;
@@ -838,7 +1038,8 @@
     g.botKills++;
     dropMeat(g, bot.x, bot.y);
     const spec = hostileSpec(bot.species);
-    const xp = spec.xpBase + g.player.stage * spec.xpPerStage;
+    const baseXp = spec.xpBase + g.player.stage * spec.xpPerStage;
+    const xp = Math.max(1, Math.round(baseXp * (bot.zone === 'trench' ? Math.pow(bot.scale, 1.2) : 1)));
     let healed = 0;
     const kst = R.STAGES[killer.stage];
     if (kst && kst.feast && !killer.dead) {
@@ -846,7 +1047,7 @@
       killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * kst.feast)));
       healed = killer.hp - before;
     }
-    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed, species: bot.species, name: spec.name });
+    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed, species: bot.species, name: spec.name, zone: bot.zone, scale: bot.scale });
     addXp(g, xp);
   }
 
@@ -861,7 +1062,7 @@
     if (spec.armor) dmg = Math.max(1, Math.round(dmg * spec.armor));
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
-    const dx = bot.x - attacker.x, dy = bot.y - attacker.y;
+    const dx = wrapDX(g, bot.x - attacker.x), dy = bot.y - attacker.y;
     const d = Math.hypot(dx, dy) || 1;
     const kb = kbOverride || (cause === 'pulse' ? 110 : 250);
     bot.vx += (dx / d) * kb;
@@ -949,13 +1150,13 @@
     const st = R.STAGES[e.stage];
     if (st && st.walks) return;
     for (const isl of g.islands) {
-      let dx = e.x - isl.x, dy = e.y - isl.y;
+      let dx = wrapDX(g, e.x - isl.x), dy = e.y - isl.y;
       let d = Math.hypot(dx, dy);
       if (d < 0.001) { dx = 1; dy = 0; d = 1; } // dead-centre fallback: push east
       const minD = isl.r + e.r * 0.5;
       if (d < minD) {
         const nx = dx / d, ny = dy / d;
-        e.x = isl.x + nx * minD;
+        e.x = wrapX(g, isl.x + nx * minD);
         e.y = isl.y + ny * minD;
         const vn = e.vx * nx + e.vy * ny;
         if (vn < 0) { e.vx -= nx * vn; e.vy -= ny * vn; }
@@ -967,7 +1168,7 @@
   function computeOnLand(g, e) {
     const st = R.STAGES[e.stage];
     if (!st || !st.walks) return false;
-    for (const isl of g.islands) if (Math.hypot(e.x - isl.x, e.y - isl.y) <= isl.r - 6) return true;
+    for (const isl of g.islands) if (wrapDistXY(g, e.x, e.y, isl.x, isl.y) <= isl.r - 6) return true;
     return false;
   }
 
@@ -1034,7 +1235,7 @@
 
     const canFight = !p.hidden && !R.isAirborne(p) && !p.onLand;
     const aim = canFight ? nearestBotInAim(g, p, st.reach * 1.28) : null;
-    if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, aim.x - p.x), 15 * dt);
+    if (aim) p.facing = turnToward(p.facing, Math.atan2(aim.y - p.y, wrapDX(g, aim.x - p.x)), 15 * dt);
     const moving = Math.hypot(mx, my) > 0.05;
     if (!aim && moving) p.facing = turnToward(p.facing, Math.atan2(my, mx), 13 * dt);
     const k = moving ? 12 : 9;
@@ -1072,8 +1273,8 @@
       a.hitFlash = Math.max(0, a.hitFlash - dt);
 
       const off = formationOffset(p.facing, p.r, i, n);
-      const tx = p.x + off.x, ty = p.y + off.y;
-      const dx = tx - a.x, dy = ty - a.y;
+      const tx = wrapX(g, p.x + off.x), ty = p.y + off.y;
+      const dx = wrapDX(g, tx - a.x), dy = ty - a.y;
       const d = Math.hypot(dx, dy);
       let dvx, dvy, k = 8;
       if (d > a.r * 0.3) {
@@ -1098,7 +1299,7 @@
       clampEntity(g, a);
 
       const aim = canFight && !a.onLand && !R.isAirborne(a) ? nearestBotInAim(g, a, st.reach * 1.28) : null;
-      if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, aim.x - a.x), 13 * dt);
+      if (aim) a.facing = turnToward(a.facing, Math.atan2(aim.y - a.y, wrapDX(g, aim.x - a.x)), 13 * dt);
       else if (d < a.r * 1.3) a.facing = turnToward(a.facing, p.facing, 9 * dt);
       else if (Math.hypot(a.vx, a.vy) > 24) a.facing = turnToward(a.facing, Math.atan2(a.vy, a.vx), 9 * dt);
     }
@@ -1144,7 +1345,7 @@
         const dmg = Math.max(1, Math.round(baseDmg * pl.mul));
         const hits = [];
         for (const b of g.bots) {
-          if (!b.dead && dist(b, e) <= range + b.r * 0.5) hits.push(b);
+          if (!b.dead && distW(g, b, e) <= range + b.r * 0.5) hits.push(b);
         }
         e.pulseCd = pl.every;
         if (hits.length) {
@@ -1158,17 +1359,25 @@
 
   function updateBots(g, dt) {
     const B = R.BOT;
-    const topSoft = R.WATER.top + 190;
+    // one food lookup table per step so hostile grazing does not scan the whole reef per bot
+    const foodById = new Map();
+    for (const f of g.food) if (!f.eaten) foodById.set(f.id, f);
     for (const b of g.bots) {
       if (b.dead) continue;
       const spec = hostileSpec(b.species);
-      const topY = R.WATER.top + b.r + 10;
-      const bottomY = g.height - R.WORLD.pad - b.r;
+      const isTrench = b.zone === 'trench';
+      const topY = (isTrench ? R.TRENCH.top + 20 : R.WATER.top + 10) + b.r;
+      const bottomY = isTrench
+        ? g.height - R.WORLD.pad - b.r
+        : Math.min(g.height - R.WORLD.pad - b.r, R.TRENCH.top - 70 - b.r);
+      const topSoft = isTrench ? topY + 120 : R.WATER.top + 190;
+      const bottomSoft = bottomY - 110;
       b.biteCd = Math.max(0, b.biteCd - dt);
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       b.alertT = Math.max(0, b.alertT - dt);
       b.lungeCd = Math.max(0, b.lungeCd - dt);
       b.lungeT = Math.max(0, b.lungeT - dt);
+      b.foodScanCd = Math.max(0, b.foodScanCd - dt);
       if (spec.sting) b.pulseCd = Math.max(0, b.pulseCd - dt);
 
       // --- poison damage over time ---
@@ -1203,9 +1412,9 @@
       if (b.state === 'chase') {
         let t = findTarget(g, b.targetId);
         if (t && (g.player.hidden || t.onLand || R.isAirborne(t))) t = null;
-        if (t && dist(b, t) > B.loseRange) t = null;
+        if (t && distW(g, b, t) > B.loseRange) t = null;
         const near = nearestTarget(g, b.x, b.y, B.loseRange, false);
-        if (near && (!t || dist(b, near) < dist(b, t) - 30)) {
+        if (near && (!t || distW(g, b, near) < distW(g, b, t) - 30)) {
           t = near;
           b.targetId = near.id;
         }
@@ -1214,10 +1423,10 @@
           b.targetId = 0;
           b.wanderT = 1 + rand(g) * 2;
         } else {
-          const dx = t.x - b.x, dy = t.y - b.y;
+          const dx = wrapDX(g, t.x - b.x), dy = t.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
           // Barracuda lunge: a telegraphed burst of speed while chasing.
-          if (spec.lunge && b.lungeCd <= 0 && d <= spec.lunge.range) {
+          if (spec.lunge && b.lungeCd <= 0 && d <= spec.lunge.range * b.scale) {
             b.lungeT = spec.lunge.time;
             b.lungeCd = spec.lunge.every * (0.85 + rand(g) * 0.3);
             g.events.push({ type: 'lunge', x: b.x, y: b.y, species: b.species, id: b.id });
@@ -1241,48 +1450,100 @@
         if (seen) {
           aggro(g, b, seen, true, false);
           // Fall through so the hostile starts chasing this very step.
-          const dx = seen.x - b.x, dy = seen.y - b.y;
+          const dx = wrapDX(g, seen.x - b.x), dy = seen.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
           const sp = b.speed * spec.chaseMul;
           b._dvx = (dx / d) * sp;
           b._dvy = (dy / d) * sp;
           b._faceTarget = Math.atan2(dy, dx);
           b.wanderAngle = b._faceTarget;
-        } else if (spec.ambush) {
-          // Stonefish lie still on the reef until something swims into reach.
-          b._dvx = 0;
-          b._dvy = 0;
-          b._faceTarget = b.wanderAngle;
         } else {
-          b.wanderT -= dt;
-          if (b.wanderT <= 0) {
-            b.wanderT = 1.6 + rand(g) * 2.4;
-            b.wanderAngle += (rand(g) - 0.5) * 1.8;
-          }
-          let wx = Math.cos(b.wanderAngle), wy = Math.sin(b.wanderAngle);
-          const m = 190;
-          if (b.x < m) wx += ((m - b.x) / m) * 1.6;
-          else if (b.x > g.width - m) wx -= ((b.x - (g.width - m)) / m) * 1.6;
-          if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
-          else if (b.y > g.height - m) wy -= ((b.y - (g.height - m)) / m) * 1.6;
-          // steer around islands while wandering
-          for (const isl of g.islands) {
-            const ox = b.x - isl.x, oy = b.y - isl.y;
-            const od = Math.hypot(ox, oy) || 1;
-            const range = isl.r + 120;
-            if (od < range) {
-              const push = ((range - od) / range) * 1.9;
-              wx += (ox / od) * push;
-              wy += (oy / od) * push;
+          // --- graze on loose food pellets (scarcity pressure) ---
+          const sense = B.foodSense * (isTrench ? 1 + (b.scale - 1) * 0.25 : 1);
+          let food = null;
+          if (b.foodId) {
+            food = foodById.get(b.foodId) || null;
+            if (food && food.eaten) food = null;
+            if (food) {
+              const fd = wrapDistXY(g, food.x, food.y, b.x, b.y);
+              const sameZone = isTrench ? food.y >= R.TRENCH.top : food.y < R.TRENCH.top;
+              if (food.air || !sameZone || fd > sense * 1.35) { food = null; b.foodId = 0; }
+            } else {
+              b.foodId = 0;
             }
           }
-          const wl = Math.hypot(wx, wy) || 1;
-          wx /= wl;
-          wy /= wl;
-          const sp = b.speed * spec.wanderMul;
-          b._dvx = wx * sp;
-          b._dvy = wy * sp;
-          b._faceTarget = Math.atan2(wy, wx);
+          if (!food && b.foodScanCd <= 0) {
+            b.foodScanCd = B.foodScanInterval * (0.8 + rand(g) * 0.5);
+            let bestF = null, bestD = sense;
+            for (const f of g.food) {
+              if (f.eaten || f.air) continue;
+              if (isTrench ? f.y < R.TRENCH.top : f.y >= R.TRENCH.top) continue;
+              const fd = wrapDistXY(g, f.x, f.y, b.x, b.y);
+              if (fd < bestD) { bestD = fd; bestF = f; }
+            }
+            if (bestF) { food = bestF; b.foodId = bestF.id; }
+          }
+          if (food) {
+            const fdx = wrapDX(g, food.x - b.x), fdy = food.y - b.y;
+            const fd = Math.hypot(fdx, fdy) || 1;
+            if (fd <= b.r + food.r + B.foodEatPad) {
+              food.eaten = true;
+              g.foodStolen++;
+              b.hp = Math.min(b.maxHp, b.hp + Math.max(1, Math.round(b.maxHp * B.foodHealFrac)));
+              b.foodId = 0;
+              b.foodScanCd = 0.2 + rand(g) * 0.35;
+              b._dvx = 0;
+              b._dvy = 0;
+              b._faceTarget = Math.atan2(fdy, fdx);
+              g.events.push({ type: 'botEat', x: food.x, y: food.y, key: food.key, species: b.species, id: b.id });
+            } else if (spec.ambush) {
+              // Lurkers stay put; food has to drift into reach.
+              b._dvx = 0;
+              b._dvy = 0;
+              b._faceTarget = b.wanderAngle;
+            } else {
+              const sp = b.speed * Math.max(spec.wanderMul, 0.45) * B.foodHaste;
+              b._dvx = (fdx / fd) * sp;
+              b._dvy = (fdy / fd) * sp;
+              b._faceTarget = Math.atan2(fdy, fdx);
+              b.wanderAngle = b._faceTarget;
+            }
+          } else if (spec.ambush) {
+            // Stonefish and Anglerfish lie still until something swims into reach.
+            b._dvx = 0;
+            b._dvy = 0;
+            b._faceTarget = b.wanderAngle;
+          } else {
+            b.wanderT -= dt;
+            if (b.wanderT <= 0) {
+              b.wanderT = 1.6 + rand(g) * 2.4;
+              b.wanderAngle += (rand(g) - 0.5) * 1.8;
+            }
+            let wx = Math.cos(b.wanderAngle), wy = Math.sin(b.wanderAngle);
+            const m = 190;
+            if (b.y < topSoft) wy += ((topSoft - b.y) / m) * 1.6;
+            else if (b.y > bottomSoft) wy += ((bottomSoft - b.y) / m) * 1.6;
+            // steer around islands while wandering (shallow reef only)
+            if (!isTrench) {
+              for (const isl of g.islands) {
+                const ox = wrapDX(g, b.x - isl.x), oy = b.y - isl.y;
+                const od = Math.hypot(ox, oy) || 1;
+                const range = isl.r + 120;
+                if (od < range) {
+                  const push = ((range - od) / range) * 1.9;
+                  wx += (ox / od) * push;
+                  wy += (oy / od) * push;
+                }
+              }
+            }
+            const wl = Math.hypot(wx, wy) || 1;
+            wx /= wl;
+            wy /= wl;
+            const sp = b.speed * spec.wanderMul;
+            b._dvx = wx * sp;
+            b._dvy = wy * sp;
+            b._faceTarget = Math.atan2(wy, wx);
+          }
         }
       }
 
@@ -1295,7 +1556,7 @@
         if (!g.player.hidden) {
           const check = (t) => {
             if (t.dead || t.onLand || R.isAirborne(t)) return;
-            if (dist(b, t) <= range + t.r * 0.5) hits.push(t);
+            if (distW(g, b, t) <= range + t.r * 0.5) hits.push(t);
           };
           check(g.player);
           for (const a of g.allies) check(a);
@@ -1320,7 +1581,7 @@
       let sx = 0, sy = 0;
       for (const o of g.bots) {
         if (o === b || o.dead) continue;
-        const ox = b.x - o.x, oy = b.y - o.y;
+        const ox = wrapDX(g, b.x - o.x), oy = b.y - o.y;
         const od2 = ox * ox + oy * oy;
         const minD = b.r + o.r + 2;
         if (od2 < minD * minD && od2 > 0.01) {
@@ -1339,12 +1600,9 @@
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      // islands block swimmers (slide along the shore), then keep hostiles in the water
+      // islands block swimmers (slide along the shore), then keep hostiles in their zone
       resolveIslandCollision(g, b);
-
-      const loX = R.WORLD.pad + b.r, hiX = g.width - R.WORLD.pad - b.r;
-      if (b.x < loX) { b.x = loX; if (b.vx < 0) b.vx = -b.vx * 0.4; }
-      else if (b.x > hiX) { b.x = hiX; if (b.vx > 0) b.vx = -b.vx * 0.4; }
+      b.x = wrapX(g, b.x);
       if (b.y < topY) { b.y = topY; if (b.vy < 0) b.vy = -b.vy * 0.4; }
       else if (b.y > bottomY) { b.y = bottomY; if (b.vy > 0) b.vy = -b.vy * 0.4; }
 
@@ -1361,12 +1619,22 @@
    * big enough (player.r <= spot.maxR) and cover has not been broken by an ambush boost.
    * Too-big creatures get a one-shot "hideTooBig" event when they swim into a spot.
    */
-  function updateHide(g) {
+  function updateHide(g, dt) {
     const p = g.player;
+    // Tick deep-zone retraction cooldowns and slow regrowth of unused cover.
+    for (const h of g.hides) {
+      if (!h.limited) continue;
+      if (h.retractT > 0) {
+        h.retractT = Math.max(0, h.retractT - dt);
+        if (h.retractT === 0) h.energy = 1;
+      } else if (h.energy < 1 && !(p.hidden && g.hideSpotId === h.id)) {
+        h.energy = Math.min(1, h.energy + h.regenPerSec * dt);
+      }
+    }
     let inside = null;
     if (!p.onLand) {
       for (const h of g.hides) {
-        if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r) { inside = h; break; }
+        if (wrapDistXY(g, p.x, p.y, h.x, h.y) <= h.r) { inside = h; break; }
       }
     }
     // Hysteresis: once hidden, cover holds until the centre passes the padded rim, so
@@ -1374,7 +1642,7 @@
     let staySpot = null;
     if (p.hidden && !p.onLand) {
       const cur = g.hides.find((h) => h.id === g.hideSpotId);
-      if (cur && p.r <= cur.maxR && Math.hypot(p.x - cur.x, p.y - cur.y) <= cur.r + R.HIDE.exitPad) staySpot = cur;
+      if (cur && p.r <= cur.maxR && wrapDistXY(g, p.x, p.y, cur.x, cur.y) <= cur.r + R.HIDE.exitPad) staySpot = cur;
     }
     g.insideHideId = inside ? inside.id : staySpot ? staySpot.id : 0;
     if (!inside && !staySpot) {
@@ -1387,12 +1655,32 @@
         g.events.push({ type: 'hideTooBig', x: p.x, y: p.y, spotId: inside.id, kind: inside.kind, playerR: p.r, maxR: inside.maxR });
       }
     }
+
+    // Limited deep-sea safe zones: cover is consumed while you hide, then retracts.
+    if (p.hidden) {
+      const cur = g.hides.find((h) => h.id === g.hideSpotId);
+      if (cur && cur.limited) {
+        cur.energy = Math.max(0, cur.energy - dt / Math.max(0.1, cur.maxStay));
+        if (cur.energy <= 0) {
+          cur.energy = 0;
+          cur.retractT = cur.retractTime;
+          p.hidden = false;
+          g.hideSpotId = 0;
+          g.hideSuppressed = true; // must leave and let the zone regrow before hiding again
+          staySpot = null;
+          g.events.push({ type: 'zoneRetract', x: cur.x, y: cur.y, spotId: cur.id, kind: cur.kind });
+          g.events.push({ type: 'unhide', x: p.x, y: p.y, reason: 'retract' });
+        }
+      }
+    }
+
     const spot = staySpot || inside;
-    const now = !!spot && p.r <= spot.maxR && !g.hideSuppressed;
+    const usable = !spot || !spot.limited || (spot.retractT <= 0 && spot.energy > 0);
+    const now = !!spot && usable && p.r <= spot.maxR && !g.hideSuppressed;
     if (now && !p.hidden) {
       p.hidden = true;
       g.hideSpotId = spot.id;
-      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: spot.id, kind: spot.kind });
+      g.events.push({ type: 'hide', x: p.x, y: p.y, spotId: spot.id, kind: spot.kind, limited: !!spot.limited });
     } else if (!now && p.hidden) {
       const reason = inside && p.r > inside.maxR ? 'too-big' : 'left';
       p.hidden = false;
@@ -1490,7 +1778,7 @@
     // land-walkers standing on an island only munch fruit.
     if (!!f.air !== R.isAirborne(c)) return false;
     if (c.onLand) return false;
-    const dx = c.x - f.x, dy = c.y - f.y;
+    const dx = wrapDX(g, c.x - f.x), dy = c.y - f.y;
     const d2 = dx * dx + dy * dy;
     const eatR = c.r + f.r + 5;
     if (d2 <= eatR * eatR) {
@@ -1501,13 +1789,23 @@
     if (d2 <= magR * magR && d2 > 0.01) {
       const d = Math.sqrt(d2);
       const pull = R.FOOD.magnetPull * (1 - d / magR + 0.25) * dt;
-      f.x += (dx / d) * pull;
+      f.x = wrapX(g, f.x + (dx / d) * pull);
       f.y += (dy / d) * pull;
       const damp = 1 - Math.min(1, 3 * dt);
       f.vx *= damp;
       f.vy *= damp;
     }
     return false;
+  }
+
+  /** Glowing Orbs: touch one in the trench to unlock one more Multiply copy slot. */
+  function updateOrbs(g) {
+    const p = g.player;
+    if (p.dead) return;
+    for (const o of g.orbs) {
+      if (o.collected) continue;
+      if (wrapDistXY(g, p.x, p.y, o.x, o.y) <= p.r + o.r + 6) collectOrb(g, o);
+    }
   }
 
   function updateFood(g, dt) {
@@ -1517,23 +1815,21 @@
         f.ttl -= dt;
         if (f.ttl <= 0) { f.eaten = true; continue; }
       }
-      const x0 = R.WORLD.pad + 4, x1 = g.width - R.WORLD.pad - 4;
       const y0 = f.air ? 18 : R.WATER.top + 14;
       const y1 = f.air ? R.WORLD.skyH - 18 : g.height - R.WORLD.pad - 4;
-      f.x += f.vx * dt;
+      f.x = wrapX(g, f.x + f.vx * dt);
       f.y += f.vy * dt;
-      if (f.x < x0) { f.x = x0; f.vx = Math.abs(f.vx); } else if (f.x > x1) { f.x = x1; f.vx = -Math.abs(f.vx); }
       if (f.y < y0) { f.y = y0; f.vy = Math.abs(f.vy); } else if (f.y > y1) { f.y = y1; f.vy = -Math.abs(f.vy); }
 
       // water food drifts around islands instead of through them
       if (!f.air) {
         for (const isl of g.islands) {
-          const dx = f.x - isl.x, dy = f.y - isl.y;
+          const dx = wrapDX(g, f.x - isl.x), dy = f.y - isl.y;
           const d = Math.hypot(dx, dy) || 1;
           const minD = isl.r + 16;
           if (d < minD) {
             const nx = dx / d, ny = dy / d;
-            f.x = isl.x + nx * minD;
+            f.x = wrapX(g, isl.x + nx * minD);
             f.y = isl.y + ny * minD;
             const vn = f.vx * nx + f.vy * ny;
             if (vn < 0) { f.vx -= nx * vn * 1.6; f.vy -= ny * vn * 1.6; }
@@ -1673,18 +1969,37 @@
     );
   }
 
+  function trenchBotCap(g) {
+    const T = R.TRENCH;
+    return Math.min(T.hardCap, T.baseCap + g.player.stage * T.capPerStage + Math.floor(g.time / 40));
+  }
+
+  function aliveTrenchCount(g) {
+    let n = 0;
+    for (const b of g.bots) if (!b.dead && b.zone === 'trench') n++;
+    return n;
+  }
+
+  function aliveReefCount(g) {
+    let n = 0;
+    for (const b of g.bots) if (!b.dead && b.zone !== 'trench') n++;
+    return n;
+  }
+
   function aliveSpeciesCount(g, key) {
     let n = 0;
     for (const b of g.bots) if (!b.dead && b.species === key) n++;
     return n;
   }
 
-  /** Roll the species for the next arriving pack: only unlocked species with room under maxAlive. */
-  function pickHostileSpecies(g) {
+  /** Roll the species for the next arriving pack: only unlocked species in that zone with room. */
+  function pickHostileSpecies(g, trench) {
     const stage = g.player.stage;
+    const wantTrench = !!trench;
     let total = 0;
     const pool = [];
     for (const h of R.HOSTILES) {
+      if (!!h.trench !== wantTrench) continue;
       if (stage < h.unlockStage) continue;
       if (h.maxAlive !== undefined && aliveSpeciesCount(g, h.key) >= h.maxAlive) continue;
       let w = h.weight;
@@ -1693,7 +2008,10 @@
       pool.push({ h, w });
       total += w;
     }
-    if (!pool.length) return R.HOSTILES[0];
+    if (!pool.length) {
+      for (const h of R.HOSTILES) if (!!h.trench === wantTrench) return h;
+      return R.HOSTILES[0];
+    }
     let roll = rand(g) * total;
     for (const e of pool) {
       roll -= e.w;
@@ -1724,7 +2042,7 @@
     g.packTimer -= dt;
     if (g.packTimer <= 0) {
       const cap = botCap(g);
-      const alive = g.bots.length;
+      const alive = aliveReefCount(g);
       if (alive < cap) {
         const spec = pickHostileSpecies(g);
         let room = cap - alive;
@@ -1734,6 +2052,24 @@
         g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
       } else {
         g.packTimer = 1.2;
+      }
+    }
+
+    // --- deep trench predators keep prowling the dark below ---
+    const T = R.TRENCH;
+    g.trenchPackTimer -= dt;
+    if (g.trenchPackTimer <= 0) {
+      const tCap = trenchBotCap(g);
+      const tAlive = aliveTrenchCount(g);
+      if (tAlive < tCap) {
+        const spec = pickHostileSpecies(g, true);
+        let room = tCap - tAlive;
+        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+        spawnTrenchPack(g, size, T.spawnMinDist, spec);
+        g.trenchPackTimer = T.packDelay + rand(g) * 1.3;
+      } else {
+        g.trenchPackTimer = 1.4;
       }
     }
   }
@@ -1804,7 +2140,7 @@
     updatePlayerMovement(g, dt, mx, my);
     updateAlliesMovement(g, dt);
     updateLand(g);
-    updateHide(g);
+    updateHide(g, dt);
     updateBreath(g, dt);
 
     if (g.status === 'playing') {
@@ -1812,6 +2148,7 @@
       updateBots(g, dt);
       if (g.status === 'playing') {
         updateFood(g, dt);
+        updateOrbs(g);
         collectFruits(g, dt);
         updateFruits(g, dt);
         updateSpawns(g, dt);
@@ -1855,16 +2192,22 @@
   function debugTeleport(g, x, y) {
     const p = g.player;
     p.boostT = 0;
-    p.x = clamp(x, R.WORLD.pad + p.r, g.width - R.WORLD.pad - p.r);
+    p.x = wrapX(g, x);
     p.y = clamp(y, R.topFor(p), g.height - R.WORLD.pad - p.r);
     p.px = p.x; p.py = p.y; p.vx = 0; p.vy = 0;
   }
   function debugSpawnFoodAt(g, key, x, y) {
     let type = R.FOOD.types[0];
     for (const t of R.FOOD.types) if (t.key === key) type = t;
-    const f = makeFood(g, type, clamp(x, 20, g.width - 20), clamp(y, type.air ? 20 : R.WATER.top + 20, type.air ? R.WORLD.skyH - 20 : g.height - 20));
+    const f = makeFood(g, type, wrapX(g, x), clamp(y, type.air ? 20 : R.WATER.top + 20, type.air ? R.WORLD.skyH - 20 : g.height - 20));
     g.food.push(f);
     return f.id;
+  }
+  function debugCollectOrb(g, index) {
+    const orb = g.orbs[index | 0];
+    if (!orb) return 0;
+    collectOrb(g, orb);
+    return g.orbsFound;
   }
   function debugClearBots(g) {
     g.bots.length = 0;
@@ -1903,8 +2246,13 @@
       boosts: g.boosts,
       ambushes: g.ambushes,
       allies: g.allies.length,
+      maxCopies: maxCopies(g),
+      orbsFound: g.orbsFound,
+      orbsRemaining: g.orbs.filter((o) => !o.collected).length,
+      foodStolen: g.foodStolen,
       alliesLost: g.alliesLost,
       bots: g.bots.length,
+      trenchBots: aliveTrenchCount(g),
       hostilesBySpecies,
       food: g.food.length,
       fruits: g.fruits.length,
@@ -1941,6 +2289,7 @@
       clearBots: debugClearBots,
       dropMeat: debugDropMeat,
       growFruit: debugGrowFruit,
+      collectOrb: debugCollectOrb,
     },
   };
 })();

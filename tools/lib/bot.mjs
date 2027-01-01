@@ -38,15 +38,23 @@ export function createAutopilot(opts = {}) {
       if (g.stage < MAX_STAGE) {
         // Evolving scatters the whole school, so no point multiplying before a stage-up.
         res = Engine.evolve(g);
-      } else if (g.allies.length < cloneTarget && g.allies.length < MAX_SCHOOL) {
+      } else if (g.allies.length < cloneTarget && g.allies.length < g.orbsFound && g.allies.length < MAX_SCHOOL) {
         res = Engine.multiply(g);
       } else break;
       if (!res.ok) break;
     }
   }
 
-  function moveToward(p, tx, ty, scale) {
-    const dx = tx - p.x, dy = ty - p.y;
+  function wrapDX(g, dx) {
+    const W = g.width;
+    dx = ((dx % W) + W) % W;
+    if (dx > W / 2) dx -= W;
+    return dx;
+  }
+  const wdist = (g, ax, ay, bx, by) => Math.hypot(wrapDX(g, ax - bx), ay - by);
+
+  function moveToward(g, p, tx, ty, scale) {
+    const dx = wrapDX(g, tx - p.x), dy = ty - p.y;
     const d = Math.hypot(dx, dy);
     if (d < 14) return { moveX: 0, moveY: 0 };
     const m = Math.min(1, d / 40) * (scale === undefined ? 1 : scale);
@@ -56,7 +64,8 @@ export function createAutopilot(opts = {}) {
   function nearestHide(g, p) {
     let best = null, bd = Infinity;
     for (const h of g.hides) {
-      const d = Math.hypot(h.x - p.x, h.y - p.y);
+      if (h.limited && (h.retractT > 0 || h.energy <= 0.25)) continue;
+      const d = wdist(g, h.x, h.y, p.x, p.y);
       if (d < bd) { bd = d; best = h; }
     }
     return best ? { h: best, d: bd } : null;
@@ -67,7 +76,7 @@ export function createAutopilot(opts = {}) {
     for (const f of g.food) {
       if (f.eaten) continue;
       if (!!f.air !== airMode) continue;
-      const d = Math.hypot(f.x - p.x, f.y - p.y);
+      const d = wdist(g, f.x, f.y, p.x, p.y);
       if (d > maxDist) continue;
       const type = R.FOOD.types.find((t) => t.key === f.key);
       if (!type) continue;
@@ -82,7 +91,7 @@ export function createAutopilot(opts = {}) {
     if (st.walks) {
       for (const f of g.fruits) {
         if (f.eaten || f.state === 'falling') continue;
-        const d = Math.hypot(f.x - p.x, f.y - p.y);
+        const d = wdist(g, f.x, f.y, p.x, p.y);
         if (d > maxDist + 400) continue;
         const value = R.foodXpAt(R.FRUIT.xp, p.stage, false) * 1.35;
         const score = value / (d + 70);
@@ -97,7 +106,7 @@ export function createAutopilot(opts = {}) {
     let best = null, bd = Infinity;
     for (const b of g.bots) {
       if (b.state !== 'chase' || b.stunT > 0) continue;
-      const d = Math.hypot(b.x - p.x, b.y - p.y);
+      const d = wdist(g, b.x, b.y, p.x, p.y);
       if (d < bd) { bd = d; best = b; }
     }
     return { b: best, d: bd };
@@ -114,7 +123,7 @@ export function createAutopilot(opts = {}) {
     // --- threats & boost ---
     let nearThreat = 0, fleeX = 0, fleeY = 0, closestBot = null, closestD = Infinity;
     for (const b of g.bots) {
-      const dx = b.x - p.x, dy = b.y - p.y;
+      const dx = wrapDX(g, b.x - p.x), dy = b.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
       if (d < closestD) { closestD = d; closestBot = b; }
       if (b.state === 'chase' && d < 380) {
@@ -141,8 +150,8 @@ export function createAutopilot(opts = {}) {
       }
       if (needRecover && !needAir) return { moveX: 0, moveY: 0 };
       const h = g.hides.find((x) => x.id === g.hideSpotId) || g.hides[0];
-      const dir = p.x >= h.x ? 1 : -1;
-      return moveToward(p, h.x + dir * (h.r + p.r + 90), h.y, 1);
+      const dir = wrapDX(g, p.x - h.x) >= 0 ? 1 : -1;
+      return moveToward(g, p, h.x + dir * (h.r + p.r + 90), h.y, 1);
     }
 
     // --- oxygen management ---
@@ -150,18 +159,18 @@ export function createAutopilot(opts = {}) {
       const lowAir = p.oxygen < maxO2 * 0.32;
       if (lowAir && !p.atSurface) {
         const ty = st.canFly ? R.WORLD.skyH - 130 : R.WATER.top + p.r + 34;
-        return moveToward(p, p.x, ty, 1);
+        return moveToward(g, p, p.x, ty, 1);
       }
       if (p.atSurface && p.oxygen < maxO2 * 0.86) {
         if (st.canFly && useSky) {
           const m = bestFood(g, p, true, 700);
-          if (m) return moveToward(p, m.x, m.y, 1);
-          return moveToward(p, p.x + 50 * Math.sin(t * 0.6), R.WORLD.skyH - 130, 0.7);
+          if (m) return moveToward(g, p, m.x, m.y, 1);
+          return moveToward(g, p, p.x + 50 * Math.sin(t * 0.6), R.WORLD.skyH - 130, 0.7);
         }
         // Beluga hanging at the surface for air: nibble nearby surface food, drift gently
         const f = bestFood(g, p, false, 300);
-        if (f && p.oxygen > maxO2 * 0.5) return moveToward(p, f.x, f.y, 0.9);
-        return moveToward(p, p.x + 40 * Math.sin(t * 0.5), R.WATER.top + p.r + 32, 0.5);
+        if (f && p.oxygen > maxO2 * 0.5) return moveToward(g, p, f.x, f.y, 0.9);
+        return moveToward(g, p, p.x + 40 * Math.sin(t * 0.5), R.WATER.top + p.r + 32, 0.5);
       }
     }
 
@@ -169,20 +178,20 @@ export function createAutopilot(opts = {}) {
     if (st.canFly && useSky && p.airborne) {
       if (p.oxygen < maxO2 * 0.95 || hpRatio < 0.5) {
         const m = bestFood(g, p, true, 700);
-        if (m) return moveToward(p, m.x, m.y, 1);
-        return moveToward(p, p.x + 60 * Math.sin(t * 0.55), R.WORLD.skyH - 130, 0.55);
+        if (m) return moveToward(g, p, m.x, m.y, 1);
+        return moveToward(g, p, p.x + 60 * Math.sin(t * 0.55), R.WORLD.skyH - 130, 0.55);
       }
       // topped up: dive for water snacks and clownfish
       const m = bestFood(g, p, false, 1200);
-      if (m) return moveToward(p, m.x, Math.max(m.y, R.WATER.top + p.r + 70), 1);
-      return moveToward(p, p.x + 40 * Math.sin(t * 0.5), R.WATER.top + 340, 0.85);
+      if (m) return moveToward(g, p, m.x, Math.max(m.y, R.WATER.top + p.r + 70), 1);
+      return moveToward(g, p, p.x + 40 * Math.sin(t * 0.5), R.WATER.top + 340, 0.85);
     }
 
     // --- retreat to a nearby anemone when hurt ---
     const needRecover = hpRatio < 0.45 && p.hp < p.maxHp - 1 && airOk;
     if (useHides && needRecover && nearThreat > 0) {
       const h = nearestHide(g, p);
-      if (h && h.d < 620) return moveToward(p, h.h.x, h.h.y, 1);
+      if (h && h.d < 620) return moveToward(g, p, h.h.x, h.h.y, 1);
     }
 
     // --- food seeking ---
@@ -201,7 +210,7 @@ export function createAutopilot(opts = {}) {
       tx = WATER.cx + Math.cos(t * 0.25) * 520;
       ty = WATER.cy + Math.sin(t * 0.25) * 420;
     }
-    let mx = tx - p.x, my = ty - p.y;
+    let mx = wrapDX(g, tx - p.x), my = ty - p.y;
     const ml = Math.hypot(mx, my) || 1;
     mx /= ml; my /= ml;
 
