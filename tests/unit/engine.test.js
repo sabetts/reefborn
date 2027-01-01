@@ -73,7 +73,13 @@ test('createGame: fresh Clownfish run with stock, hides, islands, plants and sky
   assert.ok(motes.every((f) => f.y < R.WORLD.skyH && f.air));
   assert.ok(g.food.filter((f) => f.key !== 'mote').every((f) => f.y > R.WATER.top && !f.air));
   assert.equal(g.bots.length, BOT.initial);
-  assert.ok(g.bots.every((b) => b.stage === 0 && b.hp === BOT.hp));
+  const openingSpecies = new Set(g.bots.map((b) => b.species));
+  for (const h of HOSTILES) assert.ok(openingSpecies.has(h.key), `opening reef includes ${h.key}`);
+  for (const b of g.bots) {
+    const spec = R.hostileByKey(b.species);
+    assert.equal(b.stage, 0);
+    assert.equal(b.hp, spec.hp);
+  }
   assert.deepEqual(checkGame(g), []);
 });
 
@@ -115,6 +121,7 @@ test('islands: four islands, each with two trees and one bush, clear of the star
 test('determinism: identical seeds and inputs replay to the identical state hash', () => {
   const run = (seed) => {
     const g = newGame(seed);
+    g.player.invincible = true; // the opening reef holds every hostile species; keep the scripted run alive
     const script = (i) => ({ moveX: Math.cos(i * 0.013) * (i % 300 < 240 ? 1 : 0), moveY: Math.sin(i * 0.017) * (i % 300 < 240 ? 1 : 0) });
     for (let i = 0; i < 900; i++) {
       if (i === 120) Engine.boost(g);
@@ -1264,12 +1271,13 @@ test('evolving clamps the Boost cooldown to the new stage and emits a sea event 
 // Varied hostile species
 // ---------------------------------------------------------------------------
 
-test('hostile roster: unique species templates with escalating unlocks and clear roles', () => {
+test('hostile roster: unique species templates, all present from the start, with clear roles', () => {
   assert.ok(HOSTILES.length >= 6, 'several hostile species should populate the reef');
   assert.equal(HOSTILES[0].key, 'clownfish');
   assert.equal(new Set(HOSTILES.map((h) => h.key)).size, HOSTILES.length, 'species keys are unique');
   for (const h of HOSTILES) {
     assert.ok(h.name && h.key);
+    assert.equal(h.unlockStage, 0, `${h.key} is loose from the opening splash`);
     assert.ok(h.unlockStage >= 0 && h.unlockStage <= MAX_STAGE);
     assert.ok(h.r > 0 && h.hp > 0 && h.dmg > 0 && h.speed > 0 && h.vision > 0);
     assert.ok(h.min >= 1 && h.max >= h.min);
@@ -1287,25 +1295,16 @@ test('hostile roster: unique species templates with escalating unlocks and clear
   assert.equal(R.hostileByKey('nonsense'), HOSTILES[0], 'unknown keys fall back to Clownfish');
 });
 
-test('hostile spawning: species unlock by stage, stay capped, and vary across the reef', () => {
+test('hostile spawning: every species is in the opening pool, actually spawns, stays capped and varies', () => {
   const g = quiet(newGame('hostile-unlock'));
   const pick = () => Engine._internals.pickHostileSpecies(g).key;
-  // stage 0: only clownfish
-  for (let i = 0; i < 40; i++) assert.equal(pick(), 'clownfish');
-  // stage 1: clownfish + pufferfish only
-  g.player.stage = 1;
-  const early = new Set();
-  for (let i = 0; i < 120; i++) early.add(pick());
-  assert.deepEqual([...early].sort(), ['clownfish', 'pufferfish']);
-  // late game: every species is in the pool
-  g.player.stage = 7;
-  const late = {};
-  for (let i = 0; i < 600; i++) { const k = pick(); late[k] = (late[k] || 0) + 1; }
-  for (const h of HOSTILES) assert.ok(late[h.key] > 0, `${h.key} should appear by stage 7`);
+  // stage 0 already has the whole roster in the pool
+  const opening = {};
+  for (let i = 0; i < 600; i++) { const k = pick(); opening[k] = (opening[k] || 0) + 1; }
+  for (const h of HOSTILES) assert.ok(opening[h.key] > 0, `${h.key} should appear in the opening pool`);
 
-  // real spawns: a hidden late-game player lets packs accumulate, and maxAlive caps hold
+  // real spawns: a hidden stage-0 player meets every species while the maxAlive caps hold
   const g2 = quiet(newGame('hostile-accumulate'));
-  toStage(g2, 7);
   g2.bots.length = 0;
   g2.packTimer = 0;
   const hide = hideOf(g2, 'seaweed', 46);
@@ -1315,8 +1314,7 @@ test('hostile spawning: species unlock by stage, stay capped, and vary across th
   const seen = new Set();
   const peak = {};
   const illegalStates = [];
-  for (let i = 0; i < 60 * 90; i++) {
-    step(g2, 1);
+  const observe = () => {
     const now = {};
     for (const b of g2.bots) {
       seen.add(b.species);
@@ -1324,9 +1322,15 @@ test('hostile spawning: species unlock by stage, stay capped, and vary across th
       if (b.state !== 'wander' && b.state !== 'chase') illegalStates.push(b.state);
     }
     for (const k of Object.keys(now)) peak[k] = Math.max(peak[k] || 0, now[k]);
-  }
+  };
+  for (let i = 0; i < 60 * 120; i++) { step(g2, 1); observe(); }
+  for (const h of HOSTILES) assert.ok(seen.has(h.key), `real stage-0 spawns should include ${h.key}`);
+  // late game: packs accumulate up to the larger cap and maxAlive still holds
+  toStage(g2, 7);
+  g2.bots.length = 0;
+  g2.packTimer = 0;
+  for (let i = 0; i < 60 * 90; i++) { step(g2, 1); observe(); }
   for (const h of HOSTILES) {
-    assert.ok(seen.has(h.key), `real spawns should include ${h.key} by stage 7`);
     if (h.maxAlive !== undefined) assert.ok((peak[h.key] || 0) <= h.maxAlive, `${h.key} never exceeds maxAlive ${h.maxAlive}`);
   }
   assert.deepEqual(illegalStates, []);

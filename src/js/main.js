@@ -217,7 +217,7 @@
         <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
         <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
-        <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild reef hostiles</b> grow with you: clownfish packs, spiky pufferfish, stinging jellyfish, lunging barracuda, ambushing stonefish and elite sharks!</span></div>
+        <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild reef hostiles</b> are everywhere from the start: swarming clownfish, spiky pufferfish, stinging jellyfish, lunging barracuda, ambushing stonefish and elite sharks!</span></div>
         <div class="rule rule-wide"><span class="rule-ico moon">${ICON.moon}</span><span><b>Blood Moon:</b> now and then the sky turns red for 4 minutes. Drumsticks give <b>×2 XP</b> and your whole school swims <b>10% faster</b>!</span></div>
       </div>
       ${controlsHtml('')}

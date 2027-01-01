@@ -9,10 +9,10 @@
  *   - You are a Clownfish (stage 0). Food gives XP. A full XP bar earns an Evolution Spark.
  *   - Spend a Spark to EVOLVE (next animal, full heal) or MULTIPLY (add a copy of yourself).
  *     Evolving scatters your whole school of helpers — copies never carry over to a new form.
- *   - Hostile reef creatures wander in packs. Clownfish swarm and call their packmates;
- *     tougher species (spiky Pufferfish, stinging Jellyfish, lunging Barracuda, ambushing
- *     Stonefish and late-game Sharks) unlock as you evolve. When one spots you or an ally it
- *     chases and bites.
+ *   - Hostile reef creatures wander in packs from the very start of every run: spiky
+ *     Pufferfish, stinging Jellyfish, lunging Barracuda, ambushing Stonefish, frenzying
+ *     Sharks and swarming Clownfish all share the water even with a stage-0 Clownfish. When
+ *     one spots you or an ally it chases and bites.
  *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
  *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
  *   - Hiding places: 5 big seaweed patches, 4 large anemones, 4 small anemones. Each has a
@@ -432,11 +432,20 @@
   }
 
   function seedBots(g) {
-    const spec = R.HOSTILES[0]; // the opening reef is always clownfish water
+    // The opening reef is a cross-section of the whole hostile roster: guarantee one of
+    // every species, then spend the rest of the opening budget with the normal weighted roll.
     let remaining = R.BOT.initial;
+    for (const spec of R.HOSTILES) {
+      if (remaining <= 0) break;
+      spawnPackAway(g, 1, 620, spec);
+      remaining--;
+    }
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
-      const size = Math.min(remaining, randInt(g, spec.min, spec.max));
+      const spec = pickHostileSpecies(g);
+      let room = remaining;
+      if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+      const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
       spawnPackAway(g, size, 620, spec);
       remaining -= size;
     }

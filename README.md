@@ -54,13 +54,14 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   **angelfish**, **butterflyfish**, **seahorses**, gentle **manta rays** and little pastel
   **jellyfish**, plus seabirds overhead. They are decoration only — they cannot hurt you, and
   you cannot eat or attack them.
-- **Wild reef hostiles** — dangerous creatures patrol in packs and new species unlock as you
-  evolve. **Clownfish** (from the start) are weak swarmers whose call alerts their packmates.
-  **Pufferfish** (stage 2+) are armored and prickle anything that bites them. **Jellyfish**
-  (stage 3+) drift slowly and fire a stinging area pulse. **Barracuda** (stage 5+) are fast and
-  periodically lunge. **Stonefish** (stage 6+) lie still in ambush, armored and hard-hitting.
-  **Sharks** (stage 8+) are rare elite hunters that frenzy when badly hurt. If any hostile sees
-  you or a copy it chases and bites; hiding, flying, islands and knockback still keep you safe.
+- **Wild reef hostiles** — the water is dangerous from the first splash: every hostile species
+  patrols the reef from stage 0, and the opening packs already include all of them. **Clownfish**
+  are weak swarmers whose call alerts their packmates. **Pufferfish** are armored and prickle
+  anything that bites them. **Jellyfish** drift slowly and fire a stinging area pulse.
+  **Barracuda** are fast and periodically lunge. **Stonefish** lie still in ambush, armored and
+  hard-hitting. **Sharks** are rare elite hunters that frenzy when badly hurt. If any hostile
+  sees you or a copy it chases and bites; hiding, flying, islands and knockback still keep you
+  safe.
 - **Drumsticks** — every defeated hostile drops a cartoon drumstick worth a big chunk of XP
   (base 12, scales with stage, ×2 during a Blood Moon). Tougher species drop more. Uneaten
   drumsticks vanish after 26 s.
@@ -212,7 +213,7 @@ All four images are captured from the built game itself: `npm run screenshots` r
 ## Balance snapshot
 
 `npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 52 s (range ~1:13–2:13), 0 invariant problems on the wider
-reef with the varied hostile roster active. Because evolving scatters helpers, the autopilot now
+the Sea Eagle, median win about 1 min 58 s (range ~1:26–2:21), 0 invariant problems on the wider
+reef with all six hostile species active from the opening splash. Because evolving scatters helpers, the autopilot now
 evolves first and only multiplies after reaching the final form. A careless or idle player is
 still overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".

@@ -214,9 +214,11 @@
   });
 
   /*
-   * Hostile reef creatures. Clownfish are the cheeky swarm that is always around; the
-   * others unlock as the player evolves and bring a distinct counter-play:
+   * Hostile reef creatures. The waters are dangerous from the very first splash: every
+   * species is present from stage 0, so a Clownfish can meet a Shark as easily as a
+   * Pufferfish. Each has a distinct counter-play:
    *   unlockStage  first player stage at which new spawns may include this species
+   *                (currently 0 for every species — the darkness has no gate)
    *   weight       relative chance when a new pack is rolled (only unlocked species count)
    *   min/max      pack size rolled for this species (clamped by the bot cap and maxAlive)
    *   maxAlive     optional global cap on simultaneously living members of the species
@@ -235,31 +237,31 @@
       xpBase: R.BOT.xpBase, xpPerStage: R.BOT.xpPerStage, alertRadius: R.BOT.alertRadius,
     }),
     Object.freeze({
-      key: 'pufferfish', name: 'Pufferfish', unlockStage: 1, weight: 6, min: 1, max: 2, maxAlive: 5,
+      key: 'pufferfish', name: 'Pufferfish', unlockStage: 0, weight: 6, min: 1, max: 2, maxAlive: 5,
       r: 20, speed: 112, hp: 38, dmg: 5, biteCd: 1.05, vision: 300,
       chaseMul: 1.22, wanderMul: 0.5, xpBase: 8, xpPerStage: 3,
       armor: 0.72, thorns: 0.5,
     }),
     Object.freeze({
-      key: 'jellyfish', name: 'Jellyfish', unlockStage: 2, weight: 5, min: 1, max: 2, maxAlive: 5,
+      key: 'jellyfish', name: 'Jellyfish', unlockStage: 0, weight: 5, min: 1, max: 2, maxAlive: 5,
       r: 23, speed: 84, hp: 30, dmg: 4, biteCd: 1.35, vision: 270,
       chaseMul: 1.3, wanderMul: 0.55, xpBase: 8, xpPerStage: 3,
       sting: Object.freeze({ every: 2.4, rangeMul: 2.1, mul: 1.25 }),
     }),
     Object.freeze({
-      key: 'barracuda', name: 'Barracuda', unlockStage: 4, weight: 5, min: 1, max: 2, maxAlive: 4,
+      key: 'barracuda', name: 'Barracuda', unlockStage: 0, weight: 5, min: 1, max: 2, maxAlive: 4,
       r: 27, speed: 226, hp: 42, dmg: 7, biteCd: 0.72, vision: 470,
       chaseMul: 1.12, wanderMul: 0.55, xpBase: 12, xpPerStage: 4,
       lunge: Object.freeze({ every: 2.6, time: 0.38, speedMul: 1.55, range: 300 }),
     }),
     Object.freeze({
-      key: 'stonefish', name: 'Stonefish', unlockStage: 5, weight: 4, min: 1, max: 1, maxAlive: 3,
+      key: 'stonefish', name: 'Stonefish', unlockStage: 0, weight: 4, min: 1, max: 1, maxAlive: 3,
       r: 30, speed: 96, hp: 78, dmg: 11, biteCd: 1.0, vision: 250,
       chaseMul: 1.28, wanderMul: 0, xpBase: 18, xpPerStage: 5,
       armor: 0.62, ambush: true,
     }),
     Object.freeze({
-      key: 'shark', name: 'Shark', unlockStage: 7, weight: 4, min: 1, max: 1, maxAlive: 2,
+      key: 'shark', name: 'Shark', unlockStage: 0, weight: 4, min: 1, max: 1, maxAlive: 2,
       r: 37, speed: 204, hp: 128, dmg: 14, biteCd: 0.82, vision: 540,
       chaseMul: 1.12, wanderMul: 0.6, xpBase: 30, xpPerStage: 7,
       armor: 0.9, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.35 }),

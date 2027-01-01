@@ -58,8 +58,10 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   player is hidden).
 - **Stages:** `STAGES[0]` is Clownfish. Hostiles keep `b.stage === 0` but carry a `species` key
   from `R.HOSTILES` with their own `r/hp/dmg/speed/vision/xp`; never assume every bot is a
-  Clownfish or uses `BOT.hp/dmg`. Hostile species unlock by `unlockStage`, are rolled by
-  `pickHostileSpecies`, and respect per-species `maxAlive` caps. `STAGES[12]` (Sea Eagle) is the
+  Clownfish or uses `BOT.hp/dmg`. Every hostile species has `unlockStage: 0` and is loose from
+  the opening splash; `pickHostileSpecies` still gates by `unlockStage` (for a future late-game
+  horror) and per-species `maxAlive` caps, and `seedBots` guarantees one opening pack of every
+  species before spending the rest of `BOT.initial` on a weighted roll. `STAGES[12]` (Sea Eagle) is the
   final evolution; reaching it sets `won`, `victoryTime` and emits `victory` once.
   `xpMax === XP_PER_SPARK[stage]` and `0 <= xp < xpMax` (full bars convert to sparks
   immediately). `XP_PER_SPARK.length` must equal `STAGES.length`.
@@ -83,10 +85,12 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   sky seabirds) is **renderer-only decoration** built in `render.js` `buildDecor()` from the seed,
   culled by the view and scattered away from the player's school. It must never enter engine state
   or affect gameplay; `state().ambient` only exposes counts for the e2e guard. Only `g.bots`
-  (built from `R.HOSTILES`) are hostile creatures. Pack spawns aim for a ring roughly one screen
-  from the player so the wider world does not strand hostiles in far corners; newly unlocked
-  species get a temporary weight spotlight. Anatomical note: the player's *Jellyfish/Stonefish*
-  stages are different from the hostile species with the same art key.
+  (built from `R.HOSTILES`) are hostile creatures. The opening reef is seeded with all six
+  hostile species around the player. Pack spawns aim for a ring roughly one screen from the
+  player so the wider world does not strand hostiles in far corners; if a species ever uses a
+  nonzero `unlockStage`, it gets a temporary weight spotlight for two stages. Anatomical note:
+  the player's *Jellyfish/Stonefish* stages are different from the hostile species with the
+  same art key.
 - **Food:** water food lives below `WATER.top` and never inside an island; Sky Motes live in the
   sky band and only feed airborne flyers; meat only drops from defeated hostiles (max `MEAT.max`,
   ttl `MEAT.ttl`, never spawned by the refiller); fruit belongs to island plants and only feeds
@@ -176,7 +180,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding /
   off an island, exact drowning death, per-entity land/sky reachability, no posthumous thorns,
   Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, hostile
-  roster/unlock/caps/behaviours (Puffer thorns, Jellyfish sting, Barracuda lunge, Stonefish
+  roster/opening-pool/caps/behaviours (Puffer thorns, Jellyfish sting, Barracuda lunge, Stonefish
   ambush, Shark frenzy), autopilot smoke run.
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
