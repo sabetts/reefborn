@@ -13,8 +13,8 @@ game.
 | `probe.mjs` | Run one seeded game and print a timeline (stage, HP, XP, sparks, school, bots, oxygen, flags), notable events (evolves, clones, hides, boosts, statuses, Blood Moon...) and any invariant problems. Exits 1 when the run is unfinished or a problem is found. `--json` is deterministic. |
 | `screenshots.mjs` | Regenerate the README images in `docs/screenshots/` from `dist/index.html` with Playwright Chromium and fixed-seed staged scenes (`start`, `reef` — staged dynamically between a kelp patch and an island on the wide reef, `blood-moon`, `mobile`). `--only <scene>`, `--out <dir>`. |
 | `lib/load-engine.mjs` | Import the engine IIFEs into Node; exports `Engine`, `R`/`Reefborn`, config tables, `hashState()` (cyrb53 of all gameplay state) and `drainEvents()`. |
-| `lib/bot.mjs` | Deterministic autopilot (`reefbot-1`): spends sparks by plan, eats the best food (and island fruit as a land-walker), boosts in range, kites and hides to recover, ambushes with a Boost when cornered, and manages oxygen by surfacing / flying in the sky. Only uses legal inputs and `Engine.evolve/multiply/boost`. |
-| `lib/sanity.mjs` | `checkGame(game)` — gameplay invariant list (bounds, stages, hides & size rules, islands/plants/fruit, air/oxygen, status timers, food placement, Blood Moon timers, ...). Empty array = healthy. |
+| `lib/bot.mjs` | Deterministic autopilot (`reefbot-1`): evolves first (evolving scatters helpers), then multiplies up to the plan's `cloneTarget` at max stage; eats the best food (and island fruit as a land-walker), boosts in range, kites and hides to recover, ambushes with a Boost when cornered, and manages oxygen by surfacing / flying in the sky. Only uses legal inputs and `Engine.evolve/multiply/boost`. |
+| `lib/sanity.mjs` | `checkGame(game)` — gameplay invariant list (bounds, stages, hides & size rules, islands/plants/fruit, air/oxygen, hostile species/stats/caps & timers, status timers, food placement, Blood Moon timers, ...). Empty array = healthy. |
 
 ## Quick diagnostics
 
@@ -36,8 +36,8 @@ node tools/screenshots.mjs --only reef --out /tmp/reef-shots
 ```
 --games N          number of games (default 12, max 200)
 --seed PREFIX      seeds PREFIX-0 .. PREFIX-(N-1) (default "sim")
---plan NAME        evolve-first (0 copies before evolving) | balanced (2) | school-first (4) | full-school (8)
---clone-target N   override: copies to build before each evolution (0..8)
+--plan NAME        evolve-first (0 copies) | balanced (2) | school-first (4) | full-school (8)
+--clone-target N   override: copies to build after reaching the final stage (0..8); helpers scatter on every evolve
 --max-time SEC     give up on a game after this many seconds (default 600)
 --no-hides         autopilot never hides or ambushes
 --no-boost         autopilot never boosts
@@ -51,6 +51,7 @@ node tools/screenshots.mjs --only reef --out /tmp/reef-shots
 - A game is fully described by its `seed` plus the input/action stream; `hashState(game)` hashes
   every gameplay-relevant field (including RNG state, hides, islands, plants, fruit, statuses).
 - The browser debug hook (`?debug=1`, `window.__reefborn`) mirrors these tools: `state()` returns
-  a snapshot, `addXp/addSpark/evolve/multiply/boost/hurt/spawnBot/teleport/clearBots/dropMeat/
-  growFruit/startMoon/endMoon` drive scenarios, and `renderer`/`audio` are exposed for inspection.
+  a snapshot, `addXp/addSpark/evolve/multiply/boost/hurt/spawnBot/spawnHostile/teleport/clearBots/
+  dropMeat/growFruit/startMoon/endMoon` drive scenarios (spawn hooks accept an optional hostile
+  species key), and `renderer`/`audio` are exposed for inspection.
 - Screenshots from the Playwright run land in `test-results/screenshots/<project>-<name>.png`.

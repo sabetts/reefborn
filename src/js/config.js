@@ -40,16 +40,16 @@
   R.XP_STAGE_SCALE = 0.12; // food XP grows gently with stage
 
   /*
-   * Evolution ladder. Bots are always the first stage (Clownfish) and never evolve.
+   * Evolution ladder. Hostiles are separate creatures (see R.HOSTILES) and never evolve.
    *   reach / arc   bite range (× body radius + target radius) and cone half-angle (radians)
    *   thorns        bots that bite this stage take this much damage back
    *   cleave        explicit flag for the Orca's huge-arc bite (arc 2.0 rad ≈ 230° cone)
    *   armor         damage taken multiplier (Sea Turtle 0.65, Stonefish 0.8)
-   *   feast         fraction of max HP healed when this stage defeats a clownfish
+   *   feast         fraction of max HP healed when this stage defeats a hostile
    *   pulse         periodic area attack: { kind, every, mul, range }
    *   venom         poison: { biteDps, biteTime, touchDps, touchTime }
    *                 bites poison the victim; touchDps poisons bots that bite this stage
-   *   paralyze      { time }: bites / boosts / pulses stun clownfish for this many seconds
+   *   paralyze      { time }: bites / boosts / pulses stun hostiles for this many seconds
    *   breathes      needs air; `oxygen` is seconds of air before drowning while submerged
    *   canFly        may enter the sky band (y < WORLD.skyH) and is untouchable there
    *   pierce        Boost drives the tusk through an extended reach for bonus damage
@@ -84,7 +84,7 @@
       key: 'jellyfish',
       name: 'Jellyfish',
       power: 'Venom',
-      blurb: 'Venom: its stinging tentacles poison clownfish it bites, and any clownfish that bites it gets poisoned too.',
+      blurb: 'Venom: its stinging tentacles poison hostiles it bites, and any hostile that bites it gets poisoned too.',
       r: 25, speed: 196, hp: 112, dmg: 13, biteCd: 0.5, reach: 1.2, arc: 1.05,
       venom: Object.freeze({ biteDps: 4, biteTime: 4, touchDps: 2.5, touchTime: 3 }),
     }),
@@ -100,7 +100,7 @@
       key: 'stonefish',
       name: 'Stonefish',
       power: 'Poison Spines',
-      blurb: 'Poison Spines: tough and slow, with venomous bites — and any clownfish that bites it gets badly poisoned.',
+      blurb: 'Poison Spines: tough and slow, with venomous bites — and any hostile that bites it gets badly poisoned.',
       r: 31, speed: 172, hp: 196, dmg: 22, biteCd: 0.55, reach: 1.25, arc: 1.1,
       armor: 0.8,
       venom: Object.freeze({ biteDps: 3, biteTime: 4, touchDps: 6, touchTime: 5 }),
@@ -109,7 +109,7 @@
       key: 'shark',
       name: 'Shark',
       power: 'Feast',
-      blurb: 'Feast: heals 8% of its health every time it munches a clownfish.',
+      blurb: 'Feast: heals 8% of its health every time it munches a hostile.',
       r: 33, speed: 222, hp: 214, dmg: 27, biteCd: 0.44, reach: 1.22, arc: 1.05,
       feast: 0.08,
     }),
@@ -117,7 +117,7 @@
       key: 'eel',
       name: 'Electric Eel',
       power: 'Paralyze',
-      blurb: 'Paralyze: its bites stun clownfish and it zaps everything nearby with a shocking pulse, leaving them unable to move or bite.',
+      blurb: 'Paralyze: its bites stun hostiles and it zaps everything nearby with a shocking pulse, leaving them unable to move or bite.',
       r: 35, speed: 224, hp: 244, dmg: 29, biteCd: 0.46, reach: 1.45, arc: 1.1,
       paralyze: Object.freeze({ time: 1.5 }),
       pulse: Object.freeze({ kind: 'zap', every: 1.6, mul: 0.32, range: 2.2 }),
@@ -126,7 +126,7 @@
       key: 'orca',
       name: 'Orca',
       power: 'Cleave',
-      blurb: 'Cleave: its bite sweeps a huge arc — clownfish almost all the way around it get chomped at once.',
+      blurb: 'Cleave: its bite sweeps a huge arc — hostiles almost all the way around it get chomped at once.',
       r: 40, speed: 210, hp: 290, dmg: 34, biteCd: 0.47, reach: 1.3, arc: 2.0,
       cleave: true,
     }),
@@ -134,7 +134,7 @@
       key: 'narwhal',
       name: 'Narwhal',
       power: 'Pierce',
-      blurb: 'Pierce: its tusk skewers clownfish when it Boosts, dealing double Boost damage and sending them flying. Breathes air — surface at the top of the water before your oxygen runs out.',
+      blurb: 'Pierce: its tusk skewers hostiles when it Boosts, dealing double Boost damage and sending them flying. Breathes air — surface at the top of the water before your oxygen runs out.',
       r: 42, speed: 226, hp: 336, dmg: 37, biteCd: 0.46, reach: 1.32, arc: 1.25,
       breathes: true, oxygen: 22, pierce: true,
     }),
@@ -142,7 +142,7 @@
       key: 'beluga',
       name: 'Beluga',
       power: 'Echo',
-      blurb: 'Echo: sonar pulses sting nearby clownfish. Breathes air — surface at the top of the water before your oxygen runs out.',
+      blurb: 'Echo: sonar pulses sting nearby hostiles. Breathes air — surface at the top of the water before your oxygen runs out.',
       r: 44, speed: 216, hp: 384, dmg: 41, biteCd: 0.48, reach: 1.34, arc: 1.15,
       breathes: true, oxygen: 24,
       pulse: Object.freeze({ kind: 'echo', every: 1.1, mul: 0.3, range: 2.3 }),
@@ -159,7 +159,7 @@
       key: 'seaeagle',
       name: 'Sea Eagle',
       power: 'Dive',
-      blurb: 'Dive: bites deal 75% more damage while swooping downward, and its Gale buffets nearby clownfish. Soars in the sky, breathes air and holds its breath underwater.',
+      blurb: 'Dive: bites deal 75% more damage while swooping downward, and its Gale buffets nearby hostiles. Soars in the sky, breathes air and holds its breath underwater.',
       r: 52, speed: 228, hp: 486, dmg: 50, biteCd: 0.44, reach: 1.42, arc: 1.2,
       breathes: true, oxygen: 26, canFly: true, walks: true, dive: true, diveMul: 1.75,
       pulse: Object.freeze({ kind: 'gale', every: 1.0, mul: 0.34, range: 2.35 }),
@@ -174,7 +174,7 @@
     warnFrac: 0.25, // low-oxygen warning threshold
   });
 
-  // Copies of yourself are slightly less sturdy than the original.
+  // Copies of yourself are slightly less sturdy than the original. Evolving scatters them all.
   R.ALLY = Object.freeze({
     hpMul: 0.7,
     dmgMul: 0.78,
@@ -182,7 +182,8 @@
     healOnClone: 0.15,
   });
 
-  // Bots: always Clownfish, always the weak first stage. Danger comes from numbers.
+  // Shared hostile tuning. R.BOT doubles as the Clownfish template so existing balance
+  // numbers stay in one place; individual hostile species live in R.HOSTILES below.
   R.BOT = Object.freeze({
     r: 15,
     speed: 172,
@@ -212,7 +213,60 @@
     spawnMinDist: 760,
   });
 
-  // Status effects applied to clownfish.
+  /*
+   * Hostile reef creatures. Clownfish are the cheeky swarm that is always around; the
+   * others unlock as the player evolves and bring a distinct counter-play:
+   *   unlockStage  first player stage at which new spawns may include this species
+   *   weight       relative chance when a new pack is rolled (only unlocked species count)
+   *   min/max      pack size rolled for this species (clamped by the bot cap and maxAlive)
+   *   maxAlive     optional global cap on simultaneously living members of the species
+   *   armor        incoming damage multiplier (Pufferfish .72, Stonefish .62, Shark .9)
+   *   thorns       fraction of melee damage reflected back at the attacker (Pufferfish)
+   *   sting        periodic area sting around the hostile { every, rangeMul, mul }
+   *   lunge        periodic speed burst while chasing { every, time, speedMul, range }
+   *   ambush       waits motionless while wandering and lunges when prey gets close
+   *   frenzy       speed boost when badly hurt { hpFrac, speedMul }
+   */
+  R.HOSTILES = Object.freeze([
+    Object.freeze({
+      key: 'clownfish', name: 'Clownfish', unlockStage: 0, weight: 16, min: 3, max: 5,
+      r: R.BOT.r, speed: R.BOT.speed, hp: R.BOT.hp, dmg: R.BOT.dmg, biteCd: R.BOT.biteCd,
+      vision: R.BOT.vision, chaseMul: R.BOT.chaseSpeed, wanderMul: R.BOT.wanderSpeed,
+      xpBase: R.BOT.xpBase, xpPerStage: R.BOT.xpPerStage, alertRadius: R.BOT.alertRadius,
+    }),
+    Object.freeze({
+      key: 'pufferfish', name: 'Pufferfish', unlockStage: 1, weight: 6, min: 1, max: 2, maxAlive: 5,
+      r: 20, speed: 112, hp: 38, dmg: 5, biteCd: 1.05, vision: 300,
+      chaseMul: 1.22, wanderMul: 0.5, xpBase: 8, xpPerStage: 3,
+      armor: 0.72, thorns: 0.5,
+    }),
+    Object.freeze({
+      key: 'jellyfish', name: 'Jellyfish', unlockStage: 2, weight: 5, min: 1, max: 2, maxAlive: 5,
+      r: 23, speed: 84, hp: 30, dmg: 4, biteCd: 1.35, vision: 270,
+      chaseMul: 1.3, wanderMul: 0.55, xpBase: 8, xpPerStage: 3,
+      sting: Object.freeze({ every: 2.4, rangeMul: 2.1, mul: 1.25 }),
+    }),
+    Object.freeze({
+      key: 'barracuda', name: 'Barracuda', unlockStage: 4, weight: 5, min: 1, max: 2, maxAlive: 4,
+      r: 27, speed: 226, hp: 42, dmg: 7, biteCd: 0.72, vision: 470,
+      chaseMul: 1.12, wanderMul: 0.55, xpBase: 12, xpPerStage: 4,
+      lunge: Object.freeze({ every: 2.6, time: 0.38, speedMul: 1.55, range: 300 }),
+    }),
+    Object.freeze({
+      key: 'stonefish', name: 'Stonefish', unlockStage: 5, weight: 4, min: 1, max: 1, maxAlive: 3,
+      r: 30, speed: 96, hp: 78, dmg: 11, biteCd: 1.0, vision: 250,
+      chaseMul: 1.28, wanderMul: 0, xpBase: 18, xpPerStage: 5,
+      armor: 0.62, ambush: true,
+    }),
+    Object.freeze({
+      key: 'shark', name: 'Shark', unlockStage: 7, weight: 4, min: 1, max: 1, maxAlive: 2,
+      r: 37, speed: 204, hp: 128, dmg: 14, biteCd: 0.82, vision: 540,
+      chaseMul: 1.12, wanderMul: 0.6, xpBase: 30, xpPerStage: 7,
+      armor: 0.9, frenzy: Object.freeze({ hpFrac: 0.5, speedMul: 1.35 }),
+    }),
+  ]);
+
+  // Status effects applied to hostiles.
   R.STATUS = Object.freeze({
     poisonTick: 2, // poison damage is dealt in chunks of this much (one floating number per chunk)
     stunMax: 3, // sanity bound for stacked paralysis
@@ -225,7 +279,7 @@
       Object.freeze({ key: 'golden', name: 'Golden Roe', xp: 8, r: 11, weight: 6, color: '#ffe45c', glow: '#ffab00' }),
       // Sky Motes only appear in the sky band and can only be eaten while flying.
       Object.freeze({ key: 'mote', name: 'Sky Mote', xp: 5, r: 8.5, weight: 0, color: '#d4fbff', glow: '#38c8ff', air: true }),
-      // Cartoon drumsticks drop from defeated wild clownfish; never spawned by the food refiller.
+      // Cartoon drumsticks drop from defeated hostiles; never spawned by the food refiller.
       Object.freeze({ key: 'meat', name: 'Drumstick Snack', xp: 12, r: 12, weight: 0, color: '#ff927e', glow: '#ff5f6d' }),
     ]),
     targets: Object.freeze({ plankton: 600, roe: 190, golden: 50, mote: 92 }),
@@ -236,7 +290,7 @@
     minSpawnDist: 150,
   });
 
-  // Tuning for the cartoon drumsticks dropped by defeated clownfish.
+  // Tuning for the cartoon drumsticks dropped by defeated hostiles.
   R.MEAT = Object.freeze({
     xp: 12, // base XP (scales with stage and ally share like other food)
     ttl: 26, // seconds before an uneaten drumstick vanishes
@@ -263,7 +317,7 @@
   });
 
   // Islands: sandy land with two trees and one bush. Only stages with walks: true
-  // (Sea Turtle, Sea Eagle) can climb onto land; swimmers and clownfish bump into the
+  // (Sea Turtle, Sea Eagle) can climb onto land; swimmers and hostiles bump into the
   // shore. Each tree/bush grows one fruit every 5 seconds (when it has none), and half
   // of the fruit falls to the ground.
   R.ISLAND = Object.freeze({
@@ -307,7 +361,7 @@
   });
 
   // Blood Moon: a recurring event. While it glows, the sky turns red, drumsticks from
-  // defeated clownfish are worth 2× XP and the whole school swims 10% faster. Lasts
+  // dropped by defeated hostiles are worth 2× XP and the whole school swims 10% faster. Lasts
   // 4 minutes; the first one arrives within the first minute or so, later ones return
   // after a short break.
   R.MOON = Object.freeze({
@@ -325,6 +379,11 @@
 
   R.getStage = function (index) {
     return R.STAGES[Math.max(0, Math.min(R.STAGES.length - 1, index | 0))];
+  };
+  /** Look up a hostile species template by key (falls back to Clownfish). */
+  R.hostileByKey = function (key) {
+    for (const h of R.HOSTILES) if (h.key === key) return h;
+    return R.HOSTILES[0];
   };
   R.allyMaxHp = function (st) {
     return Math.max(1, Math.round(st.hp * R.ALLY.hpMul));

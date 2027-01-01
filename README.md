@@ -6,10 +6,11 @@
 
 A bright, cartoonish evolution-survival game that ships as **one dependency-free HTML file** —
 `dist/index.html` — and plays on desktop and mobile. Explore a wide **4800×2400** cartoon reef
-full of harmless sea life, starting as the weakest animal in the sea, a little **Clownfish**.
-Munch snacks, spend Evolution Sparks to **Evolve** into the next animal (each with its own
-ability) or **Multiply** to grow a school of copies, and climb all twelve evolutions to the
-**Sea Eagle**, apex of sky and sea.
+full of harmless sea life and varied hostile predators, starting as the weakest animal in the
+sea, a little **Clownfish**. Munch snacks, spend Evolution Sparks to **Evolve** into the next
+animal (each with its own ability) or **Multiply** to grow a school of copies, and climb all
+twelve evolutions to the **Sea Eagle**, apex of sky and sea. Evolving scatters your copies, so
+you rebuild your helpers after each new form.
 
 ```
 Clownfish → Pufferfish → Sea Turtle → Jellyfish → Barracuda → Stonefish → Shark
@@ -43,25 +44,31 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   the sky band. Eating fills the XP bar; every full bar earns a **✦ Evolution Spark** (overflow
   rolls into the next bar, and sparks bank up).
 - **Evolve or Multiply** — spend a spark on **Evolve** (next animal, full heal, new ability and
-  bigger stats) or **Multiply** (a copy of your current animal that follows in formation, eats,
-  fights, and evolves with you; up to 8 copies = a school of 9). Copies are a little less tough
-  and get a reduced share of food XP.
+  bigger stats) or **Multiply** (a copy of your current animal that follows in formation, eats
+  and fights; up to 8 copies = a school of 9). Copies are a little less tough and get a reduced
+  share of food XP. **Evolving into a new form dismisses your whole army of helpers**, so copies
+  never carry over — Multiply again to rebuild your school.
 - **A living wide reef** — the playfield is twice as wide as it is tall (4800×2400), with
   4 fruit islands and 13 hiding spots spread across it. Harmless reef animals swim around for
   company and scatter out of your way: schooling **sardines**, **blue tangs**, **yellow tangs**,
   **angelfish**, **butterflyfish**, **seahorses**, gentle **manta rays** and little pastel
   **jellyfish**, plus seabirds overhead. They are decoration only — they cannot hurt you, and
   you cannot eat or attack them.
-- **Wild clownfish** — the bots are *always* Clownfish, the weakest first stage, and stay that
-  way. They wander in packs; if one sees you (or a copy) it calls its packmates and they chase
-  and bite. More packs arrive as you grow, but they never get individually stronger.
-- **Drumsticks** — every defeated clownfish drops a cartoon drumstick worth a big chunk of XP
-  (base 12, scales with stage, ×2 during a Blood Moon). Uneaten drumsticks vanish after 26 s.
+- **Wild reef hostiles** — dangerous creatures patrol in packs and new species unlock as you
+  evolve. **Clownfish** (from the start) are weak swarmers whose call alerts their packmates.
+  **Pufferfish** (stage 2+) are armored and prickle anything that bites them. **Jellyfish**
+  (stage 3+) drift slowly and fire a stinging area pulse. **Barracuda** (stage 5+) are fast and
+  periodically lunge. **Stonefish** (stage 6+) lie still in ambush, armored and hard-hitting.
+  **Sharks** (stage 8+) are rare elite hunters that frenzy when badly hurt. If any hostile sees
+  you or a copy it chases and bites; hiding, flying, islands and knockback still keep you safe.
+- **Drumsticks** — every defeated hostile drops a cartoon drumstick worth a big chunk of XP
+  (base 12, scales with stage, ×2 during a Blood Moon). Tougher species drop more. Uneaten
+  drumsticks vanish after 26 s.
 - **Boost** — a short dash with a wide chomp on a 3.2 s cooldown: 1.5× bite damage, or 2×
   ("AMBUSH!") when used to break cover from a hiding spot. While flying or resting on an island
   it is only a dash.
 - **Hiding places** — 5 big seaweed patches, 4 large anemones and 4 small anemones. Inside one
-  you are hidden: clownfish cannot see or bite you, and you will not auto-attack. **Each spot has
+  you are hidden: hostiles cannot see or bite you, and you will not auto-attack. **Each spot has
   a maximum creature size:** large animals only fit in the big seaweed patches, and the Sea
   Eagle is too big to hide anywhere. The ring turns dull when you are too big. Boosting out of
   hiding is an ambush strike and makes you unhidden; that spot will not hide you again until
@@ -71,20 +78,20 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
   Beluga, Flying Fish, Sea Eagle) have an oxygen bar: it drains underwater and refills in the
   sky, at the water's surface or on land. At zero oxygen you start taking drowning damage until
   you reach air (which ends the run as "out of air"). **Flying Fish and Sea Eagle** can fly in
-  the sky band, where clownfish cannot reach them, and eat Sky Motes; they hold their breath
+  the sky band, where hostiles cannot reach them, and eat Sky Motes; they hold their breath
   when they dive. **Narwhal and Beluga** stay in the water and must surface to breathe.
 - **Islands & fruit** — four sandy islands sit in the reef, each with **two trees and one bush**.
   Every plant grows one fruit every 5 seconds (if it has none), and about half the fruit falls
   to the ground. Fruit is worth good XP. **Only land-walkers** (Sea Turtle and Sea Eagle) can
-  climb onto an island — swimmers and clownfish bump into the shore, and only land-walkers on
-  the island can eat its fruit. Clownfish cannot reach or bite a land-walker while it is ashore.
+  climb onto an island — swimmers and hostiles bump into the shore, and only land-walkers on
+  the island can eat its fruit. Hostiles cannot reach or bite a land-walker while it is ashore.
 - **Blood Moon** — a recurring event: the first starts 50–80 s into a run, lasts **4 minutes**,
   and returns after a 45–85 s break. While it glows, the **sky turns red**, drumsticks give
   **×2 XP**, and the whole school swims **10% faster**.
-- **Poison & paralysis** — clownfish are the only enemies, but your animals can inflict status
-  effects on them: **poisoned** clownfish take damage over time (green bubbles) and can be
-  defeated by it; **paralyzed** clownfish freeze, cannot move or bite, and show dancing sparks.
-- **Toughness of spirit, not gore** — everyone is a cartoon. Defeated clownfish poof into
+- **Poison & paralysis** — your animals can inflict status effects on hostiles: **poisoned**
+  creatures take damage over time (green bubbles) and can be defeated by it; **paralyzed**
+  creatures freeze, cannot move or bite, and show dancing sparks.
+- **Toughness of spirit, not gore** — everyone is a cartoon. Defeated hostiles poof into
   bubbles and drop a silly drumstick; losing shows "Tuckered Out!" and a friendly tip.
 
 ### The evolution ladder & abilities
@@ -96,12 +103,12 @@ Every animal has an ability that fits how it lives. Stats are in `src/js/config.
 | 1 | Clownfish | **Anemone Home** | Swims faster and slowly heals while hidden in an anemone cove (not seaweed). |
 | 2 | Pufferfish | **Thorns** | Anything that bites it takes 80% of its bite damage right back. |
 | 3 | Sea Turtle | **Shell** | Takes 35% less damage; **can walk onto islands** and eat fruit. |
-| 4 | Jellyfish | **Venom** | Its bites poison clownfish (4 dmg/s for 4 s); any clownfish that bites it gets poisoned too (2.5 dmg/s for 3 s). |
+| 4 | Jellyfish | **Venom** | Its bites poison hostiles (4 dmg/s for 4 s); any hostile that bites it gets poisoned too (2.5 dmg/s for 3 s). |
 | 5 | Barracuda | **Swift** | Fastest swimmer; its Boost recharges 40% faster (1.9 s). |
 | 6 | Stonefish | **Poison Spines** | Tough hide (20% less damage) and venomous: biting it badly poisons the biter (6 dmg/s for 5 s); its own bites poison too. |
-| 7 | Shark | **Feast** | Heals 8% of max HP every time it defeats a clownfish. |
+| 7 | Shark | **Feast** | Heals 8% of max HP every time it defeats a hostile. |
 | 8 | Electric Eel | **Paralyze** | Bites stun for 1.5 s, and a shocking pulse zaps and stuns everything nearby every 1.6 s. |
-| 9 | Orca | **Cleave** | Its bite sweeps a huge 230° arc — flanking and lurking clownfish get chomped along with the one in front. |
+| 9 | Orca | **Cleave** | Its bite sweeps a huge 230° arc — flanking and lurking hostiles get chomped along with the one in front. |
 | 10 | Narwhal | **Pierce** | Breathes air (surface!). Its Boost tusk skewers much further for double Boost damage and extra knockback ("PIERCE!"). |
 | 11 | Beluga | **Echo** | Breathes air (surface!). Sonar pulses damage everything nearby every 1.1 s. |
 | 12 | Flying Fish | **Flight** | Breathes air. Flies in the sky band (unreachable there), glides 25% faster in the air, eats Sky Motes. |
@@ -114,7 +121,7 @@ src/
   index.template.html   markup, meta/CSP, inline favicon
   styles.css            cartoon HUD, overlays and responsive layout (no external fonts)
   js/
-    config.js           all tuning: stages, abilities, bot, food, oxygen, hide groups, islands, fruit, boost, moon
+    config.js           all tuning: stages, abilities, hostile species, food, oxygen, hide groups, islands, fruit, boost, moon
     rng.js              xmur3 seed hash + mulberry32 step
     engine.js           deterministic gameplay engine (no DOM/canvas/time) — the single source of truth
     audio.js            tiny WebAudio synth (no audio files)
@@ -162,10 +169,10 @@ npm run screenshots                                         # regenerate the REA
   `?debug=1` behave the same as locally).
 
 `npm run test:e2e` needs a Chromium build for Playwright (`npx playwright install chromium` once).
-It runs 13 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
+It runs 14 tests on three projects: desktop 1280×800, an iPhone-class 390×844 touch device and a
 small 360×640 touch phone. Playwright's web server serves `dist/index.html` on port 4173. Browser
 tests use the `?debug=1` hooks (`window.__reefborn`) and save screenshots under
-`test-results/screenshots/`. Unit suites: 47 engine tests, 9 build-guard tests, 10 tool tests.
+`test-results/screenshots/`. Unit suites: 51 engine tests, 9 build-guard tests, 10 tool tests.
 
 See [`AGENTS.md`](AGENTS.md) for the engine invariants, determinism rules and how to add content
 safely, and [`tools/README.md`](tools/README.md) for the CLI tools.
@@ -186,7 +193,7 @@ All four images are captured from the built game itself: `npm run screenshots` r
 
 ## Technical notes
 
-- **One file, zero dependencies:** `dist/index.html` inlines all CSS and JS (about 300 KB), uses
+- **One file, zero dependencies:** `dist/index.html` inlines all CSS and JS (about 340 KB), uses
   no network, fonts, images or audio files, and carries a strict CSP (`default-src 'none'` with
   inline style/script only). Art is drawn with Canvas 2D paths; sounds are WebAudio oscillators.
 - **Deterministic core:** the engine is a pure state machine driven by `step(game, dt, input)`
@@ -199,13 +206,13 @@ All four images are captured from the built game itself: `npm run screenshots` r
   works fine when storage is unavailable).
 - **URL options:** `?seed=<text>` fixes the world seed; `?debug=1` exposes `window.__reefborn`
   (state snapshot, `addXp`, `addSpark`, `evolve`, `multiply`, `boost`, `hurt`, `spawnBot`,
-  `teleport`, `clearBots`, `setInvincible`, `spawnFoodAt`, `dropMeat`, `growFruit`, `startMoon`,
-  `endMoon`, `pause`, `resume`). None of this is present without `?debug=1`.
+  `spawnHostile`, `teleport`, `clearBots`, `setInvincible`, `spawnFoodAt`, `dropMeat`, `growFruit`,
+  `startMoon`, `endMoon`, `pause`, `resume`). None of this is present without `?debug=1`.
 
 ## Balance snapshot
 
 `npm run simulate -- --games 10 --seed sim --plan balanced` (reefbot-1): all seeded games reach
-the Sea Eagle, median win about 1 min 40 s (range ~1:13–1:59), 0 invariant problems on the wider
-reef. Plans `evolve-first`, `school-first` and `full-school` also win 10/10 (medians ~1:35–1:45).
-A careless or idle player is still overwhelmed by clownfish packs, and ignoring the oxygen bar
-ends a run as "out of air".
+the Sea Eagle, median win about 1 min 52 s (range ~1:13–2:13), 0 invariant problems on the wider
+reef with the varied hostile roster active. Because evolving scatters helpers, the autopilot now
+evolves first and only multiplies after reaching the final form. A careless or idle player is
+still overwhelmed by hostile packs, and ignoring the oxygen bar ends a run as "out of air".

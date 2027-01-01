@@ -257,7 +257,8 @@ test('probe CLI: --help, deterministic full-run report with events and timeline'
   const notes = res.events.map((e) => e.note).join('\n');
   assert.match(notes, /evolve -> Sea Eagle/);
   assert.match(notes, /BLOOD MOON starts/);
-  assert.match(notes, /clone/);
+  assert.match(notes, /Barracuda defeated/, 'probe reports varied hostile species');
+  assert.match(notes, /Jellyfish defeated/);
   const txt = await runCli(PROBE, ['--seed', 'tool-0', '--every', '40']);
   assert.equal(txt.code, 0, txt.stderr);
   assert.match(txt.stdout, /Reefborn probe/);

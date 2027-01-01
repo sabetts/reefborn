@@ -15,6 +15,7 @@
   const STAGE_ZOOM = [1, 0.965, 0.93, 0.9, 0.875, 0.85, 0.825, 0.8, 0.78, 0.76, 0.74, 0.72, 0.7];
   const STAGE_COLORS = ['#ffb347', '#ffd76a', '#6fe0a8', '#ff9ad5', '#8fd8ff', '#e0b87a', '#c3d8ef', '#ffe66d', '#f4f8ff', '#9fd8ff', '#e3f4ff', '#6fc4ff', '#ffd27a'];
   const FOOD_COLORS = { plankton: '#7ef7c8', roe: '#ffb454', golden: '#ffe36e', mote: '#bfe9ff', meat: '#ff9a86', fruit: '#ff9a8a' };
+  const HOSTILE_COLORS = { clownfish: '#ff9a4d', pufferfish: '#ffd84d', jellyfish: '#ff9ad5', barracuda: '#82d0f5', stonefish: '#c9985b', shark: '#82b6e6' };
   const CORAL_COLORS = ['#ff6f9c', '#ff9a3d', '#b07cff', '#ffd23f', '#2fe0c0'];
   const STAR_COLORS = ['#ff7b7b', '#ffb02e', '#c07cff'];
   const SHELL_COLORS = ['#ffe9d6', '#ffd0e0', '#cfe9ff'];
@@ -1987,13 +1988,31 @@
           break;
         }
         case 'botDied': {
-          addParticles(ev.x, ev.y, 14, '#ff9a4d', { speed: 135, life: 0.6, size: 3 });
+          const hcol = HOSTILE_COLORS[ev.species] || '#ff9a4d';
+          addParticles(ev.x, ev.y, 14, hcol, { speed: 135, life: 0.6, size: 3 });
           addParticles(ev.x, ev.y, 6, '#fff1d6', { speed: 82, life: 0.5, size: 2.4 });
           addBubbles(ev.x, ev.y, 5, 20);
           addRing(ev.x, ev.y, 8, 46, 'rgba(255,214,150,.7)', 0.35, 2.5);
           addText(ev.x, ev.y - 26, '+' + ev.xp + ' XP', '#ffe48a', { size: 13, life: 0.9, vy: -36 });
           if (ev.healed > 0) addText(ev.x, ev.y - 42, '+' + ev.healed, '#7dffb2', { size: 12, life: 0.8, vy: -30 });
           shake(ev.by === 'player' ? 3 : 1.5);
+          break;
+        }
+        case 'alliesLost': {
+          addRing(ev.x, ev.y, p.r * 0.8, p.r * 4.2, 'rgba(180,225,255,.75)', 0.55, 3);
+          addParticles(ev.x, ev.y, 18, '#9fe0ff', { speed: 150, life: 0.75, size: 2.8 });
+          addBubbles(ev.x, ev.y, 8, p.r * 1.2);
+          addText(ev.x, ev.y - p.r - 48, 'HELPERS SCATTER!', '#bfe8ff', { size: 15, life: 1.2, vy: -26 });
+          break;
+        }
+        case 'botSting': {
+          addRing(ev.x, ev.y, ev.r * 0.25, ev.r, 'rgba(255,150,230,.8)', 0.4, 3.5);
+          addParticles(ev.x, ev.y, 8, '#ff9ad8', { speed: 110, life: 0.45, size: 2.4 });
+          break;
+        }
+        case 'lunge': {
+          addRing(ev.x, ev.y, 5, 30, 'rgba(255,140,120,.75)', 0.3, 2.5);
+          addParticles(ev.x, ev.y, 5, '#ff9c82', { speed: 90, life: 0.35, size: 2.2 });
           break;
         }
         case 'bite':
@@ -2881,6 +2900,7 @@
       const stg = R.STAGES[e.stage];
       const flash = clamp(e.hitFlash * 4.2, 0, 0.72);
       const isBot = kind === 'bot';
+      const fishKey = isBot ? (R.hostileByKey(e.species).key || 'clownfish') : stg.key;
       const chase = isBot && e.state === 'chase';
       const hiddenSchool = !isBot && game.player.hidden;
       const airborne = !isBot && R.isAirborne(e);
@@ -2919,7 +2939,7 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(e.facing);
-      drawFish(ctx, stg.key, e.r, { time, speed: Math.hypot(e.vx, e.vy), phase: e.phase, bot: isBot, flying: airborne });
+      drawFish(ctx, fishKey, e.r, { time, speed: Math.hypot(e.vx, e.vy), phase: e.phase, bot: isBot, hostile: isBot, flying: airborne });
       if (flash > 0.01) {
         ctx.globalAlpha = (hiddenSchool ? 0.68 : 1) * flash;
         ctx.fillStyle = '#ffffff';

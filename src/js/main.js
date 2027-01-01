@@ -211,13 +211,13 @@
       <div class="path" aria-label="Evolution path from Clownfish to Sea Eagle">${path}</div>
       <div class="btn-row quick-start"><button class="btn" type="button" data-action="start">Dive in!</button></div>
       <div class="rules">
-        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by clownfish!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
-        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
-        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks, help with clownfish — and evolve with you.</span></div>
+        <div class="rule"><span class="rule-ico green">${ICON.food}</span><span><b>Munch</b> glowing food (and drumsticks dropped by defeated hostiles!) to fill your XP bar. Every full bar earns a <b>✦ Spark</b>.</span></div>
+        <div class="rule"><span class="rule-ico">${ICON.evolve}</span><span><b>Evolve</b> with a Spark to become the next animal — full heal! Evolving scatters your copies, so Multiply again afterwards. Every animal has its own ability: thorns, poison, paralysis, pierce, echo, dive and more!</span></div>
+        <div class="rule"><span class="rule-ico amber">${ICON.multiply}</span><span><b>Multiply</b> with a Spark to add a copy of yourself. Copies follow you, eat snacks and fight beside you — until you evolve into a new form.</span></div>
         <div class="rule"><span class="rule-ico purple">${ICON.hide}</span><span><b>Hide</b> in glowing anemones and big seaweed patches: nobody can see or bump you, and you will not bite either. Bigger animals fit in fewer spots — and the Sea Eagle fits nowhere! Press <b>Boost</b> to pop out with a surprise chomp.</span></div>
         <div class="rule"><span class="rule-ico sky">${ICON.air}</span><span><b>Breathe!</b> Narwhals and Belugas must surface for air. Flying Fish and Sea Eagles soar in the sky band at the top — and hold their breath when they dive. Watch your <b>oxygen</b> bar!</span></div>
         <div class="rule"><span class="rule-ico green">${ICON.tree}</span><span><b>Islands</b> are for land-walkers only (Sea Turtle and Sea Eagle). Their two trees and bush grow one fruit every 5 seconds — some falls to the ground for a snack!</span></div>
-        <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild clownfish</b> are always the weakest first stage, but they swim in packs. If one spots you, it calls its friends over!</span></div>
+        <div class="rule"><span class="rule-ico red">${ICON.bots}</span><span><b>Wild reef hostiles</b> grow with you: clownfish packs, spiky pufferfish, stinging jellyfish, lunging barracuda, ambushing stonefish and elite sharks!</span></div>
         <div class="rule rule-wide"><span class="rule-ico moon">${ICON.moon}</span><span><b>Blood Moon:</b> now and then the sky turns red for 4 minutes. Drumsticks give <b>×2 XP</b> and your whole school swims <b>10% faster</b>!</span></div>
       </div>
       ${controlsHtml('')}
@@ -245,7 +245,7 @@
       ['Final form', STAGES[g.stage].name],
       ['Sparks earned', String(g.sparksEarned)],
       ['Snacks munched', String(g.foodEaten)],
-      ['Clownfish outswum', String(g.botKills)],
+      ['Hostiles outswum', String(g.botKills)],
       ['School size', (g.allies.length + 1) + ' fish'],
     ];
     return '<div class="stats">' + items.map((it) => `<div class="stat"><div class="stat-value">${esc(it[1])}</div><div class="stat-label">${esc(it[0])}</div></div>`).join('') + '</div>';
@@ -274,7 +274,7 @@
     if (g.overReason === 'out-of-air') {
       copy = `You stayed underwater a little too long as a <b>${esc(st.name)}</b>! Pop up to the surface or the sky to refill your oxygen next time.`;
     } else {
-      copy = `Whew! A pack of wild clownfish tuckered you out while you were a <b>${esc(st.name)}</b>. Shake it off and try again!`;
+      copy = `Whew! A gang of wild reef hostiles tuckered you out while you were a <b>${esc(st.name)}</b>. Shake it off and try again!`;
     }
     return `
       <div class="kicker">Game over</div>
@@ -381,7 +381,7 @@
   function deny(reason) {
     let msg = 'Not yet!';
     if (reason === 'no-spark') msg = 'Need a ✦ Spark — munch snacks to fill your XP bar!';
-    else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Try Evolve!`;
+    else if (reason === 'school-full') msg = `School full — ${MAX_SCHOOL} copies is the limit. Keep swimming!`;
     else if (reason === 'max-stage') msg = "You're already the Apex of the reef — Multiply instead!";
     else if (reason === 'cooldown') msg = 'Boost is still recharging — one more second!';
     toast(msg, 1800, 'warn');
@@ -449,6 +449,8 @@
       case 'botDied': return 'kill';
       case 'hurt': return 'hurt';
       case 'allyDied': return 'allyDown';
+      case 'alliesLost': return 'allyDown';
+      case 'botSting': return 'poison';
       case 'pulse': return ev.kind === 'echo' ? 'echo' : ev.kind === 'zap' ? 'zap' : 'gale';
       case 'poisoned': return 'poison';
       case 'stunned': return 'zap';
@@ -479,16 +481,17 @@
       case 'evolve': {
         const st = STAGES[ev.stage];
         let extra = '';
-        if (st.breathes) extra = st.canFly ? ' Soar in the sky band — and watch your air when you dive!' : ' You breathe air now: surface at the top before your air runs out!';
-        else if (st.walks && !app.landTipShown) extra = ' You can walk onto islands and munch their fruit!';
-        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes || st.walks ? 3600 : 2600, 'gold');
+        if (st.breathes) extra += st.canFly ? ' Soar in the sky band — and watch your air when you dive!' : ' You breathe air now: surface at the top before your air runs out!';
+        else if (st.walks && !app.landTipShown) extra += ' You can walk onto islands and munch their fruit!';
+        if (ev.lostAllies > 0) extra += ` Your ${ev.lostAllies} ${ev.lostAllies === 1 ? 'helper scatters' : 'helpers scatter'} — Multiply for new ones!`;
+        toast(`${st.name} unlocked — ${st.power}!${extra}`, st.breathes || st.walks || ev.lostAllies > 0 ? 3800 : 2600, 'gold');
         break;
       }
       case 'clone':
         toast(`A copy of you joins the school (${ev.count}/${MAX_SCHOOL})`, 1600);
         break;
       case 'hide':
-        toast('Hidden! Clownfish cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
+        toast('Hidden! Hostiles cannot see you. Press Boost for a surprise chomp!', 2400, 'mint');
         break;
       case 'moonStart':
         toast('Blood Moon! Drumsticks give ×2 XP and you swim 10% faster for 4:00!', 3600, 'moon');
@@ -667,7 +670,7 @@
     else if (airborne) boostSub = 'Air dash';
     else if (p.onLand) boostSub = 'Island hop';
     setText(els.boostSub, 'boostSub', boostSub);
-    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby clownfish');
+    setAttr(els.btnBoost, 'boostAria', 'aria-label', hidden && !cooling ? 'Boost out of hiding for a surprise chomp' : cooling ? 'Boost is recharging' : 'Boost: dash and chomp nearby hostiles');
   }
 
   function updateMuteUi() {
@@ -806,7 +809,7 @@
           islands: g.islands.map((i) => ({ id: i.id, x: Math.round(i.x), y: Math.round(i.y), r: i.r })),
           plants: g.plants.map((pl) => ({ id: pl.id, islandId: pl.islandId, kind: pl.kind, x: Math.round(pl.x), y: Math.round(pl.y) })),
           fruitsDetail: g.fruits.map((f) => ({ id: f.id, plantId: f.plantId, islandId: f.islandId, state: f.state, x: Math.round(f.x), y: Math.round(f.y), t: f.t })),
-          botsDetail: g.bots.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, targetId: b.targetId, alertT: b.alertT })),
+          botsDetail: g.bots.map((b) => ({ id: b.id, species: b.species, name: R.hostileByKey(b.species).name, x: Math.round(b.x), y: Math.round(b.y), state: b.state, hp: b.hp, maxHp: b.maxHp, r: b.r, targetId: b.targetId, alertT: b.alertT })),
           alliesDetail: g.allies.map((a) => ({ id: a.id, x: Math.round(a.x), y: Math.round(a.y), hp: a.hp, maxHp: a.maxHp, stage: a.stage })),
           best: app.best, muted: audio.isMuted(), accumulator: app.accumulator,
           foodEaten: g.foodEaten, botKills: g.botKills, clonesMade: g.clonesMade, evolves: g.evolves, alliesLost: g.alliesLost, totalXp: g.totalXp,
@@ -820,8 +823,9 @@
       multiply() { return doMultiply() ? app.game.allies.length : -1; },
       boost() { return doBoost(); },
       hurt(n) { Engine.debug.hurtPlayer(app.game, n); drainEvents(); if (app.game.status === 'over' && app.screen === 'playing') onGameOver(); updateHud(true); return app.game.player.hp; },
-      spawnBot(dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy); },
-      spawnBotAt(x, y) { return Engine.debug.spawnBot(app.game, x, y); },
+      spawnBot(dx, dy, species) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy, species); },
+      spawnBotAt(x, y, wanderAngle, species) { return Engine.debug.spawnBot(app.game, x, y, wanderAngle, species); },
+      spawnHostile(species, dx, dy) { return Engine.debug.spawnBotNearPlayer(app.game, dx === undefined ? 220 : dx, dy === undefined ? 0 : dy, species); },
       growFruit(plantIndex) { const id = Engine.debug.growFruit(app.game, plantIndex === undefined ? 0 : plantIndex); drainEvents(); return id; },
       startMoon() {
         const g = app.game;

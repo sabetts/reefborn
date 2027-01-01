@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  R, Engine, STAGES, MAX_STAGE, MAX_SCHOOL, XP_PER_SPARK, BOT, FOOD, HIDE, BOOST, OXYGEN, WATER, MEAT, MOON,
+  R, Engine, STAGES, MAX_STAGE, MAX_SCHOOL, XP_PER_SPARK, BOT, HOSTILES, FOOD, HIDE, BOOST, OXYGEN, WATER, MEAT, MOON,
   FIXED_DT, hashState,
 } from '../../tools/lib/load-engine.mjs';
 import { checkGame } from '../../tools/lib/sanity.mjs';
@@ -238,7 +238,7 @@ test('multiply: spends a spark, copies your current stage with shared stats, hea
   leCheck(g);
 });
 
-test('copies follow in formation and evolve together with the player', () => {
+test('copies follow in formation, and evolving scatters the whole school of helpers', () => {
   const g = quiet(newGame('school'));
   g.sparks = 4;
   Engine.multiply(g); Engine.multiply(g); Engine.multiply(g);
@@ -251,15 +251,21 @@ test('copies follow in formation and evolve together with the player', () => {
     assert.ok(d > p.r * 1.0, 'ally keeps some spacing');
   }
   g.sparks = 1;
+  clearEvents(g);
   assert.equal(Engine.evolve(g).ok, true);
-  const st = STAGES[g.stage];
-  for (const a of g.allies) {
-    assert.equal(a.stage, g.stage);
-    assert.equal(a.r, st.r);
-    assert.equal(a.maxHp, R.allyMaxHp(st));
-    assert.equal(a.hp, a.maxHp);
-  }
-  assert.equal(g.player.r, g.allies[0].r);
+  assert.equal(g.allies.length, 0, 'evolving dismisses every helper');
+  assert.equal(g.alliesLost, 3, 'dismissed helpers count as lost');
+  assert.equal(g.stage, 1);
+  assert.equal(g.player.stage, 1);
+  const ev = stepDrain(g, 1);
+  assert.ok(ev.some((e) => e.type === 'alliesLost' && e.count === 3 && e.reason === 'evolve'));
+  assert.ok(ev.some((e) => e.type === 'evolve' && e.lostAllies === 3));
+  // new copies made after evolving match the new stage
+  g.sparks = 1;
+  assert.equal(Engine.multiply(g).ok, true);
+  assert.equal(g.allies.length, 1);
+  assert.equal(g.allies[0].stage, 1);
+  assert.equal(g.allies[0].maxHp, R.allyMaxHp(STAGES[1]));
   leCheck(g);
 });
 
@@ -1145,14 +1151,16 @@ test('evolving from Sea Turtle on an island steps the new swimmer off the shore'
   assert.equal(g.player.onLand, true);
   g.sparks = 2;
   Engine.multiply(g); // a copy also stands on the island
+  assert.equal(g.allies.length, 1);
+  assert.equal(g.allies[0].onLand, true);
   assert.equal(Engine.evolve(g).ok, true); // Jellyfish cannot walk
   assert.equal(g.player.onLand, false);
+  assert.equal(g.allies.length, 0, 'the island copy scatters with the rest of the school');
   const d = Math.hypot(g.player.x - isl.x, g.player.y - isl.y);
   assert.ok(d >= isl.r + g.player.r * 0.5 - 0.01, 'player is pushed to the shoreline');
   leCheck(g);
   step(g, 2);
   assert.equal(g.player.onLand, false);
-  assert.equal(g.allies[0].onLand, false);
   leCheck(g);
 });
 
@@ -1250,6 +1258,174 @@ test('evolving clamps the Boost cooldown to the new stage and emits a sea event 
   const ev = stepDrain(g2, 1);
   assert.ok(ev.some((e) => e.type === 'sea'));
   leCheck(g2);
+});
+
+// ---------------------------------------------------------------------------
+// Varied hostile species
+// ---------------------------------------------------------------------------
+
+test('hostile roster: unique species templates with escalating unlocks and clear roles', () => {
+  assert.ok(HOSTILES.length >= 6, 'several hostile species should populate the reef');
+  assert.equal(HOSTILES[0].key, 'clownfish');
+  assert.equal(new Set(HOSTILES.map((h) => h.key)).size, HOSTILES.length, 'species keys are unique');
+  for (const h of HOSTILES) {
+    assert.ok(h.name && h.key);
+    assert.ok(h.unlockStage >= 0 && h.unlockStage <= MAX_STAGE);
+    assert.ok(h.r > 0 && h.hp > 0 && h.dmg > 0 && h.speed > 0 && h.vision > 0);
+    assert.ok(h.min >= 1 && h.max >= h.min);
+    assert.ok(h.xpBase > 0);
+    if (h.unlockStage > 0) assert.ok(R.STAGES[h.unlockStage], `unlock stage ${h.unlockStage} exists`);
+  }
+  const keys = HOSTILES.map((h) => h.key);
+  for (const k of ['clownfish', 'pufferfish', 'jellyfish', 'barracuda', 'stonefish', 'shark']) assert.ok(keys.includes(k), `roster includes ${k}`);
+  const puffer = R.hostileByKey('pufferfish');
+  assert.ok(puffer.armor < 1 && puffer.thorns > 0, 'pufferfish are armored and prick attackers');
+  assert.ok(R.hostileByKey('jellyfish').sting.every > 0 && R.hostileByKey('jellyfish').sting.mul > 0);
+  assert.ok(R.hostileByKey('barracuda').lunge.speedMul > 1);
+  assert.equal(R.hostileByKey('stonefish').ambush, true);
+  assert.ok(R.hostileByKey('shark').frenzy.speedMul > 1);
+  assert.equal(R.hostileByKey('nonsense'), HOSTILES[0], 'unknown keys fall back to Clownfish');
+});
+
+test('hostile spawning: species unlock by stage, stay capped, and vary across the reef', () => {
+  const g = quiet(newGame('hostile-unlock'));
+  const pick = () => Engine._internals.pickHostileSpecies(g).key;
+  // stage 0: only clownfish
+  for (let i = 0; i < 40; i++) assert.equal(pick(), 'clownfish');
+  // stage 1: clownfish + pufferfish only
+  g.player.stage = 1;
+  const early = new Set();
+  for (let i = 0; i < 120; i++) early.add(pick());
+  assert.deepEqual([...early].sort(), ['clownfish', 'pufferfish']);
+  // late game: every species is in the pool
+  g.player.stage = 7;
+  const late = {};
+  for (let i = 0; i < 600; i++) { const k = pick(); late[k] = (late[k] || 0) + 1; }
+  for (const h of HOSTILES) assert.ok(late[h.key] > 0, `${h.key} should appear by stage 7`);
+
+  // real spawns: a hidden late-game player lets packs accumulate, and maxAlive caps hold
+  const g2 = quiet(newGame('hostile-accumulate'));
+  toStage(g2, 7);
+  g2.bots.length = 0;
+  g2.packTimer = 0;
+  const hide = hideOf(g2, 'seaweed', 46);
+  park(g2, hide.x, hide.y);
+  step(g2, 2);
+  assert.equal(g2.player.hidden, true);
+  const seen = new Set();
+  const peak = {};
+  const illegalStates = [];
+  for (let i = 0; i < 60 * 90; i++) {
+    step(g2, 1);
+    const now = {};
+    for (const b of g2.bots) {
+      seen.add(b.species);
+      now[b.species] = (now[b.species] || 0) + 1;
+      if (b.state !== 'wander' && b.state !== 'chase') illegalStates.push(b.state);
+    }
+    for (const k of Object.keys(now)) peak[k] = Math.max(peak[k] || 0, now[k]);
+  }
+  for (const h of HOSTILES) {
+    assert.ok(seen.has(h.key), `real spawns should include ${h.key} by stage 7`);
+    if (h.maxAlive !== undefined) assert.ok((peak[h.key] || 0) <= h.maxAlive, `${h.key} never exceeds maxAlive ${h.maxAlive}`);
+  }
+  assert.deepEqual(illegalStates, []);
+  assert.deepEqual(checkGame(g2), []);
+});
+
+test('Pufferfish armor + thorns and Stonefish armor: melee strikes are reduced and punished', () => {
+  const g = quiet(newGame('hostile-puffer'));
+  park(g, 1200, 1400);
+  g.player.facing = 0;
+  g.player.biteCd = 0;
+  const pid = Engine.debug.spawnBot(g, 1234, 1400, 0, 'pufferfish');
+  const puffer = g.bots.find((b) => b.id === pid);
+  puffer.biteCd = 99;
+  const ev = stepDrain(g, 1);
+  const reduced = Math.max(1, Math.round(STAGES[0].dmg * R.hostileByKey('pufferfish').armor));
+  assert.equal(puffer.hp, R.hostileByKey('pufferfish').hp - reduced, 'armor softens the bite');
+  assert.ok(ev.some((e) => e.type === 'hit' && e.species === 'pufferfish' && e.dmg === reduced));
+  const recoil = Math.max(1, Math.round(reduced * R.hostileByKey('pufferfish').thorns));
+  assert.equal(g.player.hp, STAGES[0].hp - recoil, 'thorns prick the attacker back');
+  assert.ok(ev.some((e) => e.type === 'hurt' && e.cause === 'thorns' && e.dmg === recoil));
+  leCheck(g);
+
+  // Stonefish are tougher still
+  const gs = quiet(newGame('hostile-stone-armor'));
+  toStage(gs, 6);
+  park(gs, 1200, 1400);
+  gs.player.facing = 0;
+  gs.player.biteCd = 0;
+  const sid = Engine.debug.spawnBot(gs, 1245, 1400, 0, 'stonefish');
+  const stone = gs.bots.find((b) => b.id === sid);
+  stone.biteCd = 99;
+  step(gs, 1);
+  const sDmg = Math.max(1, Math.round(STAGES[6].dmg * R.hostileByKey('stonefish').armor));
+  assert.equal(stone.hp, R.hostileByKey('stonefish').hp - sDmg);
+  assert.equal(gs.player.hp, gs.player.maxHp, 'stonefish have no thorns');
+  leCheck(gs);
+});
+
+test('Jellyfish sting pulse, Barracuda lunge, Stonefish ambush and Shark frenzy', () => {
+  // Jellyfish: a periodic area sting that hits the school nearby
+  const gj = quiet(newGame('hostile-jelly'));
+  park(gj, 1200, 1400);
+  gj.player.biteCd = 99;
+  const jid = Engine.debug.spawnBot(gj, 1228, 1400, 0, 'jellyfish');
+  const jelly = gj.bots.find((b) => b.id === jid);
+  jelly.state = 'chase'; jelly.targetId = gj.player.id; jelly.biteCd = 99; jelly.pulseCd = 0;
+  const evj = stepDrain(gj, 1);
+  const sting = evj.find((e) => e.type === 'botSting');
+  assert.ok(sting, 'jellyfish sting fires');
+  assert.equal(sting.species, 'jellyfish');
+  assert.equal(sting.hits, 1);
+  assert.equal(gj.player.hp, STAGES[0].hp - Math.max(1, Math.round(R.hostileByKey('jellyfish').dmg * R.hostileByKey('jellyfish').sting.mul)));
+  assert.ok(jelly.pulseCd > 0);
+  leCheck(gj);
+
+  // Barracuda: starts a speed burst when a target is within lunge range
+  const gb = quiet(newGame('hostile-barracuda'));
+  park(gb, 1200, 1400);
+  gb.player.biteCd = 99;
+  const bid = Engine.debug.spawnBot(gb, 1320, 1400, 0, 'barracuda');
+  const barra = gb.bots.find((b) => b.id === bid);
+  barra.state = 'chase'; barra.targetId = gb.player.id; barra.biteCd = 99; barra.lungeCd = 0;
+  const evb = stepDrain(gb, 1);
+  assert.ok(evb.some((e) => e.type === 'lunge' && e.species === 'barracuda'));
+  assert.ok(barra.lungeT > 0, 'lunge timer is running');
+  assert.ok(barra.lungeCd > 0, 'lunge goes on cooldown');
+  leCheck(gb);
+
+  // Stonefish: sits still while wandering, then ambushes when prey enters its short vision
+  const gs = quiet(newGame('hostile-stonefish'));
+  const stoneId = Engine.debug.spawnBot(gs, 1200, 1400, 0.5, 'stonefish');
+  const stone = gs.bots.find((b) => b.id === stoneId);
+  park(gs, 2400, 1400);
+  step(gs, 120);
+  assert.ok(Math.hypot(stone.x - 1200, stone.y - 1400) < 0.5, 'ambusher holds its position');
+  assert.equal(stone.state, 'wander');
+  park(gs, 1200 + 200, 1400);
+  step(gs, 2);
+  assert.equal(stone.state, 'chase', 'ambusher strikes when prey comes close');
+  leCheck(gs);
+
+  // Shark: frenzied below half health moves faster than a healthy one
+  const runShark = (hurt) => {
+    const g = quiet(newGame('hostile-shark-' + hurt));
+    park(g, 1200, 1400);
+    g.player.biteCd = 99;
+    const sharkId = Engine.debug.spawnBot(g, 1600, 1400, 0, 'shark');
+    const b = g.bots.find((x) => x.id === sharkId);
+    b.state = 'chase'; b.targetId = g.player.id; b.biteCd = 99;
+    if (hurt) b.hp = Math.floor(b.maxHp * 0.4);
+    const x0 = b.x;
+    step(g, 45);
+    return { moved: Math.abs(b.x - x0), g, b };
+  };
+  const calm = runShark(false);
+  const mad = runShark(true);
+  assert.ok(mad.moved > calm.moved * 1.2, `frenzied shark ${mad.moved.toFixed(1)} should outpace calm ${calm.moved.toFixed(1)}`);
+  leCheck(calm.g); leCheck(mad.g);
 });
 
 test('hashState includes player.lastHurt (out-of-combat regen state)', () => {

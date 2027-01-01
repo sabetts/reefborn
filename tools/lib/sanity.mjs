@@ -184,24 +184,34 @@ export function checkGame(g) {
     }
   }
 
-  // --- bots (always clownfish, always in the water) ---
-  const botTop = R.WATER.top + R.BOT.r + 10;
+  // --- hostiles (varied reef species, always in the water) ---
   if (g.bots.length > R.BOT.hardCap + 8) bad(`too many bots ${g.bots.length}`);
   for (const b of g.bots) {
-    if (b.stage !== 0) bad('bot is not stage 0 (clownfish)');
-    if (b.hp <= 0 || b.hp > R.BOT.hp + 0.001) bad(`bot hp out of range ${b.hp}`);
+    if (b.stage !== 0) bad('bot is not stage 0');
+    const spec = R.HOSTILES.find((h) => h.key === b.species);
+    if (!spec) { bad(`unknown hostile species ${b.species}`); continue; }
+    if (b.hp <= 0 || b.hp > spec.hp + 0.001) bad(`bot hp out of range ${b.hp}`);
     if (!fin(b.x) || !fin(b.y) || !fin(b.vx) || !fin(b.vy)) bad('bot non-finite');
     if (b.x < pad + b.r - 0.8 || b.x > W - pad - b.r + 0.8) bad('bot x out of bounds');
-    if (b.y < botTop - 0.8 || b.y > H - pad - b.r + 0.8) bad(`bot y out of bounds ${b.y.toFixed(1)}`);
+    if (b.y < R.WATER.top + b.r + 10 - 0.8 || b.y > H - pad - b.r + 0.8) bad(`bot y out of bounds ${b.y.toFixed(1)}`);
     if (b.state !== 'wander' && b.state !== 'chase') bad(`bot bad state ${b.state}`);
     if (b.dead) bad('defeated bot not cleaned up');
-    if (b.maxHp !== R.BOT.hp) bad('bot maxHp mismatch');
+    if (b.r !== spec.r) bad('bot radius mismatch');
+    if (b.maxHp !== spec.hp) bad('bot maxHp mismatch');
+    if (b.dmg !== spec.dmg || b.speed !== spec.speed || b.vision !== spec.vision) bad('bot stats mismatch');
     if (!(b.poisonT >= -0.001 && b.poisonT <= 6.01)) bad(`bot poisonT out of range ${b.poisonT}`);
     if (!(b.poisonDps >= 0 && b.poisonDps <= 12.01)) bad(`bot poisonDps out of range ${b.poisonDps}`);
     if (!(b.stunT >= -0.001 && b.stunT <= R.STATUS.stunMax + 0.01)) bad(`bot stunT out of range ${b.stunT}`);
     if (b.poisonT === 0 && b.poisonDps !== 0) bad('bot poison cleared but dps remains');
+    if (spec.sting) {
+      if (!(b.pulseCd >= -0.001 && b.pulseCd <= spec.sting.every + 0.01)) bad(`bot pulseCd out of range ${b.pulseCd}`);
+    } else if (b.pulseCd !== 0) bad('non-stinging hostile has pulseCd');
+    if (spec.lunge) {
+      if (!(b.lungeCd >= -0.001 && b.lungeCd <= spec.lunge.every * 1.16 + 0.01)) bad(`bot lungeCd out of range ${b.lungeCd}`);
+      if (!(b.lungeT >= -0.001 && b.lungeT <= spec.lunge.time + 0.01)) bad(`bot lungeT out of range ${b.lungeT}`);
+    } else if (b.lungeCd !== 0 || b.lungeT !== 0) bad('non-lunging hostile has lunge timers');
     for (const isl of g.islands) {
-      if (Math.hypot(b.x - isl.x, b.y - isl.y) < isl.r + b.r * 0.5 - 1.5) bad('clownfish inside an island shore');
+      if (Math.hypot(b.x - isl.x, b.y - isl.y) < isl.r + b.r * 0.5 - 1.5) bad('hostile inside an island shore');
     }
   }
 

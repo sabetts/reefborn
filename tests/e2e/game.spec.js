@@ -259,6 +259,41 @@ test('sparks: full XP lights up Evolve and Multiply, which really change the run
   await expect(page.locator('#btnBoost')).toBeEnabled();
 });
 
+test('hostiles: varied species spawn, and evolving scatters the whole school of helpers', async ({ page }, testInfo) => {
+  await boot(page);
+  await startRun(page);
+  await page.evaluate(() => {
+    const r = window.__reefborn;
+    r.clearBots();
+    r.setInvincible(true);
+    r.teleport(1200, 1400);
+    r.addSpark(4);
+    r.multiply(); r.multiply(); r.multiply();
+  });
+  let s = await state(page);
+  expect(s.allies).toBe(3);
+  await expect(page.locator('#schoolText')).toHaveText('School 4/9');
+  // every hostile species can be present at once and reports its own name/size
+  await page.evaluate(() => {
+    const r = window.__reefborn;
+    for (const key of ['clownfish', 'pufferfish', 'jellyfish', 'barracuda', 'stonefish', 'shark']) r.spawnHostile(key, 260, 0);
+  });
+  s = await state(page);
+  const species = new Set(s.botsDetail.map((b) => b.species));
+  for (const key of ['clownfish', 'pufferfish', 'jellyfish', 'barracuda', 'stonefish', 'shark']) expect(species.has(key), `hostile species ${key}`).toBe(true);
+  expect(s.botsDetail.find((b) => b.species === 'shark').name).toBe('Shark');
+  await page.waitForTimeout(120);
+  await shot(page, testInfo, 'hostiles');
+  // evolving into the next animal dismisses every helper
+  await page.evaluate(() => { const r = window.__reefborn; r.clearBots(); r.addSpark(1); r.evolve(); });
+  s = await state(page);
+  expect(s.stageName).toBe('Pufferfish');
+  expect(s.allies).toBe(0);
+  expect(s.alliesLost).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('#schoolText')).toHaveText('School 1/9');
+  await expect(page.locator('#toast')).toContainText(/helpers scatter/i);
+});
+
 test('evolve: Orca appears in sequence and a double-tap cannot skip a stage', async ({ page }, testInfo) => {
   await boot(page);
   await startRun(page);
@@ -499,7 +534,7 @@ test('air: oxygen bar, surfacing, sky flight, victory, keep swimming, defeat and
   await page.evaluate(() => { const r = window.__reefborn; r.setInvincible(false); r.hurt(9999); });
   await page.waitForFunction(() => window.__reefborn.state().screen === 'gameover');
   await expect(page.locator('#overlayTitle')).toHaveText('Tuckered Out!');
-  await expect(page.locator('#overlayPanel')).toContainText('clownfish');
+  await expect(page.locator('#overlayPanel')).toContainText(/reef hostiles/i);
   await shot(page, testInfo, 'gameover');
   await page.locator('[data-action="play-again"]').click();
   await page.waitForFunction(() => window.__reefborn.state().screen === 'playing');

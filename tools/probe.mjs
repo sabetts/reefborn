@@ -7,7 +7,7 @@
  *
  * Usage:
  *   node tools/probe.mjs [--seed sim-0] [--plan balanced] [--every 10] [--max-time 600]
- *                        [--no-hides] [--no-boost] [--json] [--quiet]
+ *                        [--no-hides] [--no-boost] [--json]
  */
 import { R, Engine, FIXED_DT, STAGES, MAX_STAGE } from './lib/load-engine.mjs';
 import { createAutopilot, BOT_VERSION } from './lib/bot.mjs';
@@ -48,14 +48,15 @@ export function probeGame(seed, options = {}) {
     const input = bot.decide(g, FIXED_DT);
     Engine.step(g, FIXED_DT, input);
     for (const ev of g.events) {
-      if (['spark', 'evolve', 'clone', 'hide', 'unhide', 'botDied', 'allyDied', 'boost', 'breathLow', 'drowning', 'moonStart', 'moonEnd', 'victory', 'gameover'].includes(ev.type)) {
+      if (['spark', 'evolve', 'clone', 'alliesLost', 'hide', 'unhide', 'botDied', 'allyDied', 'boost', 'breathLow', 'drowning', 'moonStart', 'moonEnd', 'victory', 'gameover'].includes(ev.type)) {
         let note = ev.type;
-        if (ev.type === 'evolve') note = `evolve -> ${STAGES[ev.stage].name}`;
+        if (ev.type === 'evolve') note = `evolve -> ${STAGES[ev.stage].name}${ev.lostAllies ? ` (${ev.lostAllies} helpers scatter)` : ''}`;
         else if (ev.type === 'clone') note = `clone (${ev.count})`;
+        else if (ev.type === 'alliesLost') note = `${ev.count} helpers scatter`;
         else if (ev.type === 'boost') note = `boost${ev.ambush ? ' AMBUSH' : ''} hits=${ev.hits} killed=${ev.killed}`;
         else if (ev.type === 'spark') note = `spark +${ev.count} (total ${ev.total})`;
         else if (ev.type === 'unhide') note = `unhide (${ev.reason})`;
-        else if (ev.type === 'botDied') note = 'clownfish defeated (+drumstick)';
+        else if (ev.type === 'botDied') note = `${ev.name || ev.species || 'hostile'} defeated (+drumstick)`;
         else if (ev.type === 'moonStart') note = `BLOOD MOON starts (${ev.duration}s)`;
         else if (ev.type === 'moonEnd') note = 'blood moon ends';
         events.push({ t: +g.time.toFixed(2), note });
@@ -138,7 +139,7 @@ Exits 1 when the game is unfinished (neither won nor ended) or any problem is fo
 
   --seed SEED         seed to probe (default "sim-0")
   --plan NAME         evolve-first | balanced | school-first | full-school
-  --clone-target N    override copies-to-build-before-evolving (0..8)
+  --clone-target N    override copies-to-build-after-final-stage (0..8)
   --max-time SEC      stop after this many seconds (default 600)
   --every SEC         timeline sampling interval in seconds (default 10)
   --no-hides          autopilot ignores hiding spots

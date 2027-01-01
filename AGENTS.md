@@ -31,7 +31,7 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 
 | File | Role |
 |---|---|
-| `src/js/config.js` | Every tuning number: `STAGES` (13 animals + abilities), `XP_PER_SPARK`, `BOT`, `FOOD`, `MEAT`, `HIDE` groups, `ISLAND`, `FRUIT`, `BOOST`, `OXYGEN`, `MOON`, `STATUS`, `ALLY`, `WORLD`/`WATER`. Pure data + small helpers. |
+| `src/js/config.js` | Every tuning number: `STAGES` (13 animals + abilities), `XP_PER_SPARK`, `BOT` base tuning, `HOSTILES` (species roster), `FOOD`, `MEAT`, `HIDE` groups, `ISLAND`, `FRUIT`, `BOOST`, `OXYGEN`, `MOON`, `STATUS`, `ALLY`, `WORLD`/`WATER`. Pure data + small helpers. |
 | `src/js/rng.js` | `hashSeed()` (xmur3 finalizer) and `next(state)` (mulberry32 step). |
 | `src/js/engine.js` | Deterministic state machine. No DOM, canvas, audio, wall-clock, `Math.random`, or hidden RNG. All state on the game object from `createGame()`. Exposes `Engine.step/addXp/evolve/multiply/boost/summary/debug`. |
 | `src/js/render.js` | Canvas 2D renderer; owns only visual state (camera, decor, particles, texts, rings, bubbles). Reads the game, never mutates it. All art is vector paths. |
@@ -56,24 +56,39 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   thorns/venom. Reachability is per entity: `nearestTarget`, chase revalidation, attacks and
   Boost strikes all skip any copy that is on land or airborne (and the whole school while the
   player is hidden).
-- **Stages:** `STAGES[0]` is Clownfish and bots are **always** stage 0 (`b.stage === 0`), never
-  stronger than `BOT.hp/dmg`. `STAGES[12]` (Sea Eagle) is the final evolution; reaching it sets
-  `won`, `victoryTime` and emits `victory` once. `xpMax === XP_PER_SPARK[stage]` and
-  `0 <= xp < xpMax` (full bars convert to sparks immediately). `XP_PER_SPARK.length` must equal
-  `STAGES.length`.
+- **Stages:** `STAGES[0]` is Clownfish. Hostiles keep `b.stage === 0` but carry a `species` key
+  from `R.HOSTILES` with their own `r/hp/dmg/speed/vision/xp`; never assume every bot is a
+  Clownfish or uses `BOT.hp/dmg`. Hostile species unlock by `unlockStage`, are rolled by
+  `pickHostileSpecies`, and respect per-species `maxAlive` caps. `STAGES[12]` (Sea Eagle) is the
+  final evolution; reaching it sets `won`, `victoryTime` and emits `victory` once.
+  `xpMax === XP_PER_SPARK[stage]` and `0 <= xp < xpMax` (full bars convert to sparks
+  immediately). `XP_PER_SPARK.length` must equal `STAGES.length`.
+- **Hostiles:** `R.HOSTILES` defines Clownfish (swarm, alerts packmates), Pufferfish (armor +
+  thorns reflecting bites/Boosts), Jellyfish (periodic area `sting` pulse), Barracuda (`lunge`
+  speed burst while chasing), Stonefish (`ambush`: motionless while wandering, armored) and Shark
+  (elite, `frenzy` speed boost under half HP). `damageBot` applies hostile armor and thorns;
+  `hurtTarget` is the single path for hostile damage to the player/copies (armor, invincibility,
+  `alliesLost`, `endGame`). All hostile timers (`pulseCd`, `lungeCd`, `lungeT`) are in
+  `hashState` and `checkGame`; a new hostile species also needs a draw key/art path and a
+  renderer colour entry.
 - **Evolution vs copies:** `evolve` heals the player to full, resets oxygen to the new stage's
-  capacity, scales all copies to the new stage and refills them. `multiply` adds a copy with
-  `allyMaxHp`/`allyDmg` (70% / 78% of the stage), heals 15% of max HP, caps at `MAX_SCHOOL = 8`.
+  capacity, and **scatters the whole army of helpers**: `allies` becomes empty, `alliesLost`
+  grows by the old count, an `alliesLost` event is emitted, and the `evolve` event carries
+  `lostAllies`. Copies never carry over to a new stage. `multiply` adds a copy at the current
+  stage with `allyMaxHp`/`allyDmg` (70% / 78% of the stage), heals 15% of max HP, caps at
+  `MAX_SCHOOL = 8`.
 - **World & ambient life:** `WORLD` is a wide **4800×2400** reef (2:1); content scales with it
   (food targets 600/190/50/92, 13 hides, 4 islands). Ambient sea life (schooling sardines, blue
   tangs, yellow tangs, angelfish, butterflyfish, seahorses, manta rays, little jellyfish, plus
   sky seabirds) is **renderer-only decoration** built in `render.js` `buildDecor()` from the seed,
   culled by the view and scattered away from the player's school. It must never enter engine state
-  or affect gameplay; `state().ambient` only exposes counts for the e2e guard. Clownfish bots stay
-  the only hostile creatures. Pack spawns aim for a ring roughly one screen from the player so the
-  wider world does not strand bots in far corners.
+  or affect gameplay; `state().ambient` only exposes counts for the e2e guard. Only `g.bots`
+  (built from `R.HOSTILES`) are hostile creatures. Pack spawns aim for a ring roughly one screen
+  from the player so the wider world does not strand hostiles in far corners; newly unlocked
+  species get a temporary weight spotlight. Anatomical note: the player's *Jellyfish/Stonefish*
+  stages are different from the hostile species with the same art key.
 - **Food:** water food lives below `WATER.top` and never inside an island; Sky Motes live in the
-  sky band and only feed airborne flyers; meat only drops from defeated clownfish (max `MEAT.max`,
+  sky band and only feed airborne flyers; meat only drops from defeated hostiles (max `MEAT.max`,
   ttl `MEAT.ttl`, never spawned by the refiller); fruit belongs to island plants and only feeds
   land-walkers standing on that island. Food XP is `foodXpAt(base, stage, isAlly)`; meat and
   fruit count as food for XP but fruit uses its own list.
@@ -81,8 +96,8 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   4 anemones r74/maxR26). Hidden iff the player's centre is within a spot's `r`, `player.r <=
   spot.maxR`, and cover is not suppressed. Hysteresis: while hidden, cover holds until the
   centre passes `r + HIDE.exitPad` (10 px); entering still requires the centre inside `r`.
-  While hidden, bots cannot see/target the whole school (`nearestTarget` returns null), the school
-  does not auto-attack, and existing chasers drop to wander. Otherwise reachability is per entity:
+  While hidden, hostiles cannot see/target the whole school (`nearestTarget` returns null), the
+  school does not auto-attack, and existing chasers drop to wander. Otherwise reachability is per entity:
   any copy (or the player) that is on land or airborne is skipped as a target by `nearestTarget`
   and the chase revalidation, and skips bites/pulses/Boost strikes and aim assist until it is back
   in the water. **Boost** from hiding emits `unhide`, sets `hideSuppressed`
@@ -104,15 +119,15 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   is pushed to `isl.r + r*0.5` by `resolveIslandCollision` and slides along the shore. `onLand`
   means centre ≤ `isl.r - 6`; walking ashore emits `land` / leaving emits `sea`.
 - **Status effects:** `venom.biteDps/biteTime` on bites & boosts; `venom.touchDps/touchTime`
-  when a bot bites the venomous stage; `paralyze.time` on bites, boosts and pulses. Poison ticks
-  in chunks of `STATUS.poisonTick` (2) inside `updateBots`, kills credit `poisonSrcId` (or the
-  player) and drop drumsticks like any kill. Paralyzed bots skip movement, perception and bites
-  completely (`stunT` capped at `STATUS.stunMax`).
+  when a hostile bites the venomous stage; `paralyze.time` on bites, boosts and pulses. Poison
+  ticks in chunks of `STATUS.poisonTick` (2) inside `updateBots`, kills credit `poisonSrcId` (or
+  the player) and drop drumsticks like any kill. Paralyzed hostiles skip movement, perception,
+  bites and species timers/stings completely (`stunT` capped at `STATUS.stunMax`).
 - **Abilities:** every stage has a `power` name and a matching flag the engine honours:
   `anemoneHome` (Clownfish: anemone hide speed 1.15 & +3%/s regen), `thorns` (Pufferfish),
   `armor` (Turtle .65, Stonefish .8), `venom` (Jellyfish, Stonefish), `boostCdMul` (Barracuda .6),
   `feast` (Shark 8%), `paralyze` + `pulse(zap)` (Electric Eel), `cleave` with `arc 2.0` (Orca: a true 230° sweep —
-  every stage hits every bot inside its own arc, but every other stage stays under 1.5 rad so
+  every stage hits every hostile inside its own arc, but every other stage stays under 1.5 rad so
   the Orca is the only one that clears flankers almost all the way around),
   `pierce` + air (Narwhal), `pulse(echo)` + air (Beluga), `canFly` + `airSpeedMul 1.25` (Flying
   Fish), `dive` `diveMul 1.75` + `pulse(gale)` + `walks` (Sea Eagle). Keep a unit test in
@@ -136,26 +151,33 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
 2. **New food item:** add to `R.FOOD.types` (and `targets` if the refiller should spawn it);
    give it a colour in `FOOD_COLORS` in `render.js`; handle any special collection rule in
    `tryCollect`; include it in sanity checks if it changes placement rules.
-3. **Tuning:** change numbers only in `config.js`, run `npm run build`, then
+3. **New hostile species:** add an entry to `R.HOSTILES` with `unlockStage`, `weight`,
+   `min/max`, stats and optional `maxAlive` / `armor` / `thorns` / `sting` / `lunge` / `ambush` /
+   `frenzy`; add a renderer art key/dispatch path if it is a new creature, a colour in
+   `HOSTILE_COLORS`, hash/sanity coverage for any new state field, and a unit test for its
+   behaviour. The hostile species key is independent from the player's `STAGES` key.
+4. **Tuning:** change numbers only in `config.js`, run `npm run build`, then
    `node tools/simulate.mjs --games 10 --seed sim` across plans and check `probe` timelines.
    Keep Windows/Mac/Linux parity: no platform-specific APIs anywhere.
-4. **UI changes:** keep the start screen scrollable on short phones (panel has `margin:auto` in a
+5. **UI changes:** keep the start screen scrollable on short phones (panel has `margin:auto` in a
    scrollable overlay), keep touch targets ≥ 40 px, keep the single-script CSP-safe inline style.
    Verify all three Playwright projects (`desktop` 1280×800, `mobile` 390×844 touch, `small`
    360×640 touch). Refresh the README images with `npm run screenshots` if the look changed.
-5. **Build guards:** `tools/build.mjs` forbids external URLs (except the SVG namespace inside the
+6. **Build guards:** `tools/build.mjs` forbids external URLs (except the SVG namespace inside the
    data: favicon), resource-loading elements/tags, `fetch`/`XHR`/`WebSocket`/`EventSource`/
    `sendBeacon`/dynamic `import`/`eval`/`new Function`/service workers, and any CSS `@import` or
    non-`data:` `url()`. Do not weaken these; add a negative test if you extend validation.
 
 ## Testing matrix
 
-- `tests/unit/engine.test.js` — 47 tests: layout/hides/islands/plants, determinism hash,
-  XP/sparks/evolve/multiply, formation, food & drumsticks & motes, hiding & size limits, ambush,
-  Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land & fruit, every ability
-  (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding / off an island,
-  exact drowning death, per-entity land/sky reachability, no posthumous thorns, Boost cooldown
-  clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, autopilot smoke run.
+- `tests/unit/engine.test.js` — 51 tests: layout/hides/islands/plants, determinism hash,
+  XP/sparks/evolve/multiply, formation, evolving scatters helpers, food & drumsticks & motes,
+  hiding & size limits, ambush, Boost/pierce/dive/cooldowns, oxygen & drowning, sky & glide, land
+  & fruit, every ability (including Orca Cleave vs Shark, rim hysteresis, evolving out of hiding /
+  off an island, exact drowning death, per-entity land/sky reachability, no posthumous thorns,
+  Boost cooldown clamp on evolve, `lastHurt` in the hash), poison/paralyze, Blood Moon, hostile
+  roster/unlock/caps/behaviours (Puffer thorns, Jellyfish sting, Barracuda lunge, Stonefish
+  ambush, Shark frenzy), autopilot smoke run.
 - `tests/unit/build.test.js` — 9 tests: artifact freshness/determinism, CSP, validators +
   negative cases (external/protocol-relative URLs, inline-style `url()`, `<base>`/`<form>`/meta
   refresh, bracket-keyed network APIs), manifest, payload budget, source API scan.
@@ -163,14 +185,15 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   traversal), simulator/probe CLIs, JSON determinism, usage errors, unfinished exit codes, the
   GitHub Pages workflow guard (triggers, permissions, test steps, `_site` artifact), and the
   README screenshot guard (all four `docs/screenshots/*.jpg` exist, are referenced, are JPEGs).
-- `tests/e2e/game.spec.js` — 13 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
+- `tests/e2e/game.spec.js` — 14 tests × 3 projects (`desktop` 1280×800, `mobile` iPhone-class
   390×844 touch, `small` 360×640 touch): start screen (13 portraits and the exact 13-name path
   including Orca, rules, reachable quick-start CTA, arrow-key overlay scrolling), wide reef
   (4800×2400, 4 islands, 13 hides, 8 ambient species), HUD layout & target sizes, keyboard /
-  touch joystick movement, sparks → Evolve/Multiply/Boost, Orca in sequence + Evolve double-tap
-  debounce, clownfish fight + drumsticks + Blood Moon, hiding +
-  size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry, pause/mute,
-  keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://` single-file boot.
+  touch joystick movement, sparks → Evolve/Multiply/Boost, varied hostiles + evolving scatters
+  helpers, Orca in sequence + Evolve double-tap debounce, hostile fight + drumsticks + Blood
+  Moon, hiding + size limits + ambush, islands + fruit, oxygen + sky + victory + defeat + retry,
+  pause/mute, keyboard repeat/Space-on-focused-button/Enter-resume behaviour, and `file://`
+  single-file boot.
 
 ## Gotchas
 
@@ -182,6 +205,9 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   second successful activation within `EVOLVE_TAP_GAP` (250 ms) so a double-tap/double-click can
   never spend two banked Sparks and skip a stage. The `?debug=1` `evolve()` hook calls
   `doEvolve()` directly so tests can ladder quickly — keep it that way.
+- The `?debug=1` spawn hooks take an optional hostile species key: `spawnBot(dx, dy, species)`,
+  `spawnBotAt(x, y, wanderAngle, species)` and `spawnHostile(species, dx, dy)`; omitting it
+  spawns a Clownfish. `botsDetail` exposes each hostile's `species`, `name`, `r`, `hp` and `maxHp`.
 - In the renderer, `st.bgGrad`, `vignetteGrad`, `floorGrad`, `skyGrad`, `skyGradRed` are cached per
   size; changing colours means clearing/regenerating those caches. Ambient wildlife lives in
   `st.decor.ambient` (built by `buildDecor`) and is drawn in `drawAmbientLife()` between islands

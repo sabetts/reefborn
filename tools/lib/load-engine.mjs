@@ -17,6 +17,7 @@ export const MAX_STAGE = Reefborn.MAX_STAGE;
 export const MAX_SCHOOL = Reefborn.MAX_SCHOOL;
 export const XP_PER_SPARK = Reefborn.XP_PER_SPARK;
 export const BOT = Reefborn.BOT;
+export const HOSTILES = Reefborn.HOSTILES;
 export const FOOD = Reefborn.FOOD;
 export const HIDE = Reefborn.HIDE;
 export const BOOST = Reefborn.BOOST;
@@ -46,8 +47,8 @@ export function cyrb53(str, seed = 0) {
  * Events are excluded because callers may drain them at different times.
  */
 export function hashState(g) {
-  const bots = g.bots.map((b) => [b.id, r4(b.x), r4(b.y), r4(b.vx), r4(b.vy), r4(b.facing), r4(b.hp), b.state, b.targetId, r4(b.biteCd), r4(b.alertT), r4(b.wanderAngle), r4(b.wanderT),
-    r4(b.poisonT), r4(b.poisonDps), r4(b.poisonAcc), b.poisonSrcId, r4(b.stunT)]);
+  const bots = g.bots.map((b) => [b.id, b.species, r4(b.x), r4(b.y), r4(b.vx), r4(b.vy), r4(b.facing), r4(b.hp), b.state, b.targetId, r4(b.biteCd), r4(b.alertT), r4(b.wanderAngle), r4(b.wanderT),
+    r4(b.poisonT), r4(b.poisonDps), r4(b.poisonAcc), b.poisonSrcId, r4(b.stunT), r4(b.pulseCd), r4(b.lungeCd), r4(b.lungeT)]);
   const allies = g.allies.map((a) => [a.id, r4(a.x), r4(a.y), r4(a.vx), r4(a.vy), r4(a.facing), r4(a.hp), r4(a.maxHp), a.stage, r4(a.biteCd), r4(a.pulseCd), a.onLand ? 1 : 0]);
   const food = g.food.map((f) => [f.id, f.key, f.air ? 1 : 0, r4(f.x), r4(f.y), r4(f.vx), r4(f.vy), r4(f.ttl || 0)]);
   const hides = g.hides.map((h) => [h.id, h.kind, r4(h.x), r4(h.y), r4(h.r), r4(h.maxR)]);

@@ -199,8 +199,8 @@ Runs seeded headless games with the deterministic autopilot (${BOT_VERSION}) and
 
   --games N          number of games (default 12, max 200)
   --seed PREFIX      seed prefix; games use PREFIX-0 .. PREFIX-(N-1) (default "sim")
-  --plan NAME        evolve-first (0 copies before evolving) | balanced (2) | school-first (4) | full-school (8)
-  --clone-target N   override the plan: copies to build before each evolution (0..${MAX_SCHOOL})
+  --plan NAME        evolve-first (0 copies) | balanced (2) | school-first (4) | full-school (8)
+  --clone-target N   override the plan: copies to build after reaching the final stage (0..${MAX_SCHOOL})
   --max-time SEC     give up on a game after this many seconds (default 600)
   --no-hides         autopilot does not use hiding spots
   --no-boost         autopilot does not use Boost

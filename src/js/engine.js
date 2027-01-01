@@ -8,8 +8,11 @@
  * Core loop:
  *   - You are a Clownfish (stage 0). Food gives XP. A full XP bar earns an Evolution Spark.
  *   - Spend a Spark to EVOLVE (next animal, full heal) or MULTIPLY (add a copy of yourself).
- *   - Clownfish bots (always stage 0) wander in packs. When one spots you or an ally it
- *     alerts its packmates, chases and bites.
+ *     Evolving scatters your whole school of helpers — copies never carry over to a new form.
+ *   - Hostile reef creatures wander in packs. Clownfish swarm and call their packmates;
+ *     tougher species (spiky Pufferfish, stinging Jellyfish, lunging Barracuda, ambushing
+ *     Stonefish and late-game Sharks) unlock as you evolve. When one spots you or an ally it
+ *     chases and bites.
  *   - Every animal has a signature ability (thorns, shell, venom, paralyze, feast, cleave,
  *     pierce, echo, glide, dive...) driven by the flags in R.STAGES.
  *   - Hiding places: 5 big seaweed patches, 4 large anemones, 4 small anemones. Each has a
@@ -82,7 +85,7 @@
     if (state === 0) state = 1;
 
     const g = {
-      version: 3,
+      version: 4,
       seed,
       rngState: state,
       width,
@@ -341,27 +344,36 @@
     }
   }
 
-  function makeBot(g, x, y, packId, wanderAngle) {
-    const B = R.BOT;
-    const padX = R.WORLD.pad + B.r;
-    const topY = R.WATER.top + B.r + 10;
+  /** Resolve a hostile species template, falling back to Clownfish. */
+  function hostileSpec(key) {
+    return R.hostileByKey(key);
+  }
+
+  function makeBot(g, x, y, packId, wanderAngle, species) {
+    const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
+    const padX = R.WORLD.pad + spec.r;
+    const topY = R.WATER.top + spec.r + 10;
     x = clamp(x, padX, g.width - padX);
     y = clamp(y, topY, g.height - padX);
     if (!Number.isFinite(wanderAngle)) wanderAngle = rand(g) * TAU;
     const b = {
       id: g.nextId++,
       kind: 'bot',
+      species: spec.key,
       stage: 0,
       x, y, px: x, py: y,
-      vx: Math.cos(wanderAngle) * B.speed * B.wanderSpeed,
-      vy: Math.sin(wanderAngle) * B.speed * B.wanderSpeed,
+      vx: Math.cos(wanderAngle) * spec.speed * spec.wanderMul,
+      vy: Math.sin(wanderAngle) * spec.speed * spec.wanderMul,
       facing: wanderAngle,
-      r: B.r,
-      hp: B.hp,
-      maxHp: B.hp,
+      r: spec.r,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      speed: spec.speed,
+      dmg: spec.dmg,
+      vision: spec.vision,
       state: 'wander',
       targetId: 0,
-      biteCd: rand(g) * B.biteCd,
+      biteCd: rand(g) * spec.biteCd,
       hitFlash: 0,
       alertT: 0,
       wanderT: randRange(g, 1.2, 3.4),
@@ -375,17 +387,22 @@
       poisonAcc: 0,
       poisonSrcId: 0,
       stunT: 0,
+      // species behaviour timers
+      pulseCd: spec.sting ? rand(g) * spec.sting.every : 0,
+      lungeCd: spec.lunge ? randRange(g, 0.6, spec.lunge.every) : 0,
+      lungeT: 0,
     };
     g.bots.push(b);
     return b;
   }
 
   /**
-   * Spawn a pack of clownfish bots in the water, away from the player and islands.
+   * Spawn a pack of one hostile species in the water, away from the player and islands.
    * Aim for a spot roughly a screen away from the player rather than the farthest corner,
    * so the doubled-width reef still keeps packs near enough to be encountered.
    */
-  function spawnPackAway(g, size, minDist) {
+  function spawnPackAway(g, size, minDist, species) {
+    const spec = typeof species === 'string' ? hostileSpec(species) : (species || R.HOSTILES[0]);
     const m = 230;
     const top = R.WATER.top + 250;
     const bottom = g.height - 230;
@@ -410,16 +427,17 @@
     for (let i = 0; i < size; i++) {
       const ang = rand(g) * TAU;
       const rad = randRange(g, 18, 74);
-      makeBot(g, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5));
+      makeBot(g, cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, packId, baseAngle + randRange(g, -0.5, 0.5), spec);
     }
   }
 
   function seedBots(g) {
+    const spec = R.HOSTILES[0]; // the opening reef is always clownfish water
     let remaining = R.BOT.initial;
     let guard = 0;
     while (remaining > 0 && guard++ < 20) {
-      const size = Math.min(remaining, randInt(g, R.BOT.packMin, R.BOT.packMax));
-      spawnPackAway(g, size, 620);
+      const size = Math.min(remaining, randInt(g, spec.min, spec.max));
+      spawnPackAway(g, size, 620, spec);
       remaining -= size;
     }
   }
@@ -487,15 +505,16 @@
    * on an island — clownfish bots cannot see or reach them in any of those states.
    * When visionLimit is true the range is min(maxRange, B.vision + target.r * B.visionPerRadius).
    */
-  function nearestTarget(g, x, y, maxRange, visionLimit) {
+  function nearestTarget(g, x, y, maxRange, visionLimit, vision) {
     if (g.player.hidden) return null;
     let best = null, bestD = Infinity;
     const B = R.BOT;
+    const baseVision = vision === undefined ? B.vision : vision;
     const check = (t) => {
       if (t.dead) return;
-      if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: clownfish cannot reach this one
+      if (t.onLand || R.isAirborne(t)) return; // resting on an island or flying: hostiles cannot reach this one
       const d = Math.hypot(t.x - x, t.y - y);
-      const range = visionLimit ? Math.min(maxRange, B.vision + t.r * B.visionPerRadius) : maxRange;
+      const range = visionLimit ? Math.min(maxRange, baseVision + t.r * B.visionPerRadius) : maxRange;
       if (d <= range && d < bestD) { best = t; bestD = d; }
     };
     check(g.player);
@@ -567,21 +586,17 @@
       }
     }
 
-    for (const a of g.allies) {
-      a.stage = g.stage;
-      a.r = st.r;
-      a.maxHp = R.allyMaxHp(st);
-      a.hp = a.maxHp;
-      a.speed = st.speed;
-      a.dmg = R.allyDmg(st);
-      a.pulseCd = 0.5;
-      if (!st.walks) resolveIslandCollision(g, a);
-      clampEntity(g, a);
-      a.onLand = computeOnLand(g, a);
+    // Evolving into a new form scatters the whole school: copies never carry over.
+    const lostAllies = g.allies.length;
+    if (lostAllies > 0) {
+      for (const a of g.allies) { a.dead = true; a.hp = 0; }
+      g.allies.length = 0;
+      g.alliesLost += lostAllies;
+      g.events.push({ type: 'alliesLost', x: p.x, y: p.y, count: lostAllies, reason: 'evolve' });
     }
     g.xpMax = R.XP_PER_SPARK[g.stage];
 
-    g.events.push({ type: 'evolve', stage: g.stage, x: p.x, y: p.y, name: st.name, power: st.power });
+    g.events.push({ type: 'evolve', stage: g.stage, x: p.x, y: p.y, name: st.name, power: st.power, lostAllies });
     if (g.stage === R.MAX_STAGE) {
       g.won = true;
       g.victoryTime = g.time;
@@ -746,11 +761,13 @@
     bot.state = 'chase';
     bot.targetId = target.id;
     if (bot.alertT <= 0) bot.alertT = 0.7;
-    if (!silent) g.events.push({ type: 'alert', x: bot.x, y: bot.y });
+    if (!silent) g.events.push({ type: 'alert', x: bot.x, y: bot.y, species: bot.species });
     if (spread) {
-      const r2 = R.BOT.alertRadius * R.BOT.alertRadius;
+      const spec = hostileSpec(bot.species);
+      const alert = spec.alertRadius === undefined ? R.BOT.alertRadius : spec.alertRadius;
+      const r2 = alert * alert;
       for (const o of g.bots) {
-        if (o === bot || o.dead || o.state === 'chase') continue;
+        if (o === bot || o.dead || o.state === 'chase' || o.species !== bot.species) continue;
         const dx = o.x - bot.x, dy = o.y - bot.y;
         if (dx * dx + dy * dy <= r2) {
           o.state = 'chase';
@@ -804,7 +821,8 @@
     bot.hp = 0;
     g.botKills++;
     dropMeat(g, bot.x, bot.y);
-    const xp = R.BOT.xpBase + g.player.stage * R.BOT.xpPerStage;
+    const spec = hostileSpec(bot.species);
+    const xp = spec.xpBase + g.player.stage * spec.xpPerStage;
     let healed = 0;
     const kst = R.STAGES[killer.stage];
     if (kst && kst.feast && !killer.dead) {
@@ -812,16 +830,19 @@
       killer.hp = Math.min(killer.maxHp, killer.hp + Math.max(1, Math.round(killer.maxHp * kst.feast)));
       healed = killer.hp - before;
     }
-    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed });
+    g.events.push({ type: 'botDied', x: bot.x, y: bot.y, xp, cause, by: killer.kind, healed, species: bot.species, name: spec.name });
     addXp(g, xp);
   }
 
   /**
-   * Damage a bot and apply the attacker's on-hit status effects (venom on bites/boosts,
-   * paralysis on bites/boosts/pulses). Returns true when the bot was defeated.
+   * Damage a hostile and apply the attacker's on-hit status effects (venom on bites/boosts,
+   * paralysis on bites/boosts/pulses). Hostile armor reduces incoming damage and Pufferfish
+   * thorns hurt the attacker back on bites and Boost strikes. Returns true when defeated.
    */
   function damageBot(g, attacker, bot, dmg, cause, kbOverride, extra) {
     if (bot.dead) return false;
+    const spec = hostileSpec(bot.species);
+    if (spec.armor) dmg = Math.max(1, Math.round(dmg * spec.armor));
     bot.hp -= dmg;
     bot.hitFlash = 0.14;
     const dx = bot.x - attacker.x, dy = bot.y - attacker.y;
@@ -830,12 +851,18 @@
     bot.vx += (dx / d) * kb;
     bot.vy += (dy / d) * kb;
     if (bot.state === 'wander' && !attacker.dead) aggro(g, bot, attacker, false, true);
-    const hitEv = { type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0 };
+    const hitEv = { type: 'hit', x: bot.x, y: bot.y, dmg, cause, target: 'bot', killed: bot.hp <= 0, species: bot.species };
     if (extra) Object.assign(hitEv, extra);
     g.events.push(hitEv);
     if (bot.hp <= 0) {
       killBot(g, attacker, bot, cause);
       return true;
+    }
+    if (spec.thorns && (cause === 'bite' || cause === 'boost') && attacker && !attacker.dead) {
+      const back = Math.max(1, Math.round(dmg * spec.thorns));
+      hurtTarget(g, attacker, back, bot, 'thorns');
+      if (g.status !== 'playing') return false; // no posthumous on-hit effects after thorns defeat the player
+      if (attacker.dead) return false; // a copy that popped on the spines cannot also apply venom/paralysis
     }
     const ast = attacker.stage !== undefined ? R.STAGES[attacker.stage] : null;
     if (ast) {
@@ -849,19 +876,20 @@
     return false;
   }
 
-  function botBite(g, b, t) {
-    if (b.dead || t.dead) return;
-    b.biteCd = R.BOT.biteCd * (0.86 + rand(g) * 0.28);
-    if (t.invincible) return;
-
+  /**
+   * Apply hostile damage to a player-side target (the player or a copy). Honors armor and
+   * invincibility, increments the loss counters and ends the run when the player falls.
+   */
+  function hurtTarget(g, t, rawDamage, attacker, cause) {
+    if (!t || t.dead) return { dmg: 0, dead: true };
+    if (t.invincible) return { dmg: 0, dead: false };
     const tst = R.STAGES[t.stage];
-    let dmg = R.BOT.dmg;
-    if (tst.armor) dmg = Math.max(1, Math.round(dmg * tst.armor));
+    let dmg = Math.max(1, Math.round(rawDamage));
+    if (tst && tst.armor) dmg = Math.max(1, Math.round(dmg * tst.armor));
     t.hp -= dmg;
     t.hitFlash = 0.18;
     const dead = t.hp <= 0;
-    g.events.push({ type: 'hurt', x: t.x, y: t.y, dmg, target: t.kind === 'player' ? 'player' : 'ally', dead });
-
+    g.events.push({ type: 'hurt', x: t.x, y: t.y, dmg, target: t.kind === 'player' ? 'player' : 'ally', dead, cause: cause || 'bite', species: attacker ? attacker.species : undefined });
     if (t.kind === 'player') {
       g.player.lastHurt = g.time;
       g.damageTaken += dmg;
@@ -876,7 +904,19 @@
         g.events.push({ type: 'allyDied', x: t.x, y: t.y });
       }
     }
+    return { dmg, dead };
+  }
+
+  function botBite(g, b, t) {
+    if (b.dead || t.dead) return;
+    const spec = hostileSpec(b.species);
+    b.biteCd = spec.biteCd * (0.86 + rand(g) * 0.28);
+    if (t.invincible) return;
+
+    const res = hurtTarget(g, t, b.dmg, b, 'bite');
+    if (res.dmg === 0) return;
     if (g.status !== 'playing') return; // the player was just defeated: no posthumous thorns/venom
+    const tst = R.STAGES[t.stage];
     if (tst.thorns && !b.dead) damageBot(g, t, b, R.thornsFor(tst), 'thorns');
     // Venomous touch: biting a Jellyfish or Stonefish poisons the biter.
     if (tst.venom && tst.venom.touchDps && !b.dead) {
@@ -1094,14 +1134,18 @@
 
   function updateBots(g, dt) {
     const B = R.BOT;
-    const topY = R.WATER.top + B.r + 10;
-    const bottomY = g.height - R.WORLD.pad - B.r;
     const topSoft = R.WATER.top + 190;
     for (const b of g.bots) {
       if (b.dead) continue;
+      const spec = hostileSpec(b.species);
+      const topY = R.WATER.top + b.r + 10;
+      const bottomY = g.height - R.WORLD.pad - b.r;
       b.biteCd = Math.max(0, b.biteCd - dt);
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       b.alertT = Math.max(0, b.alertT - dt);
+      b.lungeCd = Math.max(0, b.lungeCd - dt);
+      b.lungeT = Math.max(0, b.lungeT - dt);
+      if (spec.sting) b.pulseCd = Math.max(0, b.pulseCd - dt);
 
       // --- poison damage over time ---
       if (b.poisonT > 0) {
@@ -1112,7 +1156,7 @@
           b.poisonAcc -= tick;
           b.hp -= tick;
           const deadNow = b.hp <= 0;
-          g.events.push({ type: 'hit', x: b.x, y: b.y, dmg: tick, cause: 'poison', target: 'bot', killed: deadNow });
+          g.events.push({ type: 'hit', x: b.x, y: b.y, dmg: tick, cause: 'poison', target: 'bot', killed: deadNow, species: b.species });
           if (deadNow) {
             killBot(g, entityById(g, b.poisonSrcId) || g.player, b, 'poison');
           }
@@ -1124,6 +1168,7 @@
       // --- paralysis: frozen in place, cannot move, bite or look around ---
       if (b.stunT > 0) {
         b.stunT = Math.max(0, b.stunT - dt);
+        b.lungeT = 0;
         const damp = Math.exp(-10 * dt);
         b.vx *= damp;
         b.vy *= damp;
@@ -1147,7 +1192,16 @@
         } else {
           const dx = t.x - b.x, dy = t.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
-          const sp = B.speed * B.chaseSpeed;
+          // Barracuda lunge: a telegraphed burst of speed while chasing.
+          if (spec.lunge && b.lungeCd <= 0 && d <= spec.lunge.range) {
+            b.lungeT = spec.lunge.time;
+            b.lungeCd = spec.lunge.every * (0.85 + rand(g) * 0.3);
+            g.events.push({ type: 'lunge', x: b.x, y: b.y, species: b.species, id: b.id });
+          }
+          let chaseMul = spec.chaseMul;
+          if (spec.frenzy && b.hp <= b.maxHp * spec.frenzy.hpFrac) chaseMul *= spec.frenzy.speedMul;
+          if (spec.lunge && b.lungeT > 0) chaseMul *= spec.lunge.speedMul;
+          const sp = b.speed * chaseMul;
           let dvx = (dx / d) * sp, dvy = (dy / d) * sp;
           if (d < b.r + t.r + 2) { dvx *= 0.25; dvy *= 0.25; }
           if (b.biteCd <= 0 && d <= b.r + t.r + B.bitePad) botBite(g, b, t);
@@ -1159,17 +1213,22 @@
       }
 
       if (b.state === 'wander') {
-        const seen = nearestTarget(g, b.x, b.y, B.vision, true);
+        const seen = nearestTarget(g, b.x, b.y, spec.vision, true, spec.vision);
         if (seen) {
           aggro(g, b, seen, true, false);
-          // Fall through so the bot starts chasing this very step.
+          // Fall through so the hostile starts chasing this very step.
           const dx = seen.x - b.x, dy = seen.y - b.y;
           const d = Math.hypot(dx, dy) || 1;
-          const sp = B.speed * B.chaseSpeed;
+          const sp = b.speed * spec.chaseMul;
           b._dvx = (dx / d) * sp;
           b._dvy = (dy / d) * sp;
           b._faceTarget = Math.atan2(dy, dx);
           b.wanderAngle = b._faceTarget;
+        } else if (spec.ambush) {
+          // Stonefish lie still on the reef until something swims into reach.
+          b._dvx = 0;
+          b._dvy = 0;
+          b._faceTarget = b.wanderAngle;
         } else {
           b.wanderT -= dt;
           if (b.wanderT <= 0) {
@@ -1196,7 +1255,7 @@
           const wl = Math.hypot(wx, wy) || 1;
           wx /= wl;
           wy /= wl;
-          const sp = B.speed * B.wanderSpeed;
+          const sp = b.speed * spec.wanderMul;
           b._dvx = wx * sp;
           b._dvy = wy * sp;
           b._faceTarget = Math.atan2(wy, wx);
@@ -1205,7 +1264,35 @@
 
       if (g.status !== 'playing') break;
 
-      // --- separation from other bots ---
+      // Jellyfish sting: a periodic area pulse that hurts every reachable member of the school nearby.
+      if (spec.sting && b.state === 'chase' && b.pulseCd <= 0) {
+        const range = b.r * spec.sting.rangeMul;
+        const hits = [];
+        if (!g.player.hidden) {
+          const check = (t) => {
+            if (t.dead || t.onLand || R.isAirborne(t)) return;
+            if (dist(b, t) <= range + t.r * 0.5) hits.push(t);
+          };
+          check(g.player);
+          for (const a of g.allies) check(a);
+        }
+        if (hits.length) {
+          b.pulseCd = spec.sting.every;
+          const dmg = Math.max(1, Math.round(b.dmg * spec.sting.mul));
+          let hurt = 0, dead = 0;
+          for (const t of hits) {
+            const res = hurtTarget(g, t, dmg, b, 'sting');
+            if (res.dmg > 0) hurt++;
+            if (res.dead) dead++;
+            if (g.status !== 'playing') break;
+          }
+          g.events.push({ type: 'botSting', x: b.x, y: b.y, r: range, species: b.species, name: spec.name, hits: hurt, dead });
+        }
+      }
+
+      if (g.status !== 'playing') break;
+
+      // --- separation from other hostiles ---
       let sx = 0, sy = 0;
       for (const o of g.bots) {
         if (o === b || o.dead) continue;
@@ -1228,7 +1315,7 @@
       b.x += b.vx * dt;
       b.y += b.vy * dt;
 
-      // islands block swimmers (slide along the shore), then keep bots in the water
+      // islands block swimmers (slide along the shore), then keep hostiles in the water
       resolveIslandCollision(g, b);
 
       const loX = R.WORLD.pad + b.r, hiX = g.width - R.WORLD.pad - b.r;
@@ -1562,6 +1649,35 @@
     );
   }
 
+  function aliveSpeciesCount(g, key) {
+    let n = 0;
+    for (const b of g.bots) if (!b.dead && b.species === key) n++;
+    return n;
+  }
+
+  /** Roll the species for the next arriving pack: only unlocked species with room under maxAlive. */
+  function pickHostileSpecies(g) {
+    const stage = g.player.stage;
+    let total = 0;
+    const pool = [];
+    for (const h of R.HOSTILES) {
+      if (stage < h.unlockStage) continue;
+      if (h.maxAlive !== undefined && aliveSpeciesCount(g, h.key) >= h.maxAlive) continue;
+      let w = h.weight;
+      // spotlight freshly unlocked creatures for a couple of stages so the player meets them
+      if (h.unlockStage > 0 && stage <= h.unlockStage + 1) w *= 3;
+      pool.push({ h, w });
+      total += w;
+    }
+    if (!pool.length) return R.HOSTILES[0];
+    let roll = rand(g) * total;
+    for (const e of pool) {
+      roll -= e.w;
+      if (roll <= 0) return e.h;
+    }
+    return pool[pool.length - 1].h;
+  }
+
   function updateSpawns(g, dt) {
     const F = R.FOOD;
     // --- food refill keeps the reef (and the sky band) stocked ---
@@ -1580,14 +1696,17 @@
       g.food.push(makeFood(g, pick, pos.x, pos.y));
     }
 
-    // --- clownfish packs keep arriving, scaled to your growing legend ---
+    // --- hostile packs keep arriving; new species unlock as your legend grows ---
     g.packTimer -= dt;
     if (g.packTimer <= 0) {
       const cap = botCap(g);
       const alive = g.bots.length;
       if (alive < cap) {
-        const size = Math.min(cap - alive, randInt(g, R.BOT.packMin, R.BOT.packMax));
-        spawnPackAway(g, size, R.BOT.spawnMinDist);
+        const spec = pickHostileSpecies(g);
+        let room = cap - alive;
+        if (spec.maxAlive !== undefined) room = Math.min(room, Math.max(1, spec.maxAlive - aliveSpeciesCount(g, spec.key)));
+        const size = Math.max(1, Math.min(room, randInt(g, spec.min, spec.max)));
+        spawnPackAway(g, size, R.BOT.spawnMinDist, spec);
         g.packTimer = R.BOT.packDelay + rand(g) * 1.2;
       } else {
         g.packTimer = 1.2;
@@ -1685,14 +1804,14 @@
   // Debug helpers (used by tests and browser debug hooks; deterministic)
   // ---------------------------------------------------------------------------
 
-  function debugSpawnBot(g, x, y, wanderAngle) {
-    const b = makeBot(g, x, y, -1, wanderAngle);
+  function debugSpawnBot(g, x, y, wanderAngle, speciesKey) {
+    const b = makeBot(g, x, y, -1, wanderAngle, hostileSpec(speciesKey));
     return b.id;
   }
-  function debugSpawnBotNearPlayer(g, dx, dy) {
+  function debugSpawnBotNearPlayer(g, dx, dy, speciesKey) {
     dx = Number.isFinite(dx) ? dx : 220;
     dy = Number.isFinite(dy) ? dy : 0;
-    return debugSpawnBot(g, g.player.x + dx, g.player.y + dy, Math.atan2(-dy, -dx));
+    return debugSpawnBot(g, g.player.x + dx, g.player.y + dy, Math.atan2(-dy, -dx), speciesKey);
   }
   function debugHurtPlayer(g, amount) {
     if (g.status !== 'playing') return;
@@ -1738,6 +1857,8 @@
   }
 
   function summary(g) {
+    const hostilesBySpecies = {};
+    for (const b of g.bots) if (!b.dead) hostilesBySpecies[b.species] = (hostilesBySpecies[b.species] || 0) + 1;
     return {
       seed: g.seed,
       time: +g.time.toFixed(2),
@@ -1760,6 +1881,7 @@
       allies: g.allies.length,
       alliesLost: g.alliesLost,
       bots: g.bots.length,
+      hostilesBySpecies,
       food: g.food.length,
       fruits: g.fruits.length,
       damageTaken: g.damageTaken,
@@ -1785,7 +1907,7 @@
     botCap,
     formationOffset,
     summary,
-    _internals: { endGame, aggro, makeBot, spawnPackAway, spawnFruit, entityById },
+    _internals: { endGame, aggro, makeBot, spawnPackAway, pickHostileSpecies, spawnFruit, entityById },
     debug: {
       spawnBot: debugSpawnBot,
       spawnBotNearPlayer: debugSpawnBotNearPlayer,

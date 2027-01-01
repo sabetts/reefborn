@@ -6,10 +6,11 @@
  * It is not part of the shipped game.
  *
  * Behaviour:
- *   - Spends Sparks according to `cloneTarget`: build up to that many copies before each
- *     evolution (0 = evolve first, 8 = full school first), then fills the school at max stage.
+ *   - Evolves first whenever it can: evolving scatters every helper, so building copies before
+ *     a stage-up would waste Sparks. Once at max stage it builds up to `cloneTarget` copies
+ *     (plans still differ for the post-victory school).
  *   - Eats the most valuable nearby food (sky motes only while flying).
- *   - Uses Boost when a clownfish is in strike range.
+ *   - Uses Boost when any hostile is in strike range.
  *   - Retreats to an anemone to recover when hurt, stays hidden until healed.
  *   - Air-breathers surface (Beluga) or take off into the sky (Flying Fish, Sea Eagle) when
  *     oxygen runs low; winged autopilots eat Sky Motes while their air refills, then dive again.
@@ -33,13 +34,13 @@ export function createAutopilot(opts = {}) {
   function spendSparks(g) {
     let guard = 0;
     while (g.sparks > 0 && guard++ < 16) {
-      const canEvolve = g.stage < MAX_STAGE;
-      const wantClone = g.allies.length < cloneTarget;
       let res;
-      if (canEvolve && (!wantClone || g.allies.length >= MAX_SCHOOL)) res = Engine.evolve(g);
-      else if (g.allies.length < MAX_SCHOOL) res = Engine.multiply(g);
-      else if (canEvolve) res = Engine.evolve(g);
-      else break;
+      if (g.stage < MAX_STAGE) {
+        // Evolving scatters the whole school, so no point multiplying before a stage-up.
+        res = Engine.evolve(g);
+      } else if (g.allies.length < cloneTarget && g.allies.length < MAX_SCHOOL) {
+        res = Engine.multiply(g);
+      } else break;
       if (!res.ok) break;
     }
   }
@@ -91,15 +92,15 @@ export function createAutopilot(opts = {}) {
     return best;
   }
 
-  /** Distance from the player to the nearest clownfish that is actively chasing (Infinity if none). */
-  function nearestChaserDist(g, p) {
-    let best = Infinity;
+  /** Nearest hostile that is actively chasing, with its distance (b null if none). */
+  function nearestChaser(g, p) {
+    let best = null, bd = Infinity;
     for (const b of g.bots) {
       if (b.state !== 'chase' || b.stunT > 0) continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y);
-      if (d < best) best = d;
+      if (d < bd) { bd = d; best = b; }
     }
-    return best;
+    return { b: best, d: bd };
   }
 
   function decide(g) {
@@ -123,7 +124,7 @@ export function createAutopilot(opts = {}) {
         fleeY -= (dy / d) * w;
       }
     }
-    if (useBoost && p.boostCd <= 0 && !p.airborne && !p.hidden && closestBot && closestD < p.r * st.reach * 1.3 + BOT.r + 14) {
+    if (useBoost && p.boostCd <= 0 && !p.airborne && !p.hidden && closestBot && closestD < p.r * st.reach * 1.3 + closestBot.r + 14) {
       Engine.boost(g);
     }
 
@@ -134,7 +135,8 @@ export function createAutopilot(opts = {}) {
       const needRecover = hpRatio < 0.45 && airOk;
       const needAir = st.breathes && p.oxygen < maxO2 * 0.4 && !p.atSurface;
       // If a chaser comes too close to the hiding spot, burst out with an ambush Boost.
-      if (useBoost && p.boostCd <= 0 && nearestChaserDist(g, p) < p.r * st.reach * 1.25 + BOT.r + 18) {
+      const chaseNear = nearestChaser(g, p);
+      if (useBoost && p.boostCd <= 0 && chaseNear.b && chaseNear.d < p.r * st.reach * 1.25 + chaseNear.b.r + 18) {
         Engine.boost(g);
       }
       if (needRecover && !needAir) return { moveX: 0, moveY: 0 };
