@@ -143,7 +143,9 @@ npm run screenshots                # refresh docs/screenshots/*.jpg (README imag
   `boostCooldown(stage)` (3.2 s; Barracuda 1.92 s) and grants one charge, resetting for the
   next (`boostCd` stays 0 when the bank is full). Spending from a full bank starts the timer;
   spending while a recharge is already running does not reset it. Dashes along the last move
-  input (≥ 0.15 magnitude) or facing. No strike while airborne or on land. Multipliers:
+  input (≥ 0.15 magnitude) or facing. No strike while airborne or on land. The dash lasts
+  `dashTime` (0.5 s): an initial `dashSpeed` (600) thrust for `thrustTime` (0.12 s), then a
+  sustained cruise at `cruiseMul` (2×) the stage's normal speed. Multipliers:
   `dmgMul 1.5`, `ambushMul 2.0`, Narwhal `pierceMul 2.0` with `pierceReachMul 1.55` and
   `pierceKbMul 1.5`, Sea Eagle dive ×1.75 when the Boost direction has `dy > 0.36`. Copies copy
   the player's Boost strike. The HUD button is circular with a three-segment SVG ring

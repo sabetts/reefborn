@@ -1687,7 +1687,8 @@ kbd {
     ripplePad: 34,
   });
 
-  // Boost: a short dash + strike on a rechargeable charge. You carry up to `maxCharges`
+  // Boost: a dash + strike on a rechargeable charge. The dash starts with a big thrust,
+  // then holds a 2× speed cruise for the rest of its duration. You carry up to `maxCharges`
   // stored boosts; each one recharges on the `cooldown` timer (even while you still have a
   // charge banked). From hiding it is an ambush (extra damage) and makes you unhidden.
   // While airborne it is just a dash (no strike).
@@ -1695,9 +1696,10 @@ kbd {
     maxCharges: 3,
     initialCharges: 1,
     cooldown: 3.2,
-    dashSpeed: 600,
-    dashEndSpeed: 210,
-    dashTime: 0.22,
+    dashSpeed: 600, // initial thrust speed
+    dashTime: 0.5, // total dash duration
+    thrustTime: 0.12, // burst before settling into the cruise speed
+    cruiseMul: 2.0, // sustained cruise speed × the stage's normal speed
     dmgMul: 1.5,
     ambushMul: 2.0,
     reachMul: 1.3,
@@ -2689,7 +2691,7 @@ kbd {
   }
 
   /**
-   * Boost: a short dash. If submerged (not airborne, not on land) it also strikes every bot
+   * Boost: a dash with a big opening thrust and a 2× speed cruise. If submerged (not airborne, not on land) it also strikes every bot
    * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
    * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
    * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
@@ -3044,11 +3046,16 @@ kbd {
       p.boostCd = 0;
     }
 
-    // mid-dash: keep momentum along the boost direction, ignore steering
+    // mid-dash: keep momentum along the boost direction, ignore steering.
+    // Two phases: a big initial thrust, then a sustained 2× cruise speed.
     if (p.boostT > 0) {
       p.boostT = Math.max(0, p.boostT - dt);
-      const f = p.boostT / R.BOOST.dashTime;
-      const bsp = R.BOOST.dashEndSpeed + (R.BOOST.dashSpeed - R.BOOST.dashEndSpeed) * f;
+      const B = R.BOOST;
+      const cruise = p.speed * B.cruiseMul;
+      const elapsed = B.dashTime - p.boostT;
+      const bsp = elapsed < B.thrustTime
+        ? cruise + (B.dashSpeed - cruise) * (1 - elapsed / B.thrustTime)
+        : cruise;
       p.vx = p.boostDx * bsp;
       p.vy = p.boostDy * bsp;
       p.x += p.vx * dt;

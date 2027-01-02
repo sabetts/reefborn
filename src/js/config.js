@@ -416,7 +416,8 @@
     ripplePad: 34,
   });
 
-  // Boost: a short dash + strike on a rechargeable charge. You carry up to `maxCharges`
+  // Boost: a dash + strike on a rechargeable charge. The dash starts with a big thrust,
+  // then holds a 2× speed cruise for the rest of its duration. You carry up to `maxCharges`
   // stored boosts; each one recharges on the `cooldown` timer (even while you still have a
   // charge banked). From hiding it is an ambush (extra damage) and makes you unhidden.
   // While airborne it is just a dash (no strike).
@@ -424,9 +425,10 @@
     maxCharges: 3,
     initialCharges: 1,
     cooldown: 3.2,
-    dashSpeed: 600,
-    dashEndSpeed: 210,
-    dashTime: 0.22,
+    dashSpeed: 600, // initial thrust speed
+    dashTime: 0.5, // total dash duration
+    thrustTime: 0.12, // burst before settling into the cruise speed
+    cruiseMul: 2.0, // sustained cruise speed × the stage's normal speed
     dmgMul: 1.5,
     ambushMul: 2.0,
     reachMul: 1.3,

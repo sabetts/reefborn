@@ -91,7 +91,7 @@ primary button. The game auto-pauses when the tab is hidden (and on window blur 
 - **Drumsticks** — every defeated hostile drops a cartoon drumstick worth a big chunk of XP
   (base 12, scales with stage, ×2 during a Blood Moon). Tougher species drop more. Uneaten
   drumsticks vanish after 26 s.
-- **Boost** — a short dash with a wide chomp: 1.5× bite damage, or 2× ("AMBUSH!") when used to
+- **Boost** — a dash with a wide chomp: a big opening thrust followed by a 2× speed cruise, dealing 1.5× bite damage, or 2× ("AMBUSH!") when used to
   break cover from a hiding spot. While flying or resting on an island it is only a dash. You
   start with one stored Boost and can bank up to **three** (one recharges every 3.2 s); the
   circular Boost button shows them as three lit segments around its rim, with the next recharge

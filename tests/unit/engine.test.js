@@ -618,10 +618,28 @@ test('boost: dash, cooldown, 1.5x damage, Barracuda recharge bonus, Narwhal Pier
   g.player.facing = 0;
   const x0 = g.player.x;
   assert.equal(Engine.boost(g).ok, true);
+  assert.equal(g.player.boostT, BOOST.dashTime);
+  assert.ok(g.player.boostT > 0.4, 'boost lasts longer than a brief flick');
   step(g, 20);
   assert.ok(g.player.x - x0 > 60, 'boost dashes forward');
   assert.ok(Math.abs(g.player.boostCd - (BOOST.cooldown - 20 * DT)) < 0.02);
   assert.deepEqual(Engine.boost(g), { ok: false, reason: 'cooldown' });
+
+  // After the opening thrust it holds a 2× cruise, then ends at dashTime.
+  const gc = quiet(newGame('boost-cruise'));
+  park(gc, 1200, 1400);
+  gc.player.facing = 0;
+  Engine.boost(gc);
+  step(gc, Math.ceil(BOOST.thrustTime / DT) + 1);
+  const cruiseX = gc.player.x;
+  step(gc, 5);
+  const cruiseSpeed = (gc.player.x - cruiseX) / (5 * DT);
+  assert.ok(Math.abs(cruiseSpeed - gc.player.speed * BOOST.cruiseMul) < 1, 'cruise holds 2× normal speed');
+  assert.ok(gc.player.boostT > 0, 'still cruising after the thrust phase');
+  step(gc, Math.ceil(BOOST.dashTime / DT) + 2);
+  assert.equal(gc.player.boostT, 0);
+  step(gc, 10);
+  assert.ok(Math.abs(gc.player.vx) < gc.player.speed, 'dash ends and normal steering takes over');
 
   // 1.5× strike on a fresh bot (6 * 1.5 = 9)
   const g2 = quiet(newGame('boost-dmg'));

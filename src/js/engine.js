@@ -870,7 +870,7 @@
   }
 
   /**
-   * Boost: a short dash. If submerged (not airborne, not on land) it also strikes every bot
+   * Boost: a dash with a big opening thrust and a 2× speed cruise. If submerged (not airborne, not on land) it also strikes every bot
    * in a wide arc for 1.5× damage (2× and "ambush" when used to break cover from hiding).
    * Narwhals pierce (double Boost damage, longer reach, bigger knockback); Sea Eagles dive
    * (extra damage when boosting downward). Boosting while hidden makes you unhidden.
@@ -1225,11 +1225,16 @@
       p.boostCd = 0;
     }
 
-    // mid-dash: keep momentum along the boost direction, ignore steering
+    // mid-dash: keep momentum along the boost direction, ignore steering.
+    // Two phases: a big initial thrust, then a sustained 2× cruise speed.
     if (p.boostT > 0) {
       p.boostT = Math.max(0, p.boostT - dt);
-      const f = p.boostT / R.BOOST.dashTime;
-      const bsp = R.BOOST.dashEndSpeed + (R.BOOST.dashSpeed - R.BOOST.dashEndSpeed) * f;
+      const B = R.BOOST;
+      const cruise = p.speed * B.cruiseMul;
+      const elapsed = B.dashTime - p.boostT;
+      const bsp = elapsed < B.thrustTime
+        ? cruise + (B.dashSpeed - cruise) * (1 - elapsed / B.thrustTime)
+        : cruise;
       p.vx = p.boostDx * bsp;
       p.vy = p.boostDy * bsp;
       p.x += p.vx * dt;
